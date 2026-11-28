@@ -143,6 +143,8 @@ async function pump(getData,proc){
    pumpState="rendering";currentWrite="rendering";stageStartedAt=performance.now();
    lease=await getCanvasFrameTimed(getData);
    renderMs=performance.now()-stageStartedAt;
+   const detail=lease&&lease.meta&&lease.meta.drawParts;
+if(detail)console.log("[STREAM RENDER DETAIL]",JSON.stringify(detail));
    pumpState="writing";currentWrite="writing";stageStartedAt=performance.now();
    write=await writeFrame(proc,frameBuffer(lease),()=>{releaseLease(lease);lease=null;});
    currentWrite=null;stageStartedAt=0;
