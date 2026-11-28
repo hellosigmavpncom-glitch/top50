@@ -1,10 +1,15 @@
-
 "use strict";
-const {spawn,execFileSync}=require("child_process"),{performance}=require("perf_hooks"),renderer=require("./render"),fs=require("fs"),os=require("os"),path=require("path");
+const {spawn,execFileSync}=require("child_process");
+const {performance,monitorEventLoopDelay}=require("perf_hooks");
+const renderer=require("./render");
+const fs=require("fs"),os=require("os"),path=require("path");
 const ffmpeg=process.env.FFMPEG_PATH||"ffmpeg";
 const W=1280,H=720,OUT_W=640,OUT_H=360,FPS=10,FRAME_MS=1000/FPS,BYTES=W*H*4,BITRATE="800k",AUDIO="anullsrc=channel_layout=stereo:sample_rate=44100",PROTOCOL=(process.env.YOUTUBE_PROTOCOL||"rtmp").toLowerCase(),RENDER_TIMEOUT=15000,WRITE_TIMEOUT=15000,STALL_TIMEOUT=20000,RESTART_MAX=30000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const eventLoop=monitorEventLoopDelay({resolution:20});
+eventLoop.enable();
 let active=false,child=null,restartTimer=null,heartbeatTimer=null,frames=0,dropped=0,intervalFrames=0,intervalDropped=0,lastReport=0,starting=false,ffmpegChecked=false,encoderChecked=false,rawChecked=false,actualChecked=false,flvChecked=false,restartCount=0,lastFrameAt=0,lastHeartbeat=0,pumpState="idle",currentWrite=null,stageStartedAt=0,lastHeartbeatFrames=0,stalledProcess=null;
-let renderSamples=[],writeSamples=[],cycleSamples=[],callbackSamples=[],drainSamples=[],frameIntervalSamples=[],scheduleSamples=[],totalBackpressure=0,intervalBackpressure=0,maxWritableLength=0;
+let renderSamples=[],writeSamples=[],writeCallSamples=[],callbackSamples=[],drainSamples=[],callbackDrainSamples=[],cycleSamples=[],frameIntervalSamples=[],scheduleSamples=[];
+let totalBackpressure=0,intervalBackpressure=0,maxWritableLength=0;
 let progressState={lastAt:0,frame:"0",fps:"0",speed:"N/A",outTime:"00:00:00.000",progress:"starting"};
 const syntheticFrame=Buffer.alloc(BYTES,80);
 function safe(s){const k=process.env.YOUTUBE_STREAM_KEY;return String(s).replace(k||"__NO_KEY__","[REDACTED]");}
@@ -17,7 +22,7 @@ function runFrameTest(args,label,getFrame,timeoutMs=30000){return new Promise(re
 function checkFFmpeg(){if(ffmpegChecked)return true;try{console.log("[FFMPEG PATH]",ffmpeg);console.log("[FFMPEG VERSION]",execFileSync(ffmpeg,["-version"],{encoding:"utf8",timeout:10000}).split("\n")[0]);ffmpegChecked=true;return true;}catch(e){console.error("[FFMPEG CHECK]",e.message);return false;}}
 function audioArgs(){return ["-f","lavfi","-i",AUDIO];}
 function testOutputArgs(output){return ["-map","0:v:0","-map","1:a:0","-frames:v","10","-shortest","-vf","scale="+OUT_W+":"+OUT_H+":flags=fast_bilinear","-c:v","libx264","-threads","1","-preset","ultrafast","-tune","zerolatency","-bf","0","-refs","1","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2",...output];}
-async function testEncoder(){if(encoderChecked)return true;console.log("[STREAM] Testing H.264 + AAC encoders...");encoderChecked=await runTest(["-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=1280x720:rate="+FPS,...audioArgs(),...testOutputArgs(["-f","null","-"])] ,"H264 + AAC TEST");return encoderChecked;}
+async function testEncoder(){if(encoderChecked)return true;console.log("[STREAM] Testing H.264 + AAC encoders...");encoderChecked=await runTest(["-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=1280x720:rate="+FPS,...audioArgs(),...testOutputArgs(["-f","null","-"])],"H264 + AAC TEST");return encoderChecked;}
 function rawArgs(output){return ["-hide_banner","-loglevel","error","-f","rawvideo","-pixel_format","rgba","-video_size",W+"x"+H,"-framerate",String(FPS),"-i","pipe:0",...audioArgs(),...testOutputArgs(output)];}
 async function testRawInput(){if(rawChecked)return true;console.log("[RAW INPUT TEST] Testing synthetic RGBA + silent AAC...");rawChecked=await runFrameTest(rawArgs(["-f","null","-"]),"RAW INPUT TEST",()=>syntheticFrame);return rawChecked;}
 async function getCanvasFrame(getData){const data=await getData();if(typeof renderer.renderRawFrameDetailed==="function"){const lease=await renderer.renderRawFrameDetailed(data),buffer=lease&&lease.buffer;if(!buffer||buffer.length!==BYTES){releaseLease(lease);throw Error("Invalid shared Canvas frame: "+(buffer&&buffer.length)+" expected "+BYTES);}return lease;}const frame=await renderer.renderRawFrame(data);if(!frame||frame.length!==BYTES)throw Error("Invalid Canvas frame: "+(frame&&frame.length)+" expected "+BYTES);return {buffer:Buffer.isBuffer(frame)?frame:Buffer.from(frame.buffer,frame.byteOffset,frame.byteLength),release:null};}
@@ -59,18 +64,61 @@ async function launch(getData){
  }catch(e){console.error("[STREAM START FAILED]",e.message);scheduleRestart(getData,e.message);}
  finally{starting=false;}
 }
-function writeFrame(proc,frame,onConsumed){return new Promise((resolve,reject)=>{const input=proc&&proc.stdin;if(!proc||proc.killed||!input||input.destroyed||proc.stdinError)return reject(proc&&proc.stdinError||Error("FFmpeg stdin is closed"));let done=false,needDrain=false,callbackDone=false,drainDone=false,callbackAt=0,drainAt=0,queuedBytes=0,lengthAtCallback=0,lengthAtDrain=0,timer;const started=performance.now();const cleanup=()=>{clearTimeout(timer);proc.removeListener("close",onClose);input.removeListener("error",onError);input.removeListener("drain",onDrain);};const finish=(e,result)=>{if(done)return;done=true;cleanup();e?reject(e):resolve(result);};const maybeFinish=()=>{if(callbackDone&&(!needDrain||drainDone))finish(null,{callbackMs:callbackAt-started,drainMs:needDrain?drainAt-started:0,totalMs:Math.max(callbackAt,drainAt)-started,backpressure:needDrain,writableLength:Math.max(queuedBytes,lengthAtCallback,lengthAtDrain),queuedBytes,lengthAtCallback,lengthAtDrain});};const onClose=()=>finish(Error("FFmpeg closed while writing"));const onError=e=>finish(e);const onDrain=()=>{drainDone=true;drainAt=performance.now();lengthAtDrain=input.writableLength||0;maybeFinish();};proc.once("close",onClose);input.once("error",onError);input.once("drain",onDrain);timer=setTimeout(()=>finish(Error("FFmpeg write timeout after "+WRITE_TIMEOUT+"ms; writableLength="+(input.writableLength||0))),WRITE_TIMEOUT);try{const accepted=input.write(frame,e=>{callbackAt=performance.now();callbackDone=true;lengthAtCallback=input.writableLength||0;if(typeof onConsumed==="function")try{onConsumed();}catch(x){console.error("[FRAME CONSUMED]",x.message);}if(e)return finish(e);maybeFinish();});queuedBytes=input.writableLength||0;maxWritableLength=Math.max(maxWritableLength,queuedBytes);if(!accepted){needDrain=true;totalBackpressure++;intervalBackpressure++;}else{needDrain=false;drainDone=true;input.removeListener("drain",onDrain);}maybeFinish();}catch(e){finish(e);}});}
-function sampleStats(values){if(!values.length)return {avg:0,p95:0,max:0};const sorted=values.slice().sort((a,b)=>a-b),sum=values.reduce((a,b)=>a+b,0);return {avg:sum/values.length,p95:sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)],max:sorted[sorted.length-1]};}
+function writeFrame(proc,frame,onConsumed){
+ return new Promise((resolve,reject)=>{
+  const input=proc&&proc.stdin;
+  if(!proc||proc.killed||!input||input.destroyed||proc.stdinError)return reject(proc&&proc.stdinError||Error("FFmpeg stdin is closed"));
+  let done=false,needDrain=false,callbackDone=false,drainDone=false,callbackAt=0,drainAt=0,writeReturnedAt=0,writeCallMs=0,queuedBytes=0,lengthAtCallback=0,lengthAtDrain=0,timer;
+  const started=performance.now();
+  const cleanup=()=>{clearTimeout(timer);proc.removeListener("close",onClose);input.removeListener("error",onError);input.removeListener("drain",onDrain);};
+  const finish=(e,result)=>{if(done)return;done=true;cleanup();e?reject(e):resolve(result);};
+  const maybeFinish=()=>{
+   if(!callbackDone||needDrain&&!drainDone)return;
+   const callbackAfterWrite=callbackAt-writeReturnedAt,drainAfterWrite=needDrain?drainAt-writeReturnedAt:0;
+   finish(null,{totalMs:Math.max(callbackAt,drainAt||callbackAt)-started,writeCallMs,callbackMs:callbackAt-started,drainMs:needDrain?drainAt-started:0,callbackAfterWriteMs:callbackAfterWrite,drainAfterWriteMs:drainAfterWrite,callbackToDrainMs:needDrain?drainAt-callbackAt:0,backpressure:needDrain,writableLength:Math.max(queuedBytes,lengthAtCallback,lengthAtDrain),queuedBytes,lengthAtCallback,lengthAtDrain});
+  };
+  const onClose=()=>finish(Error("FFmpeg closed while writing"));
+  const onError=e=>finish(e);
+  const onDrain=()=>{drainDone=true;drainAt=performance.now();lengthAtDrain=input.writableLength||0;maybeFinish();};
+  proc.once("close",onClose);
+  input.once("error",onError);
+  input.once("drain",onDrain);
+  timer=setTimeout(()=>finish(Error("FFmpeg write timeout after "+WRITE_TIMEOUT+"ms; writableLength="+(input.writableLength||0)+"; callbackDone="+callbackDone+"; drainDone="+drainDone)),WRITE_TIMEOUT);
+  try{
+   const callStarted=performance.now();
+   const accepted=input.write(frame,e=>{
+    callbackAt=performance.now();callbackDone=true;lengthAtCallback=input.writableLength||0;
+    if(typeof onConsumed==="function")try{onConsumed();}catch(x){console.error("[FRAME CONSUMED]",x.message);}
+    if(e)return finish(e);
+    maybeFinish();
+   });
+   writeReturnedAt=performance.now();
+   writeCallMs=writeReturnedAt-callStarted;
+   queuedBytes=input.writableLength||0;
+   maxWritableLength=Math.max(maxWritableLength,queuedBytes);
+   if(!accepted){needDrain=true;totalBackpressure++;intervalBackpressure++;}
+   else{needDrain=false;drainDone=true;input.removeListener("drain",onDrain);}
+   maybeFinish();
+  }catch(e){finish(e);}
+ });
+}
+function sampleStats(values){if(!values.length)return {avg:0,p50:0,p95:0,max:0};const sorted=values.slice().sort((a,b)=>a-b),sum=values.reduce((a,b)=>a+b,0);return {avg:sum/values.length,p50:sorted[Math.floor((sorted.length-1)*.5)],p95:sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)],max:sorted[sorted.length-1]};}
 function ms(v){return Number(v).toFixed(2);}
 function reportStats(now){
- const elapsed=Math.max(.001,(now-lastReport)/1000),r=sampleStats(renderSamples),w=sampleStats(writeSamples),c=sampleStats(cycleSamples),cb=sampleStats(callbackSamples),dr=sampleStats(drainSamples),fi=sampleStats(frameIntervalSamples),sc=sampleStats(scheduleSamples);
+ const elapsed=Math.max(.001,(now-lastReport)/1000),r=sampleStats(renderSamples),w=sampleStats(writeSamples),wc=sampleStats(writeCallSamples),cb=sampleStats(callbackSamples),dr=sampleStats(drainSamples),cd=sampleStats(callbackDrainSamples),c=sampleStats(cycleSamples),fi=sampleStats(frameIntervalSamples),sc=sampleStats(scheduleSamples);
+ const loop={mean:eventLoop.mean/1e6,p50:eventLoop.percentile(50)/1e6,p95:eventLoop.percentile(95)/1e6,max:eventLoop.max/1e6};
  console.log("[STREAM STATS] FPS:",(intervalFrames/elapsed).toFixed(2),"Frames:",frames,"Dropped:",dropped,"Interval dropped:",intervalDropped,"Pump:",pumpState);
  console.log("[STREAM RENDER ms] avg/p95/max:",ms(r.avg)+"/"+ms(r.p95)+"/"+ms(r.max));
- console.log("[STREAM WRITE ms] total avg/p95/max:",ms(w.avg)+"/"+ms(w.p95)+"/"+ms(w.max),"callback:",ms(cb.avg)+"/"+ms(cb.p95)+"/"+ms(cb.max),"drain:",ms(dr.avg)+"/"+ms(dr.p95)+"/"+ms(dr.max));
+ console.log("[STREAM WRITE TOTAL ms] avg/p95/max:",ms(w.avg)+"/"+ms(w.p95)+"/"+ms(w.max));
+ console.log("[STREAM WRITE CALL ms] avg/p95/max:",ms(wc.avg)+"/"+ms(wc.p95)+"/"+ms(wc.max));
+ console.log("[STREAM WRITE CALLBACK ms] after-write avg/p95/max:",ms(cb.avg)+"/"+ms(cb.p95)+"/"+ms(cb.max));
+ console.log("[STREAM WRITE DRAIN ms] after-write avg/p95/max:",ms(dr.avg)+"/"+ms(dr.p95)+"/"+ms(dr.max),"callback-to-drain:",ms(cd.avg)+"/"+ms(cd.p95)+"/"+ms(cd.max));
  console.log("[STREAM BACKPRESSURE] count:",intervalBackpressure,"total:",totalBackpressure,"maxQueuedBytes:",maxWritableLength,"currentQueuedBytes:",child&&child.stdin&&!child.stdin.destroyed?child.stdin.writableLength:0);
+ console.log("[STREAM EVENT LOOP ms] mean/p50/p95/max:",ms(loop.mean)+"/"+ms(loop.p50)+"/"+ms(loop.p95)+"/"+ms(loop.max));
  console.log("[STREAM TIMING ms] cycle:",ms(c.avg)+"/"+ms(c.p95)+"/"+ms(c.max),"frame interval:",ms(fi.avg)+"/"+ms(fi.p95)+"/"+ms(fi.max),"schedule lateness:",ms(sc.avg)+"/"+ms(sc.p95)+"/"+ms(sc.max),"samples:",cycleSamples.length);
  console.log("[STREAM FFMPEG] progressAgeMs:",progressState.lastAt?Math.round(now-progressState.lastAt):"no progress yet","frame:",progressState.frame,"fps:",progressState.fps,"speed:",progressState.speed,"outTime:",progressState.outTime);
- intervalFrames=0;intervalDropped=0;intervalBackpressure=0;maxWritableLength=0;renderSamples=[];writeSamples=[];cycleSamples=[];callbackSamples=[];drainSamples=[];frameIntervalSamples=[];scheduleSamples=[];lastReport=now;
+ eventLoop.reset();
+ intervalFrames=0;intervalDropped=0;intervalBackpressure=0;maxWritableLength=0;renderSamples=[];writeSamples=[];writeCallSamples=[];callbackSamples=[];drainSamples=[];callbackDrainSamples=[];cycleSamples=[];frameIntervalSamples=[];scheduleSamples=[];lastReport=now;
 }
 function startHeartbeat(){
  if(heartbeatTimer)clearInterval(heartbeatTimer);
@@ -107,11 +155,11 @@ async function pump(getData,proc){
    write=await writeFrame(proc,frameBuffer(lease),()=>{releaseLease(lease);lease=null;});
    currentWrite=null;stageStartedAt=0;
    const cycleMs=performance.now()-cycleStart;
-   renderSamples.push(renderMs);writeSamples.push(write.totalMs);callbackSamples.push(write.callbackMs);
-   if(write.backpressure)drainSamples.push(write.drainMs);
+   renderSamples.push(renderMs);writeSamples.push(write.totalMs);writeCallSamples.push(write.writeCallMs);callbackSamples.push(write.callbackAfterWriteMs);
+   if(write.backpressure){drainSamples.push(write.drainAfterWriteMs);callbackDrainSamples.push(write.callbackToDrainMs);}
    cycleSamples.push(cycleMs);
    frames++;intervalFrames++;lastFrameAt=performance.now();pumpState="running";
-   console.log("[STREAM FRAME] #"+frames,"renderMs="+ms(renderMs),"writeMs="+ms(write.totalMs),"callbackMs="+ms(write.callbackMs),"drainMs="+ms(write.drainMs),"cycleMs="+ms(cycleMs),"backpressure="+write.backpressure,"queuedBytes="+write.writableLength);
+   console.log("[STREAM FRAME] #"+frames,"renderMs="+ms(renderMs),"writeTotalMs="+ms(write.totalMs),"writeCallMs="+ms(write.writeCallMs),"callbackAfterWriteMs="+ms(write.callbackAfterWriteMs),"drainAfterWriteMs="+ms(write.drainAfterWriteMs),"callbackToDrainMs="+ms(write.callbackToDrainMs),"cycleMs="+ms(cycleMs),"backpressure="+write.backpressure,"queuedBytes="+write.writableLength);
   }catch(e){
    currentWrite=null;stageStartedAt=0;
    if(active)console.error("[STREAM FRAME ERROR]",e.code||"",e.message,"stage:",pumpState,"frames:",frames);
@@ -130,14 +178,26 @@ async function pump(getData,proc){
 async function start(getData){
  if(active)return status();
  if(typeof getData!=="function")throw Error("start(getData) requires a data function");
- active=true;frames=0;dropped=0;intervalFrames=0;intervalDropped=0;renderSamples=[];writeSamples=[];cycleSamples=[];callbackSamples=[];drainSamples=[];frameIntervalSamples=[];scheduleSamples=[];totalBackpressure=0;intervalBackpressure=0;maxWritableLength=0;lastReport=0;lastFrameAt=performance.now();restartCount=0;stalledProcess=null;stageStartedAt=0;pumpState="starting";currentWrite=null;
+ active=true;frames=0;dropped=0;intervalFrames=0;intervalDropped=0;renderSamples=[];writeSamples=[];writeCallSamples=[];callbackSamples=[];drainSamples=[];callbackDrainSamples=[];cycleSamples=[];frameIntervalSamples=[];scheduleSamples=[];totalBackpressure=0;intervalBackpressure=0;maxWritableLength=0;lastReport=0;lastFrameAt=performance.now();restartCount=0;stalledProcess=null;stageStartedAt=0;pumpState="starting";currentWrite=null;
  progressState={lastAt:0,frame:"0",fps:"0",speed:"N/A",outTime:"00:00:00.000",progress:"starting"};
+ eventLoop.reset();
  startHeartbeat();
- console.log("[STREAM START] Diagnostic logging enabled | heartbeat=5s | stats=10s | per-frame=true");
+ console.log("[STREAM START] Detailed write timing enabled | event-loop monitor enabled | heartbeat=5s | stats=10s");
  console.log("[STREAM TEST MODE] Protocol:",PROTOCOL.toUpperCase());
  launch(getData).catch(e=>{console.error("[STREAM START]",e.message);scheduleRestart(getData,e.message);});
  return status();
 }
-function stop(){active=false;if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=null;}if(restartTimer){clearTimeout(restartTimer);restartTimer=null;}if(child){const p=child;child=null;try{p.stdin.end();}catch(e){}try{p.kill("SIGTERM");}catch(e){}const killTimer=setTimeout(()=>{if(!p.killed)try{p.kill("SIGKILL");}catch(e){}},3000);killTimer.unref();}stalledProcess=null;pumpState="stopped";currentWrite=null;stageStartedAt=0;console.log("[STREAM] Stopped");return status();}
-function status(){const now=performance.now();return {active,started:!!child,starting,frames,dropped,restarts:restartCount,ffmpeg,protocol:PROTOCOL,audio:{codec:"AAC",sampleRate:44100,channels:2,bitrate:"128k",source:"silent"},settings:{renderWidth:W,renderHeight:H,outputWidth:OUT_W,outputHeight:OUT_H,fps:FPS,bitrate:BITRATE},diagnostics:{backpressureEvents:totalBackpressure,maxWritableLength,currentWritableLength:child&&child.stdin&&!child.stdin.destroyed?child.stdin.writableLength:0,lastFrameAgeMs:lastFrameAt?Math.round(now-lastFrameAt):null,pumpState,currentWrite,stageAgeMs:stageStartedAt?Math.round(now-stageStartedAt):0,stalled:!!stalledProcess,ffmpegProgress:{ageMs:progressState.lastAt?Math.round(now-progressState.lastAt):null,frame:progressState.frame,fps:progressState.fps,speed:progressState.speed,outTime:progressState.outTime,status:progressState.progress}}};}
+function stop(){
+ active=false;
+ if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=null;}
+ if(restartTimer){clearTimeout(restartTimer);restartTimer=null;}
+ if(child){const p=child;child=null;try{p.stdin.end();}catch(e){}try{p.kill("SIGTERM");}catch(e){}const killTimer=setTimeout(()=>{if(!p.killed)try{p.kill("SIGKILL");}catch(e){}},3000);killTimer.unref();}
+ stalledProcess=null;pumpState="stopped";currentWrite=null;stageStartedAt=0;
+ console.log("[STREAM] Stopped");
+ return status();
+}
+function status(){
+ const now=performance.now();
+ return {active,started:!!child,starting,frames,dropped,restarts:restartCount,ffmpeg,protocol:PROTOCOL,audio:{codec:"AAC",sampleRate:44100,channels:2,bitrate:"128k",source:"silent"},settings:{renderWidth:W,renderHeight:H,outputWidth:OUT_W,outputHeight:OUT_H,fps:FPS,bitrate:BITRATE},diagnostics:{backpressureEvents:totalBackpressure,maxWritableLength,currentWritableLength:child&&child.stdin&&!child.stdin.destroyed?child.stdin.writableLength:0,lastFrameAgeMs:lastFrameAt?Math.round(now-lastFrameAt):null,pumpState,currentWrite,stageAgeMs:stageStartedAt?Math.round(now-stageStartedAt):0,eventLoopDelayMs:{mean:eventLoop.mean/1e6,p95:eventLoop.percentile(95)/1e6,max:eventLoop.max/1e6},stalled:!!stalledProcess,ffmpegProgress:{ageMs:progressState.lastAt?Math.round(now-progressState.lastAt):null,frame:progressState.frame,fps:progressState.fps,speed:progressState.speed,outTime:progressState.outTime,status:progressState.progress}}};
+}
 module.exports={start,stop,status};
