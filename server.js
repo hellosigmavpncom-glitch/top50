@@ -19,33 +19,8 @@ async function refreshYoutubeAvatar(k){const state=avatarState[k];if(state.promi
 const rendererData=()=>Object.fromEntries(Object.entries(data).map(([k,d])=>[k,{...d,sctools:{...d.sctools,linearCount:d.sctools.linearSubscribers,estCount:d.sctools.estSubscribers,apiCount:d.sctools.apiSubscribers,viewCount:d.sctools.estViews,videoCount:d.sctools.apiVideos,averages:{hourly:d.sctools.hourly,daily:d.sctools.daily}},freewebtools:{...d.freewebtools,estimation:{estimated_count:d.freewebtools.estimatedSubscribers,display_count:d.freewebtools.displayCount,growth_rate_per_hour:d.freewebtools.hourly,growth_rate_per_day:d.freewebtools.daily},subscriberCount:d.freewebtools.apiSubscribers,viewCount:d.freewebtools.viewCount,videoCount:d.freewebtools.videoCount,thumbnail:d.channel.avatar}}]));
 app.get("/",(q,r)=>r.sendFile(__dirname+"/index.html"));
 app.get("/healthz",(q,r)=>{r.set("Cache-Control","no-store");r.json({ok:true,stream:liveStream.status()});});
-app.post("/api/stream/start",(q,r)=>{
-  try{
-    const wasActive=liveStream.status().active;
-    const stream=liveStream.start(()=>rendererData());
-    console.log("[STREAM] Start requested through API");
-    r.set("Cache-Control","no-store");
-    r.status(202).json({ok:true,message:wasActive?"Stream already active":"Stream start requested",stream});
-  }catch(e){
-    console.error("[STREAM START]",e.stack||e.message);
-    r.status(500).json({ok:false,error:e.message,stream:liveStream.status()});
-  }
-});
-app.get("/api/stream/status",(q,r)=>{
-  r.set("Cache-Control","no-store");
-  r.json({ok:true,stream:liveStream.status()});
-});
-app.get("/api/stream/stop",(q,r)=>{
-  try{
-    liveStream.stop();
-    console.log("[STREAM] Stop requested through API");
-    r.set("Cache-Control","no-store");
-    r.json({ok:true,message:"Stream stop requested",stream:liveStream.status()});
-  }catch(e){
-    console.error("[STREAM STOP]",e.stack||e.message);
-    r.status(500).json({ok:false,error:e.message,stream:liveStream.status()});
-  }
-});
+app.post("/api/stream/start",(q,r)=>{try{const wasActive=liveStream.status().active,stream=liveStream.start(()=>rendererData());console.log("[STREAM] Start requested through API");r.set("Cache-Control","no-store");r.status(202).json({ok:true,message:wasActive?"Stream already active":"Stream start requested",stream});}catch(e){console.error("[STREAM START]",e.stack||e.message);r.status(500).json({ok:false,error:e.message,stream:liveStream.status()});}});
+app.get("/api/stream/status",(q,r)=>{r.set("Cache-Control","no-store");r.json({ok:true,stream:liveStream.status()});});
 app.get("/api/stream/stop",(q,r)=>{try{liveStream.stop();console.log("[STREAM] Stop requested through API");r.set("Cache-Control","no-store");r.json({ok:true,message:"Stream stop requested",stream:liveStream.status()});}catch(e){console.error("[STREAM STOP]",e.stack||e.message);r.status(500).json({ok:false,error:e.message,stream:liveStream.status()});}});
 app.get("/takumi-preview",async(q,r)=>{try{const png=await renderer.renderDashboard(await rendererData());r.set({"Content-Type":"image/png","Cache-Control":"no-store, no-cache, must-revalidate"}).send(png);}catch(e){console.error("[TAKUMI PREVIEW]",e.stack||e.message);r.status(500).send(e.stack||e.message);}});
 app.get("/api/stats",(q,r)=>(r.set("Cache-Control","no-store"),r.json(data)));
