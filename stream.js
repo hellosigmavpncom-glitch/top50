@@ -3,7 +3,7 @@
 
 const {spawn,execFileSync}=require("child_process"),{performance}=require("perf_hooks"),renderer=require("./render"),fs=require("fs"),os=require("os"),path=require("path");
 const ffmpeg=process.env.FFMPEG_PATH||"ffmpeg";
-const W=1280,H=720,OUT_W=1280,OUT_H=720,FPS=10,FRAME_MS=1000/FPS,BYTES=W*H*4,BITRATE="2000k",AUDIO="anullsrc=channel_layout=stereo:sample_rate=44100",PROTOCOL=(process.env.YOUTUBE_PROTOCOL||"rtmp").toLowerCase(),RENDER_TIMEOUT=15000,WRITE_TIMEOUT=15000,STALL_TIMEOUT=20000,RESTART_MAX=30000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const W=1280,H=720,OUT_W=854,OUT_H=480,FPS=10,FRAME_MS=1000/FPS,BYTES=W*H*4,BITRATE="1500k",AUDIO="anullsrc=channel_layout=stereo:sample_rate=44100",PROTOCOL=(process.env.YOUTUBE_PROTOCOL||"rtmp").toLowerCase(),RENDER_TIMEOUT=15000,WRITE_TIMEOUT=15000,STALL_TIMEOUT=20000,RESTART_MAX=30000,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 let active=false,child=null,restartTimer=null,heartbeatTimer=null,frames=0,dropped=0,intervalFrames=0,intervalDropped=0,lastReport=0,starting=false,ffmpegChecked=false,encoderChecked=false,rawChecked=false,actualChecked=false,flvChecked=false,restartCount=0,lastFrameAt=0,lastHeartbeat=0,pumpState="idle",currentWrite=null,stageStartedAt=0,lastHeartbeatFrames=0,stalledProcess=null;
 let renderSamples=[],writeSamples=[],cycleSamples=[],callbackSamples=[],drainSamples=[],frameIntervalSamples=[],scheduleSamples=[],totalBackpressure=0,intervalBackpressure=0,maxWritableLength=0;
@@ -23,7 +23,7 @@ function runFrameTest(args,label,getFrame,timeoutMs=30000){return new Promise(re
 
 function checkFFmpeg(){if(ffmpegChecked)return true;try{console.log("[FFMPEG PATH]",ffmpeg);console.log("[FFMPEG VERSION]",execFileSync(ffmpeg,["-version"],{encoding:"utf8",timeout:10000}).split("\n")[0]);ffmpegChecked=true;return true;}catch(e){console.error("[FFMPEG CHECK]",e.message);return false;}}
 function audioArgs(){return ["-f","lavfi","-i",AUDIO];}
-function testOutputArgs(output){return ["-map","0:v:0","-map","1:a:0","-frames:v","10","-shortest","-c:v","libx264","-threads","1","-preset","ultrafast","-tune","zerolatency","-bf","0","-refs","1","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2",...output];}
+function testOutputArgs(output){return ["-map","0:v:0","-map","1:a:0","-frames:v","10","-shortest","-vf","scale="+OUT_W+":"+OUT_H+":flags=fast_bilinear","-c:v","libx264","-threads","1","-preset","ultrafast","-tune","zerolatency","-bf","0","-refs","1","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2",...output];}
 async function testEncoder(){if(encoderChecked)return true;console.log("[STREAM] Testing H.264 + AAC encoders...");encoderChecked=await runTest(["-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=1280x720:rate=10",...audioArgs(),...testOutputArgs(["-f","null","-"])],"H264 + AAC TEST");return encoderChecked;}
 function rawArgs(output){return ["-hide_banner","-loglevel","error","-f","rawvideo","-pixel_format","rgba","-video_size",W+"x"+H,"-framerate",String(FPS),"-i","pipe:0",...audioArgs(),...testOutputArgs(output)];}
 async function testRawInput(){if(rawChecked)return true;console.log("[RAW INPUT TEST] Testing synthetic RGBA + silent AAC...");rawChecked=await runFrameTest(rawArgs(["-f","null","-"]),"RAW INPUT TEST",()=>syntheticFrame);return rawChecked;}
@@ -35,7 +35,7 @@ async function diagnostics(getData){if(!checkFFmpeg())throw Error("FFmpeg binary
 
 function scheduleRestart(getData,reason){if(!active||restartTimer)return;restartCount++;const delay=Math.min(RESTART_MAX,2000*Math.pow(2,Math.min(restartCount-1,4)));console.log("[STREAM] Restart scheduled:",reason,"in",delay+"ms");restartTimer=setTimeout(()=>{restartTimer=null;if(active)launch(getData).catch(e=>{console.error("[STREAM RESTART]",e.message);scheduleRestart(getData,e.message);});},delay);}
 
-function buildFFmpegArgs(url){return ["-hide_banner","-loglevel","info","-nostats","-threads","1","-filter_threads","1","-filter_complex_threads","1","-f","rawvideo","-pixel_format","rgba","-video_size",W+"x"+H,"-framerate",String(FPS),"-i","pipe:0",...audioArgs(),"-map","0:v:0","-map","1:a:0","-c:v","libx264","-threads","1","-preset","ultrafast","-tune","zerolatency","-bf","0","-refs","1","-pix_fmt","yuv420p","-g",String(FPS*2),"-keyint_min",String(FPS*2),"-sc_threshold","0","-b:v",BITRATE,"-maxrate",BITRATE,"-bufsize","2000k","-x264-params","nal-hrd=cbr:force-cfr=1:threads=1:rc-lookahead=0:sync-lookahead=0:bframes=0:ref=1","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-flvflags","no_duration_filesize","-rw_timeout","15000000","-flush_packets","1","-stats_period","1","-progress","pipe:1","-f","flv",url];}
+function buildFFmpegArgs(url){return ["-hide_banner","-loglevel","info","-nostats","-threads","1","-filter_threads","1","-filter_complex_threads","1","-f","rawvideo","-pixel_format","rgba","-video_size",W+"x"+H,"-framerate",String(FPS),"-i","pipe:0",...audioArgs(),"-map","0:v:0","-map","1:a:0","-vf","scale="+OUT_W+":"+OUT_H+":flags=fast_bilinear","-c:v","libx264","-threads","1","-preset","ultrafast","-tune","zerolatency","-bf","0","-refs","1","-pix_fmt","yuv420p","-g",String(FPS*2),"-keyint_min",String(FPS*2),"-sc_threshold","0","-b:v",BITRATE,"-maxrate",BITRATE,"-bufsize",BITRATE,"-x264-params","nal-hrd=cbr:force-cfr=1:threads=1:rc-lookahead=0:sync-lookahead=0:bframes=0:ref=1","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-flvflags","no_duration_filesize","-rw_timeout","15000000","-flush_packets","1","-stats_period","1","-progress","pipe:1","-f","flv",url];}
 
 async function launch(getData){
  if(!active||starting)return;
@@ -121,7 +121,7 @@ function startHeartbeat(){
   const now=performance.now(),age=lastFrameAt?(now-lastFrameAt)/1000:0,stageAge=stageStartedAt?(now-stageStartedAt):0,current=child,advanced=frames-lastHeartbeatFrames;
   if(now-lastReport>=10000)reportStats(now);
   console.log("[STREAM HEARTBEAT] active:",active,"ffmpeg:",!!current,"frames:",frames,"frameDelta:",advanced,"lastFrameAge:",age.toFixed(1)+"s","pump:",pumpState,"stage:",currentWrite||pumpState,"stageAgeMs:",ms(stageAge),"write:",currentWrite||"idle","queuedBytes:",current&&current.stdin&&!current.stdin.destroyed?current.stdin.writableLength:0);
-  console.log("[FFMPEG HEARTBEAT] progressAgeMs:",progressState.lastAt?Math.round(now-progressState.lastAt):"waiting","frame:",progressState.frame,"fps:",progressState.fps,"speed:",progressState.speed,"outTime:",progressState.outTime,"status:",progressState.progress);
+  console.log("[FFMPEG HEARTBEAT] progressAgeMs:",progressState.lastAt?Math.round(now-progressState.lastAt):"waiting","frame:",progressState.frame,"fps:",progressState.fps,"speed:",progressState.speed,"out_time:",progressState.outTime,"status:",progressState.progress);
   if(current&&stageStartedAt&&stageAge>STALL_TIMEOUT&&stalledProcess!==current){stalledProcess=current;console.error("[STREAM WATCHDOG] Stalled stage:",currentWrite||pumpState,"for",ms(stageAge)+"ms; terminating FFmpeg");try{current.kill("SIGTERM");}catch(e){console.error("[STREAM WATCHDOG]",e.message);}}
   if(current&&advanced===0&&age>STALL_TIMEOUT/1000&&stalledProcess!==current){stalledProcess=current;console.error("[STREAM WATCHDOG] No frame progress for",age.toFixed(1)+"s; terminating FFmpeg");try{current.kill("SIGTERM");}catch(e){console.error("[STREAM WATCHDOG]",e.message);}}
   lastHeartbeat=now;lastHeartbeatFrames=frames;
@@ -144,7 +144,7 @@ async function pump(getData,proc){
    lease=await getCanvasFrameTimed(getData);
    renderMs=performance.now()-stageStartedAt;
    const detail=lease&&lease.meta&&lease.meta.drawParts;
-if(detail)console.log("[STREAM RENDER DETAIL]",JSON.stringify(detail));
+   if(detail)console.log("[STREAM RENDER DETAIL]",JSON.stringify(detail));
    pumpState="writing";currentWrite="writing";stageStartedAt=performance.now();
    write=await writeFrame(proc,frameBuffer(lease),()=>{releaseLease(lease);lease=null;});
    currentWrite=null;stageStartedAt=0;
