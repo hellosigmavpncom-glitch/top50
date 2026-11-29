@@ -1,3 +1,4 @@
+
 "use strict";
 const {spawn,execFileSync}=require("child_process");
 const {performance,monitorEventLoopDelay}=require("perf_hooks");
@@ -104,6 +105,37 @@ function writeFrame(proc,frame,onConsumed){
 }
 function sampleStats(values){if(!values.length)return {avg:0,p50:0,p95:0,max:0};const sorted=values.slice().sort((a,b)=>a-b),sum=values.reduce((a,b)=>a+b,0);return {avg:sum/values.length,p50:sorted[Math.floor((sorted.length-1)*.5)],p95:sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)],max:sorted[sorted.length-1]};}
 function ms(v){return Number(v).toFixed(2);}
+function logWorkerTiming(meta,frameNumber){
+ if(!meta){console.log("[STREAM WORKER TIMING] #"+frameNumber,"metadata unavailable");return;}
+ const t=meta.timing||{},value=(key)=>meta[key]??t[key]??null;
+ console.log("[STREAM WORKER TIMING] #"+frameNumber,JSON.stringify({
+  slotWaitMs:value("slotWaitMs"),
+  mainToWorkerMessageMs:value("mainToWorkerMessageMs"),
+  workerQueueWaitMs:value("workerQueueWaitMs"),
+  workerMessageToStartMs:value("workerMessageToStartMs"),
+  workerExecutionMs:value("workerExecutionMs"),
+  avatarWaitMs:value("avatarWaitMs"),
+  queueWaitMs:value("queueWaitMs"),
+  drawMainMs:value("drawMainMs"),
+  drawWallMs:value("drawWallMs"),
+  drawParts:meta.drawParts||t.drawParts||null,
+  extractRawMs:value("extractRawMs"),
+  sharedCopyMs:value("sharedCopyMs"),
+  transferCopyMs:value("transferCopyMs"),
+  transferPrepareMs:value("transferPrepareMs"),
+  workerToMainDeliveryMs:value("workerToMainDeliveryMs"),
+  workerPostToMainMs:value("workerPostToMainMs"),
+  mainMessageHandlingMs:value("mainMessageHandlingMs"),
+  mainResponseDelayMs:value("mainResponseDelayMs"),
+  roundTripMs:value("roundTripMs"),
+  mainRequestTotalMs:value("mainRequestTotalMs"),
+  pipelineTotalMs:value("pipelineTotalMs"),
+  totalMs:value("totalMs"),
+  transferMode:meta.transferMode||null,
+  zeroCopyTransfer:meta.zeroCopyTransfer??null,
+  rawPixelMethod:meta.rawPixelMethod||null
+ }));
+}
 function reportStats(now){
  const elapsed=Math.max(.001,(now-lastReport)/1000),r=sampleStats(renderSamples),w=sampleStats(writeSamples),wc=sampleStats(writeCallSamples),cb=sampleStats(callbackSamples),dr=sampleStats(drainSamples),cd=sampleStats(callbackDrainSamples),c=sampleStats(cycleSamples),fi=sampleStats(frameIntervalSamples),sc=sampleStats(scheduleSamples);
  const loop={mean:eventLoop.mean/1e6,p50:eventLoop.percentile(50)/1e6,p95:eventLoop.percentile(95)/1e6,max:eventLoop.max/1e6};
@@ -149,7 +181,9 @@ async function pump(getData,proc){
    pumpState="rendering";currentWrite="rendering";stageStartedAt=performance.now();
    lease=await getCanvasFrameTimed(getData);
    renderMs=performance.now()-stageStartedAt;
-   const detail=lease&&lease.meta&&lease.meta.drawParts;
+   const meta=lease&&lease.meta;
+   logWorkerTiming(meta,frames+1);
+   const detail=meta&&meta.drawParts;
    if(detail)console.log("[STREAM RENDER DETAIL]",JSON.stringify(detail));
    pumpState="writing";currentWrite="writing";stageStartedAt=performance.now();
    write=await writeFrame(proc,frameBuffer(lease),()=>{releaseLease(lease);lease=null;});
@@ -182,7 +216,7 @@ async function start(getData){
  progressState={lastAt:0,frame:"0",fps:"0",speed:"N/A",outTime:"00:00:00.000",progress:"starting"};
  eventLoop.reset();
  startHeartbeat();
- console.log("[STREAM START] Detailed write timing enabled | event-loop monitor enabled | heartbeat=5s | stats=10s");
+ console.log("[STREAM START] Detailed write timing enabled | worker timing enabled | event-loop monitor enabled | heartbeat=5s | stats=10s");
  console.log("[STREAM TEST MODE] Protocol:",PROTOCOL.toUpperCase());
  launch(getData).catch(e=>{console.error("[STREAM START]",e.message);scheduleRestart(getData,e.message);});
  return status();
