@@ -11,16 +11,16 @@ function buildArgs(output){return["-hide_banner","-loglevel","warning","-nostats
 function parseProgress(chunk){for(const line of String(chunk).split(/\r?\n/)){const i=line.indexOf("=");if(i<1)continue;const k=line.slice(0,i),v=line.slice(i+1);if(k==="frame")state.progress.frame=Number(v)||0;else if(k==="fps")state.progress.fps=Number(v)||0;else if(k==="speed")state.progress.speed=v;else if(k==="out_time_ms")state.progress.outTimeMs=Number(v)||0;else if(k==="progress"&&v==="continue"){const now=Date.now();if(now-lastProgressAt>=5000){lastProgressAt=now;log("PROGRESS",JSON.stringify(state.progress));}}}}
 function writeFrame(frame){return new Promise((resolve,reject)=>{if(!child||!child.stdin||child.stdin.destroyed)return reject(Error("FFmpeg stdin is unavailable"));const stdin=child.stdin,start=process.hrtime.bigint();let callbackDone=false,drainDone=true,settled=false,needsDrain=false,callbackMs=0,drainMs=0,drainStart=0;const finish=()=>{if(settled||!callbackDone||!drainDone)return;settled=true;const total=elapsed(start),s=state.stats;s.writeCalls++;s.callbackMs+=callbackMs;s.callbackMaxMs=Math.max(s.callbackMaxMs,callbackMs);s.drainMs+=drainMs;s.drainMaxMs=Math.max(s.drainMaxMs,drainMs);s.writeMs+=total;s.writeMaxMs=Math.max(s.writeMaxMs,total);if(total>=100)s.writeOver100ms++;if(total>=250)s.writeOver250ms++;if(needsDrain)s.backpressure++;s.bytesWritten+=FRAME_BYTES;resolve({total,callbackMs,drainMs,backpressure:needsDrain});};const onDrain=()=>{drainMs=elapsed(drainStart);drainDone=true;stdin.removeListener("drain",onDrain);finish();};try{const accepted=stdin.write(frame,e=>{if(e){if(!settled){settled=true;reject(e);}return;}callbackMs=elapsed(start);callbackDone=true;finish();});if(!accepted){needsDrain=true;drainDone=false;drainStart=process.hrtime.bigint();stdin.once("drain",onDrain);}}catch(e){reject(e);}});}
 async function waitUntil(target){for(;;){if(stopRequested)throw Error("Test stopped");const left=Number(target-process.hrtime.bigint())/1e6;if(left<=0)return;if(left>3)await sleep(left-1);else await new Promise(r=>setImmediate(r));}}
-function snapshot(){const s=state.stats,seconds=startedNs?elapsed(startedNs)/1000:0;return{...state,stats:{...s,avgDataMs:round(s.frames?s.dataMs/s.frames:0),avgRenderMs:round(s.frames?s.renderMs/s.frames:0),avgFrameMs:round(s.frames?s.frameMs/s.frames:0),avgWriteMs:round(s.writeCalls?s.writeMs/s.writeCalls:0),avgCallbackMs:round(s.writeCalls?s.callbackMs/s.writeCalls:0),avgDrainMs:round(s.writeCalls?s.drainMs/s.writeCalls:0),framesPerSecond:round(seconds?state.frames/seconds:0),elapsedSeconds:round(seconds)}};}
+function snapshot(){const s=state.stats,seconds=startedNs?elapsed(startedNs)/1000:0;return{...state,stats:{...s,avgDataMs:round(s.frames?s.dataMs/s.frames:0),avgRenderMs:round(s.frames?s.renderMs/s.frames:0),avgCanvasDataMs:round(s.frames?s.canvasDataMs/s.frames:0),avgCanvasExtractMs:round(s.frames?s.canvasExtractMs/s.frames:0),avgSharedCopyMs:round(s.frames?s.sharedCopyMs/s.frames:0),avgWorkerMs:round(s.frames?s.workerMs/s.frames:0),avgSlotWaitMs:round(s.frames?s.slotWaitMs/s.frames:0),avgWorkerQueueWaitMs:round(s.frames?s.workerQueueWaitMs/s.frames:0),avgFrameMs:round(s.frames?s.frameMs/s.frames:0),avgWriteMs:round(s.writeCalls?s.writeMs/s.writeCalls:0),avgCallbackMs:round(s.writeCalls?s.callbackMs/s.writeCalls:0),avgDrainMs:round(s.writeCalls?s.drainMs/s.writeCalls:0),framesPerSecond:round(seconds?state.frames/seconds:0),elapsedSeconds:round(seconds)}};}
 async function runTest(getData){
 const output=path.join(os.tmpdir(),"canvas-ffmpeg-test-"+process.pid+".flv");
 state.output=output;state.error=null;state.startedAt=new Date().toISOString();state.finishedAt=null;state.frames=0;state.dropped=0;state.progress={frame:0,fps:0,speed:"0x",outTimeMs:0};
-state.stats={dataMs:0,dataMaxMs:0,renderMs:0,renderMaxMs:0,frameMs:0,frameMaxMs:0,writeCalls:0,backpressure:0,callbackMs:0,callbackMaxMs:0,drainMs:0,drainMaxMs:0,writeMs:0,writeMaxMs:0,writeOver100ms:0,writeOver250ms:0,bytesWritten:0,skippedDeadlines:0};
+state.stats={dataMs:0,dataMaxMs:0,renderMs:0,renderMaxMs:0,canvasDataMs:0,canvasExtractMs:0,sharedCopyMs:0,workerMs:0,slotWaitMs:0,workerQueueWaitMs:0,frameMs:0,frameMaxMs:0,writeCalls:0,backpressure:0,callbackMs:0,callbackMaxMs:0,drainMs:0,drainMaxMs:0,writeMs:0,writeMaxMs:0,writeOver100ms:0,writeOver250ms:0,bytesWritten:0,skippedDeadlines:0};
 stopRequested=false;lastProgressAt=0;
-log("CONFIG",JSON.stringify({input:W+"x"+H,output:OUT_W+"x"+OUT_H,fps:FPS,bitrate:BITRATE,frameBytes:FRAME_BYTES,frames:TARGET_FRAMES,duration:TEST_SECONDS+"s",audio:"silent AAC "+AUDIO_RATE+"Hz stereo "+AUDIO_BITRATE,source:"render.renderRawFrame(data)",outputFile:output}));
+log("CONFIG",JSON.stringify({input:W+"x"+H,output:OUT_W+"x"+OUT_H,fps:FPS,bitrate:BITRATE,frameBytes:FRAME_BYTES,frames:TARGET_FRAMES,duration:TEST_SECONDS+"s",audio:"silent AAC "+AUDIO_RATE+"Hz stereo "+AUDIO_BITRATE,source:"render.renderRawFrameDetailed(data) shared lease",outputFile:output}));
 try{
 if(typeof getData!=="function")throw Error("start(getData) requires a data-provider function");
-if(!renderer||typeof renderer.renderRawFrame!=="function")throw Error("render.js must export async renderRawFrame(data)");
+if(!renderer||typeof renderer.renderRawFrameDetailed!=="function")throw Error("render.js must export async renderRawFrameDetailed(data, options)");
 try{const version=execFileSync(FFMPEG_PATH,["-version"],{encoding:"utf8",timeout:10000}).split(/\r?\n/)[0];log("VERSION",version);}catch(e){throw Error("Cannot execute FFmpeg: "+(e.message||e));}
 log("STARTING LOCAL CANVAS-TO-FLV TEST");
 child=spawn(FFMPEG_PATH,buildArgs(output),{stdio:["pipe","pipe","pipe"]});
@@ -30,7 +30,7 @@ proc.stderr.on("data",b=>{const s=String(b);stderr=(stderr+s).slice(-16000);for(
 const exitPromise=new Promise(resolve=>{proc.once("error",e=>resolve({error:e}));proc.once("close",(code,signal)=>resolve({code,signal}));});
 state.starting=false;state.active=true;state.started=true;startedNs=process.hrtime.bigint();
 let next=startedNs;
-log("CANVAS SOURCE ENABLED; YOUTUBE/RTMP DISABLED");
+log("CANVAS SOURCE ENABLED; YOUTUBE/RTMP DISABLED; SHARED FRAME LEASE ENABLED");
 try{
 for(let i=0;i<TARGET_FRAMES;i++){
 if(stopRequested)break;
@@ -39,14 +39,17 @@ const frameStart=process.hrtime.bigint(),dataStart=process.hrtime.bigint();
 const data=await getData();
 const dataMs=elapsed(dataStart);
 const renderStart=process.hrtime.bigint();
-const frame=await renderer.renderRawFrame(data);
-const renderMs=elapsed(renderStart),frameMs=elapsed(frameStart),s=state.stats;
-s.dataMs+=dataMs;s.dataMaxMs=Math.max(s.dataMaxMs,dataMs);s.renderMs+=renderMs;s.renderMaxMs=Math.max(s.renderMaxMs,renderMs);s.frameMs+=frameMs;s.frameMaxMs=Math.max(s.frameMaxMs,frameMs);
+const lease=await renderer.renderRawFrameDetailed(data,{priority:"live"});
+const renderMs=elapsed(renderStart),frameMs=elapsed(frameStart),s=state.stats,meta=lease.meta||{};
+try{
+const frame=lease.buffer;
 if(!Buffer.isBuffer(frame)&&!(frame instanceof Uint8Array))throw Error("Canvas returned invalid frame type: "+(frame===null?"null":typeof frame));
 if(frame.byteLength!==FRAME_BYTES)throw Error("Invalid Canvas frame size: "+frame.byteLength+" bytes; expected "+FRAME_BYTES);
-const rgba=Buffer.isBuffer(frame)?frame:Buffer.from(frame.buffer,frame.byteOffset,frame.byteLength);
-const result=await writeFrame(rgba);state.frames++;
-if(i===0||state.frames%25===0)log("FRAME",JSON.stringify({frame:state.frames,dataMs:round(dataMs),renderMs:round(renderMs),frameMs:round(frameMs),writeMs:round(result.total),drainMs:round(result.drainMs),backpressure:result.backpressure}));
+s.dataMs+=dataMs;s.dataMaxMs=Math.max(s.dataMaxMs,dataMs);s.renderMs+=renderMs;s.renderMaxMs=Math.max(s.renderMaxMs,renderMs);s.canvasDataMs+=Number(meta.canvasDataCallMs)||0;s.canvasExtractMs+=Number(meta.extractRawMs)||0;s.sharedCopyMs+=Number(meta.sharedCopyMs)||0;s.workerMs+=Number(meta.workerExecutionMs)||0;s.slotWaitMs+=Number(meta.slotWaitMs)||0;s.workerQueueWaitMs+=Number(meta.workerQueueWaitMs)||0;s.frameMs+=frameMs;s.frameMaxMs=Math.max(s.frameMaxMs,frameMs);
+const result=await writeFrame(frame);
+state.frames++;
+if(i===0||state.frames%25===0)log("FRAME",JSON.stringify({frame:state.frames,dataMs:round(dataMs),renderMs:round(renderMs),frameMs:round(frameMs),canvasDataMs:round(meta.canvasDataCallMs),canvasExtractMs:round(meta.extractRawMs),sharedCopyMs:round(meta.sharedCopyMs),slotWaitMs:round(meta.slotWaitMs),workerMs:round(meta.workerExecutionMs),writeMs:round(result.total),drainMs:round(result.drainMs),backpressure:result.backpressure}));
+}finally{lease.release();}
 next+=FRAME_NS;
 const now=process.hrtime.bigint();
 if(now>next){const missed=Number((now-next)/FRAME_NS)+1;state.dropped+=missed;s.skippedDeadlines+=missed;next+=BigInt(missed)*FRAME_NS;}
