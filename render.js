@@ -1,9 +1,10 @@
+
 "use strict";
-const fs=require("fs"),path=require("path"),{Worker,isMainThread,parentPort,workerData}=require("worker_threads"),{monitorEventLoopDelay,PerformanceObserver}=require("node:perf_hooks");
+const fs=require("fs"),path=require("path"),{spawn}=require("child_process"),{Worker,isMainThread,parentPort,workerData}=require("worker_threads"),{monitorEventLoopDelay,PerformanceObserver}=require("node:perf_hooks");
 console.log("[CANVAS VERSION]",require("@napi-rs/canvas/package.json").version);
 const {createCanvas,loadImage,GlobalFonts}=require("@napi-rs/canvas");
 const W=1280,H=720,FPS=10,FRAME_MS=1000/FPS,FRAME_NS=BigInt(Math.round(FRAME_MS*1e6)),FRAME_BYTES=W*H*4;
-const nf=new Intl.NumberFormat("en-US"),MAX_RSS=440*1048576,IS_WORKER=!isMainThread,FONT="Inter",WORKER_REQUEST_TIMEOUT=12000,MAX_WORKER_QUEUE=6,AVATAR_MAX_BYTES=6*1048576,AVATAR_TIMEOUT=7000;
+const nf=new Intl.NumberFormat("en-US"),MAX_RSS=440*1048576,IS_WORKER=!isMainThread,FONT="Inter",WORKER_REQUEST_TIMEOUT=20000,MAX_WORKER_QUEUE=6,AVATAR_MAX_BYTES=6*1048576,AVATAR_TIMEOUT=7000;
 const elapsed=(a,b=process.hrtime.bigint())=>Number(b-a)/1e6,mib=n=>+(n/1048576).toFixed(2),round=n=>+Number(n||0).toFixed(2),sleep=ms=>new Promise(r=>setTimeout(r,Math.max(1,ms)));
 const threadCpu=()=>typeof process.threadCpuUsage==="function"?process.threadCpuUsage():process.cpuUsage();
 const threadCpuSince=before=>typeof process.threadCpuUsage==="function"?process.threadCpuUsage(before):process.cpuUsage(before);
@@ -75,35 +76,63 @@ const workerEventLoop=monitorEventLoopDelay({resolution:20});
 workerEventLoop.enable();
 const workerGcObserver=new PerformanceObserver(list=>{for(const entry of list.getEntries()){workerGcCount++;workerGcDurationMs+=entry.duration;}});
 workerGcObserver.observe({entryTypes:["gc"]});
+let encoderChild=null,encoderExit=null,encoderExitResult=null,encoderStderr="",encoderStdinError=null,encoderWrites=0,encoderBytes=0;
+const syntheticFrame=Buffer.alloc(FRAME_BYTES);
+process.once("exit",()=>{try{encoderChild?.kill("SIGKILL");}catch{}});
 const sendFailure=(id,e,received)=>{try{parentPort.postMessage({id,ok:false,error:e?.stack||e?.message||String(e),workerReceivedNs:String(received),workerPostNs:String(process.hrtime.bigint())});}catch(postError){console.error("[WORKER RESPONSE ERROR]",postError.stack||postError);}};
-
-const processMessage=async(msg,queueStartNs)=>{
- const{id,mode,data,sentNs}=msg,workerReceivedNs=BigInt(msg.workerReceivedNs||sentNs),workerStartNs=process.hrtime.bigint(),cpuStart=process.cpuUsage(),memoryStart=process.memoryUsage(),gcCountStart=workerGcCount,gcDurationStart=workerGcDurationMs;
+const startEncoder=async options=>{
+ if(encoderChild)throw Error("FFmpeg encoder is already running");
+ const ffmpegPath=options?.ffmpegPath,args=options?.args;if(typeof ffmpegPath!=="string"||!ffmpegPath||!Array.isArray(args))throw Error("Invalid FFmpeg start options");
+ const proc=spawn(ffmpegPath,args,{stdio:["pipe","ignore","pipe"]});encoderChild=proc;encoderExitResult=null;encoderStderr="";encoderStdinError=null;encoderWrites=0;encoderBytes=0;proc.stderr.on("data",b=>{encoderStderr=(encoderStderr+String(b)).slice(-4000);});proc.stdin.on("error",e=>{encoderStdinError=e;});
+ encoderExit=new Promise(resolve=>{let done=false;const finish=v=>{if(done)return;done=true;encoderExitResult=v;resolve(v);};proc.once("error",error=>finish({error}));proc.once("close",(code,signal)=>finish({code,signal}));});
+ try{await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{cleanup();reject(Error("FFmpeg did not start within 8000ms"));},8000);const onSpawn=()=>{cleanup();resolve();},onError=e=>{cleanup();reject(e);},cleanup=()=>{clearTimeout(timer);proc.removeListener("spawn",onSpawn);proc.removeListener("error",onError);};proc.once("spawn",onSpawn);proc.once("error",onError);});}
+ catch(e){try{proc.kill("SIGKILL");}catch{}encoderChild=null;throw Error("FFmpeg start failed: "+e.message+(encoderStderr?" | "+encoderStderr:""));}
+ return{encoderStarted:true,encoderPid:proc.pid,encoderOutput:options.output||null};
+};
+const writeEncoderFrame=async buffer=>{
+ const proc=encoderChild;if(encoderStdinError)throw Error("FFmpeg stdin error: "+encoderStdinError.message);if(!proc||!proc.stdin||proc.stdin.destroyed)throw Error("FFmpeg stdin is unavailable"+(encoderExitResult?" | "+(encoderExitResult.error?.message||("exit "+encoderExitResult.code+" "+encoderExitResult.signal)):""));
+ if(encoderExitResult)throw Error("FFmpeg exited before frame write: "+(encoderExitResult.error?.message||("code "+encoderExitResult.code+" signal "+encoderExitResult.signal))+" "+encoderStderr);
+ if(!Buffer.isBuffer(buffer)||buffer.length!==FRAME_BYTES)throw Error("Invalid worker-local RGBA frame: "+(buffer?.length??"unknown")+" expected "+FRAME_BYTES);
+ const input=proc.stdin,start=process.hrtime.bigint();let callbackDone=false,drainDone=true,backpressure=false,drainMs=0,drainStart=0,settled=false,timer;
+ await new Promise((resolve,reject)=>{
+  const cleanup=()=>{clearTimeout(timer);input.removeListener("drain",onDrain);input.removeListener("error",onError);};
+  const fail=e=>{if(settled)return;settled=true;cleanup();reject(e);};
+  const finish=()=>{if(settled||!callbackDone||!drainDone)return;settled=true;cleanup();resolve();};
+  const onError=e=>fail(e),onDrain=()=>{drainMs=elapsed(drainStart);drainDone=true;finish();};
+  timer=setTimeout(()=>fail(Error("FFmpeg frame write timed out after 8000ms")),8000);input.once("error",onError);
+  try{const accepted=input.write(buffer,e=>{if(e)return fail(e);callbackDone=true;finish();});if(!accepted){backpressure=true;drainDone=false;drainStart=process.hrtime.bigint();input.once("drain",onDrain);}}catch(e){fail(e);}
+ });
+ const writeMs=elapsed(start);encoderWrites++;encoderBytes+=buffer.length;return{encoderWriteMs:round(writeMs),encoderDrainMs:round(drainMs),encoderBackpressure:backpressure?1:0,encoderBytesWritten:buffer.length,encoderWrites,encoderTotalBytes:encoderBytes};
+};
+const stopEncoder=async options=>{
+ const proc=encoderChild;if(!proc)return{encoderStopped:true,encoderExitCode:encoderExitResult?.code??null};
+ if(proc.stdin&&!proc.stdin.destroyed)try{proc.stdin.end();}catch{}
+ const timeoutMs=Math.max(1000,Number(options?.timeoutMs)||10000);let timer;
  try{
-  let result=Buffer.alloc(0),transfer=null,transferCopyMs=0,transferPrepareMs=0;
-  if(mode!=="ping")result=await renderInternal(data,mode);
+  const result=await Promise.race([encoderExit,new Promise((_,reject)=>{timer=setTimeout(()=>{try{proc.kill("SIGKILL");}catch{}reject(Error("FFmpeg shutdown timed out after "+timeoutMs+"ms"));},timeoutMs);})]);
+  clearTimeout(timer);encoderChild=null;encoderExit=null;if(result?.error)throw result.error;if(result?.code!==0)throw Error("FFmpeg exited with code "+result?.code+" signal "+result?.signal+(encoderStderr?" | "+encoderStderr:""));
+  return{encoderStopped:true,encoderExitCode:result.code,encoderWrites,encoderTotalBytes:encoderBytes,encoderStderr:encoderStderr.slice(-1200)};
+ }catch(e){clearTimeout(timer);try{if(!proc.killed)proc.kill("SIGKILL");}catch{}encoderChild=null;encoderExit=null;throw e;}
+};
+const processMessage=async(msg,queueStartNs)=>{
+ const{id,mode,data,sentNs,options={}}=msg,workerReceivedNs=BigInt(msg.workerReceivedNs||sentNs),workerStartNs=process.hrtime.bigint(),cpuStart=process.cpuUsage(),memoryStart=process.memoryUsage(),gcCountStart=workerGcCount,gcDurationStart=workerGcDurationMs;
+ try{
+  let result=Buffer.alloc(0),transfer=null,transferCopyMs=0,transferPrepareMs=0,encoderMeta={};
+  if(mode==="encoder-start")encoderMeta=await startEncoder(options);
+  else if(mode==="encoder-stop")encoderMeta=await stopEncoder(options);
+  else if(mode==="encoder-synthetic-frame")encoderMeta=await writeEncoderFrame(syntheticFrame);
+  else if(mode==="encoder-frame"){result=await renderInternal(data,"raw");encoderMeta=await writeEncoderFrame(result);result=Buffer.alloc(0);}
+  else if(mode!=="ping")result=await renderInternal(data,mode);
   if(mode==="raw"){
-   const prepareStart=process.hrtime.bigint(),copyStart=process.hrtime.bigint();
-   if(!Buffer.isBuffer(result)||result.length!==FRAME_BYTES)throw Error("Invalid transferable RGBA frame: "+(result?.length??"unknown")+" expected "+FRAME_BYTES);
-   const owned=new ArrayBuffer(FRAME_BYTES);
-   new Uint8Array(owned).set(result);
-   transferCopyMs=elapsed(copyStart);
-   transferPrepareMs=elapsed(prepareStart);
-   transfer=owned;
-   result=owned;
-   timing.transferCopyMs=round(transferCopyMs);
-   timing.transferPrepareMs=round(transferPrepareMs);
-   timing.transferMode="arraybuffer-transfer-copy";
+   const prepareStart=process.hrtime.bigint(),copyStart=process.hrtime.bigint();if(!Buffer.isBuffer(result)||result.length!==FRAME_BYTES)throw Error("Invalid transferable RGBA frame: "+(result?.length??"unknown")+" expected "+FRAME_BYTES);
+   const owned=new ArrayBuffer(FRAME_BYTES);new Uint8Array(owned).set(result);transferCopyMs=elapsed(copyStart);transferPrepareMs=elapsed(prepareStart);transfer=owned;result=owned;timing.transferCopyMs=round(transferCopyMs);timing.transferPrepareMs=round(transferPrepareMs);timing.transferMode="arraybuffer-transfer-copy";
   }
-  const workerDoneNs=process.hrtime.bigint(),workerExecutionMs=elapsed(workerStartNs,workerDoneNs),cpu=process.cpuUsage(cpuStart),memory=process.memoryUsage(),cpuTotalMs=(cpu.user+cpu.system)/1000,cpuSource=typeof process.threadCpuUsage==="function"?"threadCpuUsage":"processCpuUsage",threadCpu=typeof process.threadCpuUsage==="function"?process.threadCpuUsage():null,meta={...timing,transferDirect:false,transferFallbackCopy:!!transfer,transferBytes:transfer?FRAME_BYTES:0,transferCopyMs:round(transferCopyMs),transferPrepareMs:round(transferPrepareMs),workerQueueWaitMs:queueStartNs?elapsed(BigInt(queueStartNs),workerStartNs):0,workerExecutionMs,workerCpuUserMs:round(cpu.user/1000),workerCpuSystemMs:round(cpu.system/1000),workerCpuTotalMs:round(cpuTotalMs),workerCpuPercent:workerExecutionMs>0?round(cpuTotalMs/workerExecutionMs*100):0,workerThreadCpuUserMs:threadCpu?round(threadCpu.user/1000):null,workerThreadCpuSystemMs:threadCpu?round(threadCpu.system/1000):null,workerCpuSource:cpuSource,workerRssBytes:memory.rss,workerHeapUsedBytes:memory.heapUsed,workerHeapTotalBytes:memory.heapTotal,workerExternalBytes:memory.external,workerArrayBuffersBytes:memory.arrayBuffers,workerRssDeltaBytes:memory.rss-memoryStart.rss,workerHeapUsedDeltaBytes:memory.heapUsed-memoryStart.heapUsed,workerExternalDeltaBytes:memory.external-memoryStart.external,workerEventLoopMeanMs:round(workerEventLoop.mean/1e6),workerEventLoopP95Ms:round(workerEventLoop.percentile(95)/1e6),workerEventLoopMaxMs:round(workerEventLoop.max/1e6),workerGcCount,workerGcDurationMs:round(workerGcDurationMs),workerGcCountDelta:workerGcCount-gcCountStart,workerGcDurationDeltaMs:round(workerGcDurationMs-gcDurationStart),workerDispatchMs:elapsed(BigInt(sentNs),workerReceivedNs),workerMessageToStartMs:elapsed(workerReceivedNs,workerStartNs),workerRenderStartNs:metricsRenderStart(),workerToMainDeliveryMs:0,zeroCopyTransfer:false,transferMode:mode==="raw"?"arraybuffer-transfer-copy":"structured-clone",rawPixelMethod};
-  workerEventLoop.reset();
-  const workerPostNs=process.hrtime.bigint(),message={id,ok:true,buffer:result,meta,workerReceivedNs:String(workerReceivedNs),workerStartNs:String(workerStartNs),workerDoneNs:String(workerDoneNs),workerPostNs:String(workerPostNs)};
-  if(transfer)parentPort.postMessage(message,[transfer]);
-  else parentPort.postMessage(message);
+  const workerDoneNs=process.hrtime.bigint(),workerExecutionMs=elapsed(workerStartNs,workerDoneNs),cpu=process.cpuUsage(cpuStart),memory=process.memoryUsage(),cpuTotalMs=(cpu.user+cpu.system)/1000,cpuSource=typeof process.threadCpuUsage==="function"?"threadCpuUsage":"processCpuUsage",threadCpu=typeof process.threadCpuUsage==="function"?process.threadCpuUsage():null,meta={...timing,...encoderMeta,transferDirect:false,transferFallbackCopy:!!transfer,transferBytes:transfer?FRAME_BYTES:0,transferCopyMs:round(transferCopyMs),transferPrepareMs:round(transferPrepareMs),workerQueueWaitMs:queueStartNs?elapsed(BigInt(queueStartNs),workerStartNs):0,workerExecutionMs,workerCpuUserMs:round(cpu.user/1000),workerCpuSystemMs:round(cpu.system/1000),workerCpuTotalMs:round(cpuTotalMs),workerCpuPercent:workerExecutionMs>0?round(cpuTotalMs/workerExecutionMs*100):0,workerThreadCpuUserMs:threadCpu?round(threadCpu.user/1000):null,workerThreadCpuSystemMs:threadCpu?round(threadCpu.system/1000):null,workerCpuSource:cpuSource,workerRssBytes:memory.rss,workerHeapUsedBytes:memory.heapUsed,workerHeapTotalBytes:memory.heapTotal,workerExternalBytes:memory.external,workerArrayBuffersBytes:memory.arrayBuffers,workerRssDeltaBytes:memory.rss-memoryStart.rss,workerHeapUsedDeltaBytes:memory.heapUsed-memoryStart.heapUsed,workerExternalDeltaBytes:memory.external-memoryStart.external,workerEventLoopMeanMs:round(workerEventLoop.mean/1e6),workerEventLoopP95Ms:round(workerEventLoop.percentile(95)/1e6),workerEventLoopMaxMs:round(workerEventLoop.max/1e6),workerGcCount,workerGcDurationMs:round(workerGcDurationMs),workerGcCountDelta:workerGcCount-gcCountStart,workerGcDurationDeltaMs:round(workerGcDurationMs-gcDurationStart),workerDispatchMs:elapsed(BigInt(sentNs),workerReceivedNs),workerMessageToStartMs:elapsed(workerReceivedNs,workerStartNs),workerRenderStartNs:metricsRenderStart(),workerToMainDeliveryMs:0,zeroCopyTransfer:false,transferMode:mode.startsWith("encoder-")?"worker-local-ffmpeg":mode==="raw"?"arraybuffer-transfer-copy":"structured-clone",rawPixelMethod};
+  workerEventLoop.reset();const workerPostNs=process.hrtime.bigint(),message={id,ok:true,buffer:result,meta,workerReceivedNs:String(workerReceivedNs),workerStartNs:String(workerStartNs),workerDoneNs:String(workerDoneNs),workerPostNs:String(workerPostNs)};if(transfer)parentPort.postMessage(message,[transfer]);else parentPort.postMessage(message);
  }catch(e){sendFailure(id,e,workerReceivedNs);}
 };
 function metricsRenderStart(){return timing.renderStartNs||null;}
-const messagePriority=msg=>msg.mode==="raw"?(msg.options?.priority==="live"?0:1):msg.mode==="png"?3:4;
+const messagePriority=msg=>msg.mode.startsWith("encoder-")?0:msg.mode==="raw"?(msg.options?.priority==="live"?0:1):msg.mode==="png"?3:4;
 const drainWorkerQueue=async()=>{if(workerBusy)return;workerBusy=true;try{while(workerQueue.length){workerQueue.sort((a,b)=>a.priority-b.priority||a.order-b.order);const item=workerQueue.shift();await processMessage(item.msg,item.queuedNs);}}finally{workerBusy=false;if(workerQueue.length)void drainWorkerQueue();}};
 parentPort.on("message",msg=>{const received=process.hrtime.bigint();msg.workerReceivedNs=String(received);if(msg.mode==="ping"){void processMessage(msg,null);return;}const priority=messagePriority(msg);if(workerQueue.length>=MAX_WORKER_QUEUE){if(priority===0){let worst=-1;for(let i=0;i<workerQueue.length;i++)if(workerQueue[i].priority>0&&(worst<0||workerQueue[i].priority>workerQueue[worst].priority||workerQueue[i].priority===workerQueue[worst].priority&&workerQueue[i].order>workerQueue[worst].order))worst=i;if(worst>=0){const dropped=workerQueue.splice(worst,1)[0];sendFailure(dropped.msg.id,Error("Low-priority renderer request displaced by a live frame"),received);}else{sendFailure(msg.id,Error("Renderer worker queue is full; live request rejected"),received);return;}}else{sendFailure(msg.id,Error("Renderer worker queue is full; request rejected to prevent backlog"),received);return;}}workerQueue.push({msg,priority,order:workerQueueOrder++,queuedNs:String(process.hrtime.bigint())});void drainWorkerQueue();});
 }else{
@@ -112,13 +141,17 @@ const pending=new Map(),terminations=new WeakMap();
 function rejectGeneration(instance,error){for(const[id,p]of pending){if(p.worker!==instance)continue;clearTimeout(p.timer);pending.delete(id);p.reject(error);}console.error("[RENDER WORKER]",error?.stack||error);}
 function stopWorker(instance,error){if(!instance)return Promise.resolve();if(worker===instance)worker=null;let stopping=terminations.get(instance);if(!stopping){stopping=Promise.resolve().then(()=>instance.terminate()).catch(e=>console.error("[RENDER WORKER TERMINATE]",e.message)).then(()=>{rejectGeneration(instance,error||Error("Renderer worker stopped"));});terminations.set(instance,stopping);}return stopping;}
 const makeLease=(buffer,meta)=>({buffer,meta,release(){}});
-function startWorker(){if(worker)return worker;const instance=new Worker(__filename),generation=++workerGeneration;instance.generation=generation;worker=instance;instance.on("message",msg=>{if(worker!==instance&&instance.generation!==generation)return;const mainReceiveNs=process.hrtime.bigint(),p=pending.get(msg.id);if(!p||p.worker!==instance)return;clearTimeout(p.timer);pending.delete(msg.id);if(!msg.ok){p.reject(Error(msg.error));return;}let buffer=Buffer.alloc(0);if(msg.buffer){if(Buffer.isBuffer(msg.buffer))buffer=msg.buffer;else if(ArrayBuffer.isView(msg.buffer))buffer=Buffer.from(msg.buffer.buffer,msg.buffer.byteOffset,msg.buffer.byteLength);else if(msg.buffer instanceof ArrayBuffer)buffer=Buffer.from(msg.buffer);}const mainHandlingDoneNs=process.hrtime.bigint();p.resolve({buffer,meta:{...msg.meta,mainToWorkerMessageMs:elapsed(p.sentNs,BigInt(msg.workerReceivedNs)),workerQueueWaitMs:msg.meta?.workerQueueWaitMs||0,workerToMainDeliveryMs:elapsed(BigInt(msg.workerPostNs),mainReceiveNs),workerPostToMainMs:elapsed(BigInt(msg.workerPostNs),mainReceiveNs),mainMessageHandlingMs:elapsed(mainReceiveNs,mainHandlingDoneNs),roundTripMs:elapsed(p.sentNs,mainReceiveNs),mainReceiveNs:String(mainReceiveNs),workerReceivedNs:msg.workerReceivedNs,workerStartNs:msg.workerStartNs,workerPostNs:msg.workerPostNs}});});instance.on("error",e=>{void stopWorker(instance,e);});instance.on("exit",code=>{if(worker===instance)worker=null;rejectGeneration(instance,Error("Renderer worker exited unexpectedly with code "+code));});console.log("[RENDER WORKER] Started embedded canvas worker | generation:",generation,"| raw transfer: ArrayBuffer");return instance;}
-function workerRequest(data,mode="png",options={}){const instance=startWorker(),id=++nextId,sentNs=process.hrtime.bigint();return new Promise((resolve,reject)=>{const p={resolve,reject,sentNs,worker:instance,timer:null};p.timer=setTimeout(()=>{if(!pending.has(id))return;console.error("[RENDER WORKER] Request timed out:",id,mode,"after",WORKER_REQUEST_TIMEOUT+"ms");stopWorker(instance,Error("Renderer worker request timed out after "+WORKER_REQUEST_TIMEOUT+"ms ("+mode+")"));},WORKER_REQUEST_TIMEOUT);p.timer.unref?.();pending.set(id,p);try{instance.postMessage({id,data,mode,options,sentNs:String(sentNs)});}catch(e){clearTimeout(p.timer);pending.delete(id);void stopWorker(instance,e);reject(e);}});}
+function startWorker(){if(worker)return worker;const instance=new Worker(__filename),generation=++workerGeneration;instance.generation=generation;worker=instance;instance.on("message",msg=>{if(worker!==instance&&instance.generation!==generation)return;const mainReceiveNs=process.hrtime.bigint(),p=pending.get(msg.id);if(!p||p.worker!==instance)return;clearTimeout(p.timer);pending.delete(msg.id);if(!msg.ok){p.reject(Error(msg.error));return;}let buffer=Buffer.alloc(0);if(msg.buffer){if(Buffer.isBuffer(msg.buffer))buffer=msg.buffer;else if(ArrayBuffer.isView(msg.buffer))buffer=Buffer.from(msg.buffer.buffer,msg.buffer.byteOffset,msg.buffer.byteLength);else if(msg.buffer instanceof ArrayBuffer)buffer=Buffer.from(msg.buffer);}const mainHandlingDoneNs=process.hrtime.bigint();p.resolve({buffer,meta:{...msg.meta,mainToWorkerMessageMs:elapsed(p.sentNs,BigInt(msg.workerReceivedNs)),workerQueueWaitMs:msg.meta?.workerQueueWaitMs||0,workerToMainDeliveryMs:elapsed(BigInt(msg.workerPostNs),mainReceiveNs),workerPostToMainMs:elapsed(BigInt(msg.workerPostNs),mainReceiveNs),mainMessageHandlingMs:elapsed(mainReceiveNs,mainHandlingDoneNs),roundTripMs:elapsed(p.sentNs,mainReceiveNs),mainReceiveNs:String(mainReceiveNs),workerReceivedNs:msg.workerReceivedNs,workerStartNs:msg.workerStartNs,workerPostNs:msg.workerPostNs}});});instance.on("error",e=>{void stopWorker(instance,e);});instance.on("exit",code=>{if(worker===instance)worker=null;rejectGeneration(instance,Error("Renderer worker exited unexpectedly with code "+code));});console.log("[RENDER WORKER] Started embedded Canvas + FFmpeg worker | generation:",generation,"| live RGBA path: worker-local pipe");return instance;}
+function workerRequest(data,mode="png",options={}){const instance=startWorker(),id=++nextId,sentNs=process.hrtime.bigint(),timeoutMs=Math.max(1000,Number(options.requestTimeoutMs)||WORKER_REQUEST_TIMEOUT);return new Promise((resolve,reject)=>{const p={resolve,reject,sentNs,worker:instance,timer:null};p.timer=setTimeout(()=>{if(!pending.has(id))return;console.error("[RENDER WORKER] Request timed out:",id,mode,"after",timeoutMs+"ms");stopWorker(instance,Error("Renderer worker request timed out after "+timeoutMs+"ms ("+mode+")"));},timeoutMs);p.timer.unref?.();pending.set(id,p);try{instance.postMessage({id,data,mode,options,sentNs:String(sentNs)});}catch(e){clearTimeout(p.timer);pending.delete(id);void stopWorker(instance,e);reject(e);}});}
 const liveStreamActive=()=>Date.now()-lastLiveFrameRequestAt<5000;
 async function renderDashboard(data){if(liveStreamActive())throw Error("Preview temporarily paused while live rendering is active");const r=await workerRequest(data,"png",{priority:"preview"}),resumed=process.hrtime.bigint();r.meta.mainResponseDelayMs=elapsed(BigInt(r.meta.mainReceiveNs),resumed);Object.assign(timing,r.meta);return r.buffer;}
 async function renderRawFrameDetailed(data,options={}){const priority=options.priority||"live",requestStart=process.hrtime.bigint();if(priority==="live")lastLiveFrameRequestAt=Date.now();const r=await workerRequest(data,"raw",{priority}),resumed=process.hrtime.bigint();r.meta.mainResponseDelayMs=elapsed(BigInt(r.meta.mainReceiveNs),resumed);r.meta.mainRequestTotalMs=elapsed(requestStart,resumed);Object.assign(timing,r.meta);return makeLease(r.buffer,r.meta);}
 async function renderRawFrame(data){const lease=await renderRawFrameDetailed(data);return lease.buffer;}
+async function encoderStart(ffmpegPath,args,output,options={}){const r=await workerRequest(null,"encoder-start",{ffmpegPath,args,output,requestTimeoutMs:options.requestTimeoutMs||15000});return r.meta;}
+async function encoderFrame(data,options={}){const started=process.hrtime.bigint();lastLiveFrameRequestAt=Date.now();const r=await workerRequest(data,"encoder-frame",{...options,requestTimeoutMs:options.requestTimeoutMs||18000}),resumed=process.hrtime.bigint();r.meta.mainResponseDelayMs=elapsed(BigInt(r.meta.mainReceiveNs),resumed);r.meta.mainRequestTotalMs=elapsed(started,resumed);Object.assign(timing,r.meta);return r;}
+async function encoderSyntheticFrame(options={}){lastLiveFrameRequestAt=Date.now();return workerRequest(null,"encoder-synthetic-frame",{...options,requestTimeoutMs:options.requestTimeoutMs||12000});}
+async function encoderStop(options={}){const r=await workerRequest(null,"encoder-stop",{timeoutMs:options.timeoutMs||10000,requestTimeoutMs:options.requestTimeoutMs||15000});return r.meta;}
 function attach(app,getData){app.get("/api/renderer/preview.png",async(req,res)=>{if(liveStreamActive())return res.status(503).send("Preview paused while live rendering is active");try{const png=await renderDashboard(await getData());res.set({"Content-Type":"image/png","Cache-Control":"no-store, no-cache, must-revalidate"}).send(png);}catch(e){console.error("[CANVAS PREVIEW]",e.stack||e);if(!res.headersSent)res.status(500).send(e.message);}});}
 startWorker();
-module.exports={renderDashboard,renderRawFrame,renderRawFrameDetailed,attach};
+module.exports={renderDashboard,renderRawFrame,renderRawFrameDetailed,encoderStart,encoderFrame,encoderSyntheticFrame,encoderStop,attach};
 }
