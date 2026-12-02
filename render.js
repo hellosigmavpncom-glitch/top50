@@ -1,3 +1,4 @@
+
 "use strict";
 const fs=require("fs"),path=require("path"),{spawn}=require("child_process"),{chromium}=require("playwright"),{performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,MAX_RSS=440*1048576,TARGET_CPU=65,GOAL=60000000;
@@ -168,15 +169,7 @@ await new Promise(resolve=>setTimeout(resolve,1000));
 screencast=await screencastRun(p,durationMs,quality);
 log("SCREENCAST_BENCHMARK_COMPLETE",screencast);
 const cpu=process.cpuUsage(cpuStart),wallMs=elapsed(wallStart),cpuMs=(cpu.user+cpu.system)/1000,cpuPercent=wallMs>0?round(cpuMs/wallMs*100):0;
-const result={
-ok:true,type:"playwright-jpeg-screenshot-vs-cdp-screencast-benchmark",renderer:"playwright-chromium",resolution:`${W}x${H}`,format:"jpeg",quality,durationSeconds,
-comparison:{screenshotFPS:screenshot.deliveredFPS,screencastFPS:screencast.deliveredFPS,screencastVsScreenshot:screenshot.deliveredFPS>0?round(screencast.deliveredFPS/screenshot.deliveredFPS):null,screencastFaster:screencast.deliveredFPS>screenshot.deliveredFPS},
-screenshot,screencast,
-cpu:{processCPUPercent:cpuPercent,processCpuMs:round(cpuMs),wallMs,measurement:"both timed capture tests plus page setup and switching"},
-memory:{rssStartMiB:mib(rssStart),rssEndMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},
-targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rtmps:"not tested",
-note:"Both methods capture the same dashboard at 1280x720 and the same JPEG quality. Each timed capture phase runs for the requested duration. Frame counts and intervals are measured from actual delivered captures. A tiny 1px animated benchmark pulse is used during both tests to keep the compositor producing frames for the continuous screencast."
-};
+const result={ok:true,type:"playwright-jpeg-screenshot-vs-cdp-screencast-benchmark",renderer:"playwright-chromium",resolution:`${W}x${H}`,format:"jpeg",quality,durationSeconds,comparison:{screenshotFPS:screenshot.deliveredFPS,screencastFPS:screencast.deliveredFPS,screencastVsScreenshot:screenshot.deliveredFPS>0?round(screencast.deliveredFPS/screenshot.deliveredFPS):null,screencastFaster:screencast.deliveredFPS>screenshot.deliveredFPS},screenshot,screencast,cpu:{processCPUPercent:cpuPercent,processCpuMs:round(cpuMs),wallMs,measurement:"both timed capture tests plus page setup and switching"},memory:{rssStartMiB:mib(rssStart),rssEndMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rtmps:"not tested",note:"Both methods capture the same dashboard at 1280x720 and the same JPEG quality. Each timed capture phase runs for the requested duration. Frame counts and intervals are measured from actual delivered captures. A tiny 1px animated benchmark pulse is used during both tests to keep the compositor producing frames for the continuous screencast."};
 log("CAPTURE_BENCHMARK_RESULT",result);return result;
 }finally{
 try{await installDashboard(p,"capture-benchmark-dashboard-restore");await p.evaluate(d=>window.updateDashboard(d||{}),data||{});log("BENCHMARK_DASHBOARD_RESTORED",{ready:true});}
@@ -185,9 +178,58 @@ catch(e){dashboardReady=false;log("BENCHMARK_RESTORE_FAILED",safeError(e));}
 });
 renderQueue=task.then(()=>undefined,()=>undefined);return task;
 }
+async function nativeCaptureCheck(data={},options={}){
+const durationMs=Math.max(1000,Math.min(5000,Number(options.durationMs)||2500));
+const task=renderQueue.then(async()=>{
+if(closed)throw Error("Renderer is closing");
+activeRenders++;
+const p=await ensureBrowser(),session=await p.context().newCDPSession(p),startedAt=performance.now();
+let stream=null,recordingStarted=false,recordingStopped=false,bytesRead=0,readCalls=0,readError=null,stopError=null,closeError=null,firstBytes=Buffer.alloc(0),stopResult=null;
+try{
+await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("Dashboard update function is missing");window.updateDashboard(d||{});},data||{});
+const version=await session.send("Browser.getVersion").catch(()=>null);
+await session.send("Page.enable");
+log("NATIVE_CAPTURE_STARTING",{browserVersion:version?.product||null,resolution:`${W}x${H}`,frameRate:FPS,durationMs});
+const startResult=await session.send("Page.startScreenRecording",{maxWidth:W,maxHeight:H,frameRate:FPS,audio:false});
+stream=startResult?.stream||null;
+if(!stream)throw Error("Chromium accepted Page.startScreenRecording but returned no IO stream handle");
+recordingStarted=true;
+log("NATIVE_CAPTURE_STARTED",{streamHandle:stream,resolution:`${W}x${H}`,frameRate:FPS});
+await new Promise(resolve=>setTimeout(resolve,durationMs));
+try{stopResult=await session.send("Page.stopScreenRecording");recordingStopped=true;}catch(e){stopError=safeError(e);throw e;}
+const stoppedStream=stopResult?.stream||stream;
+if(stoppedStream!==stream)log("NATIVE_CAPTURE_STREAM_HANDLE_CHANGED",{startStream:stream,stopStream:stoppedStream});
+stream=stoppedStream;
+for(let i=0;i<512;i++){
+const chunk=await session.send("IO.read",{handle:stream,size:262144});
+readCalls++;
+const part=chunk.base64Encoded?Buffer.from(chunk.data||"","base64"):Buffer.from(chunk.data||"","utf8");
+bytesRead+=part.length;
+if(firstBytes.length<64&&part.length)firstBytes=Buffer.concat([firstBytes,part.subarray(0,64-firstBytes.length)]);
+if(chunk.eof)break;
+if(i===511)throw Error("IO.read safety limit reached before EOF");
+}
+const header=firstBytes.toString("latin1"),ftypFound=header.includes("ftyp"),av1MarkerFound=header.includes("av01");
+const result={ok:recordingStarted&&recordingStopped&&bytesRead>0&&ftypFound,type:"chromium-native-screen-recording-check",renderer:"playwright-chromium",browser:{product:version?.product||null,revision:version?.revision||null,protocolVersion:version?.protocolVersion||null},command:"Page.startScreenRecording",commandSupported:true,recordingStarted,recordingStopped,streamHandleReturned:!!stream,streamHandle:stream,streamRead:{bytes:bytesRead,readCalls,eof:true,firstBytesHex:firstBytes.toString("hex"),mp4FtypFound:ftypFound,av1MarkerInInitialHeader:av1MarkerFound},settings:{resolution:`${W}x${H}`,frameRate:FPS,audio:false,recordingDurationMs:elapsed(startedAt)},memory:{rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},nextStep:ftypFound?"Native recording and MP4 stream read passed. Next verify incremental reads while recording and FFmpeg decoding.":"Recording returned data, but the expected MP4 ftyp signature was not found."};
+log("NATIVE_CAPTURE_RESULT",result);return result;
+}catch(e){
+readError=safeError(e);
+const result={ok:false,type:"chromium-native-screen-recording-check",renderer:"playwright-chromium",command:"Page.startScreenRecording",commandSupported:recordingStarted||recordingStopped,recordingStarted,recordingStopped,streamHandleReturned:!!stream,streamHandle:stream,streamRead:{bytes:bytesRead,readCalls,firstBytesHex:firstBytes.toString("hex")},recordingDurationMs:elapsed(startedAt),error:readError,stopError,memory:{rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},hint:/not found|method wasn't found|wasn't found|was not found|unknown method/i.test(readError)?"This Chromium build does not expose Page.startScreenRecording.":/AV1|libaom|not supported/i.test(readError)?"This Chromium build may not include AV1/libaom recording support.":"See the Chromium error above; the existing dashboard and FFmpeg pipeline were not changed."};
+log("NATIVE_CAPTURE_FAILED",result);return result;
+}finally{
+if(recordingStarted&&!recordingStopped){try{stopResult=await session.send("Page.stopScreenRecording");recordingStopped=true;stream=stopResult?.stream||stream;}catch(e){stopError=safeError(e);log("NATIVE_CAPTURE_CLEANUP_STOP_FAILED",stopError);}}
+if(stream){try{await session.send("IO.close",{handle:stream});}catch(e){closeError=safeError(e);log("NATIVE_CAPTURE_STREAM_CLOSE_FAILED",closeError);}}
+try{await session.detach();}catch(e){log("NATIVE_CAPTURE_SESSION_DETACH_FAILED",safeError(e));}
+if(closeError)log("NATIVE_CAPTURE_CLEANUP_WARNING",{closeError});
+activeRenders--;
+}
+});
+renderQueue=task.then(()=>undefined,()=>undefined);return task;
+}
 function attach(app,getData){
 app.get("/api/renderer/preview.png",async(req,res)=>{try{const png=await renderDashboard(await getData());res.set({"Content-Type":"image/png","Cache-Control":"no-store, no-cache, must-revalidate"}).send(png);}catch(e){log("PREVIEW_FAILED",safeError(e));if(!res.headersSent)res.status(500).type("text/plain").send(safeError(e));}});
 app.get("/api/renderer/pixel-benchmark",async(req,res)=>{try{const data=await getData(),durationSeconds=Math.max(5,Math.min(60,Number.parseInt(req.query.duration,10)||30)),quality=Math.max(30,Math.min(100,Number.parseInt(req.query.quality,10)||80));res.set({"Cache-Control":"no-store"}).json(await pixelBenchmark(data,{durationSeconds,quality}));}catch(e){log("BENCHMARK_FAILED",safeError(e));if(!res.headersSent)res.status(500).json({ok:false,error:safeError(e)});}});
+app.get("/api/renderer/native-capture-check",async(req,res)=>{try{const data=await getData(),durationMs=Math.max(1000,Math.min(5000,Number.parseInt(req.query.duration,10)||2500));res.set({"Cache-Control":"no-store"}).json(await nativeCaptureCheck(data,{durationMs}));}catch(e){log("NATIVE_CAPTURE_CHECK_FAILED",safeError(e));if(!res.headersSent)res.status(500).json({ok:false,error:safeError(e)});}});
 }
 async function close(){
 if(closePromise)return closePromise;closed=true;
@@ -202,4 +244,4 @@ page=null;browser=null;dashboardReady=false;log("CLOSED",{frames:frameCount});
 return closePromise;
 }
 process.once("exit",()=>{try{encoder?.kill("SIGKILL");}catch{}});
-module.exports={renderDashboard,renderRawFrame,renderRawFrameDetailed,renderJpegFrame,encoderStart,encoderFrame,encoderSyntheticFrame,encoderStop,pixelBenchmark,attach,close};
+module.exports={renderDashboard,renderRawFrame,renderRawFrameDetailed,renderJpegFrame,encoderStart,encoderFrame,encoderSyntheticFrame,encoderStop,pixelBenchmark,nativeCaptureCheck,attach,close};
