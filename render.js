@@ -1,11 +1,14 @@
+
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),{spawn}=require("node:child_process"),{Canvas,FontLibrary,loadImage}=require("skia-canvas"),{performance}=require("node:perf_hooks");
-const W=1280,H=720,FPS=10,MAX_RSS=440*1048576,TARGET_CPU=65,GOAL=60000000,FRAME_BYTES=W*H*4;
-const numberFormat=new Intl.NumberFormat("en-US",{maximumFractionDigits:0}),gradientCaches=new WeakMap();
-let canvas=null,ctx=null,baseCanvas=null,baseCtx=null,encoder=null,encoderError=null,encoderExit=null,encoderWrites=0,frameCount=0,closed=false,closePromise=null,activeRenders=0,lastData=null,lastRender=0,lastTimings=null,renderBusy=false,pendingRender=null,renderIdle=Promise.resolve(),avatarCache=new Map(),fontReady=false;
+const W=1280,H=720,FPS=10,MAX_RSS=440*1048576,TARGET_CPU=65,GOAL=60000000,FRAME_BYTES=W*H*4,SLOW_FRAME_MS=250;
+const numberFormat=new Intl.NumberFormat("en-US",{maximumFractionDigits:0});
+let canvas=null,ctx=null,baseCanvas=null,baseCtx=null,encoder=null,encoderError=null,encoderExit=null,encoderWrites=0,frameCount=0,closed=false,closePromise=null,activeRenders=0,lastData=null,lastRender=0,lastTimings=null,renderBusy=false,pendingRender=null,renderIdle=Promise.resolve(),avatarCache=new Map(),fontReady=false,slowFrames=[],stageSamples={};
+const STAGES=["init","sourceData","history","baseComposite","drawProfiles","drawMainCard","drawSources","drawFooter","rawExport"];
 const round=n=>Math.round(Number(n||0)*100)/100,elapsed=(a,b=performance.now())=>round(b-a),mib=n=>round(n/1048576),safeError=e=>String(e?.stack||e?.message||e||"Unknown error").replace(/rtmps?:\/\/[^\s"'<>]+/gi,"[REDACTED_URL]").slice(-2500),log=(tag,data)=>{try{console.log("[SKIA-RENDER]",tag,typeof data==="string"?data:JSON.stringify(data));}catch(e){console.log("[SKIA-RENDER]",tag,String(data));}};
 const num=v=>{if(v==null||v==="")return null;if(typeof v==="number")return Number.isFinite(v)?v:null;const m=String(v).replace(/,/g,"").trim().match(/^([-+]?(?:\d+\.?\d*|\.\d+))\s*([KMB])?$/i);return m?Number(m[1])*({K:1e3,M:1e6,B:1e9}[String(m[2]||"").toUpperCase()]||1):null;};
 const fmt=v=>{const n=num(v);return n===null?"—":numberFormat.format(Math.round(n));},fmt2=v=>{const n=num(v);return n===null?"—":n.toFixed(2);},pick=(...v)=>v.find(x=>x!==null&&x!==undefined&&x!=="");
+function measure(stages,name,fn){const t=performance.now();try{return fn();}finally{stages[name]=round((stages[name]||0)+performance.now()-t);}}
 function init(){
 if(closed)throw Error("Renderer is closed");if(canvas)return;
 const root=path.join(__dirname,"node_modules","@fontsource","inter","files"),fonts=[400,500,600,700,800,900].map(w=>path.join(root,`inter-latin-${w}-normal.woff2`)).filter(fs.existsSync);
@@ -19,19 +22,13 @@ function rounded(x,y,w,h,r,fill,stroke=null,line=1){
 ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.lineWidth=line;ctx.strokeStyle=stroke;ctx.stroke();}
 }
 function gradient(x,y,w,h,stops,vertical=true){
-let cache=gradientCaches.get(ctx);if(!cache){cache=new Map();gradientCaches.set(ctx,cache);}
-const key=JSON.stringify([x,y,w,h,stops,vertical]);let g=cache.get(key);if(g){cache.delete(key);cache.set(key,g);return g;}
-g=vertical?ctx.createLinearGradient(x,y,x,y+h):ctx.createLinearGradient(x,y,x+w,y);
-for(const s of stops)g.addColorStop(s[0],s[1]);
-if(cache.size>=128)cache.delete(cache.keys().next().value);cache.set(key,g);return g;
+const g=vertical?ctx.createLinearGradient(x,y,x,y+h):ctx.createLinearGradient(x,y,x+w,y);for(const s of stops)g.addColorStop(s[0],s[1]);return g;
 }
 function text(value,x,y,size=14,weight=700,color="#f5f7ff",align="left",maxWidth){
-ctx.font=`${weight} ${size}px Inter,Arial,sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="alphabetic";ctx.shadowColor="transparent";ctx.shadowBlur=0;
-if(maxWidth)ctx.fillText(String(value??"—"),x,y,maxWidth);else ctx.fillText(String(value??"—"),x,y);
+ctx.save();ctx.font=`${weight} ${size}px Inter,Arial,sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="alphabetic";ctx.shadowColor="transparent";if(maxWidth)ctx.fillText(String(value??"—"),x,y,maxWidth);else ctx.fillText(String(value??"—"),x,y);ctx.restore();
 }
 function glowText(value,x,y,size,weight,color,glow,align="center",maxWidth){
-ctx.font=`${weight} ${size}px Inter,Arial,sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="alphabetic";ctx.shadowColor=glow;ctx.shadowBlur=17;
-ctx.fillText(String(value??"—"),x,y,maxWidth);ctx.shadowColor="transparent";ctx.shadowBlur=0;
+ctx.save();ctx.font=`${weight} ${size}px Inter,Arial,sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="alphabetic";ctx.shadowColor=glow;ctx.shadowBlur=17;ctx.fillText(String(value??"—"),x,y,maxWidth);ctx.restore();
 }
 function panel(x,y,w,h,border="#4266a7",glow="#176dff30"){
 ctx.save();ctx.shadowColor=glow;ctx.shadowBlur=20;ctx.shadowOffsetY=7;rounded(x,y,w,h,18,gradient(x,y,w,h,[[0,"#121e40f5"],[.6,"#080e22fa"],[1,"#070b19f8"]]),border,1.5);ctx.restore();
@@ -123,16 +120,36 @@ const n=num(main),now=Date.now();if(n!==null&&(!state.subs.length||now-state.las
 if(state.subs.length){const prev=state.subs[state.subs.length-1],seconds=Math.max(.001,(now-state.lastSub)/1000),change=(n-prev)/seconds;if(Math.abs(change)<1000){state.rates.push(change);if(state.rates.length>14)state.rates.shift();}}
 state.subs.push(n);if(state.subs.length>18)state.subs.shift();state.lastSub=now;
 }}
+function recordStages(stages,totalMs,frame){
+for(const name of STAGES){const value=round(stages[name]||0),a=stageSamples[name]||(stageSamples[name]=[]);a.push(value);if(a.length>300)a.shift();}
+if(totalMs>=SLOW_FRAME_MS){slowFrames.push({frame,time:new Date().toISOString(),totalMs:round(totalMs),stages:{...stages}});if(slowFrames.length>20)slowFrames.shift();log("SLOW_FRAME",slowFrames[slowFrames.length-1]);}
+}
+function summarizeSamples(a){
+if(!a?.length)return{samples:0,average:0,p50:0,p95:0,max:0};
+const s=[...a].sort((x,y)=>x-y),avg=a.reduce((x,y)=>x+y,0)/a.length;
+return{samples:a.length,average:round(avg),p50:s[Math.floor((s.length-1)*.5)],p95:s[Math.floor((s.length-1)*.95)],max:Math.max(...a)};
+}
 async function renderInternal(data={}){
-if(closed)throw Error("Renderer is closing");activeRenders++;const started=performance.now();
+if(closed)throw Error("Renderer is closing");activeRenders++;const started=performance.now(),stages={};
 try{
-init();const rssBefore=process.memoryUsage().rss;if(rssBefore>MAX_RSS)throw Error("Render paused: Node RSS "+mib(rssBefore)+" MiB exceeds "+mib(MAX_RSS)+" MiB");
-const v=sourceData(data);updateHistory(v.main);ctx.drawImage(baseCanvas,0,0,W,H);drawProfiles(v);drawMainCard(v,state);drawSources(v);drawFooter(v);
-const renderMs=elapsed(started),exportStarted=performance.now(),buffer=await canvas.toBuffer("raw",{colorType:"rgba",premultiplied:false}),exportMs=elapsed(exportStarted);
+measure(stages,"init",()=>init());
+const rssBefore=process.memoryUsage().rss;if(rssBefore>MAX_RSS)throw Error("Render paused: Node RSS "+mib(rssBefore)+" MiB exceeds "+mib(MAX_RSS)+" MiB");
+const v=measure(stages,"sourceData",()=>sourceData(data));
+measure(stages,"history",()=>updateHistory(v.main));
+measure(stages,"baseComposite",()=>ctx.drawImage(baseCanvas,0,0,W,H));
+measure(stages,"drawProfiles",()=>drawProfiles(v));
+measure(stages,"drawMainCard",()=>drawMainCard(v,state));
+measure(stages,"drawSources",()=>drawSources(v));
+measure(stages,"drawFooter",()=>drawFooter(v));
+const canvasDrawMs=round(STAGES.slice(0,8).reduce((n,k)=>n+(stages[k]||0),0)),renderMs=elapsed(started),exportStarted=performance.now(),buffer=await canvas.toBuffer("raw",{colorType:"rgba",premultiplied:false});
+stages.rawExport=elapsed(exportStarted);
 if(!Buffer.isBuffer(buffer)||buffer.length!==FRAME_BYTES)throw Error("Skia returned invalid raw RGBA frame: "+(buffer?.length||0)+" bytes; expected "+FRAME_BYTES);
 frameCount++;lastData=data;lastRender=Date.now();
-const rss=process.memoryUsage().rss,meta={renderer:"skia-canvas",resolution:`${W}x${H}`,format:"raw-rgba",pixelFormat:"rgba",frameBytes:buffer.length,expectedFrameBytes:FRAME_BYTES,frame:frameCount,renderMs,exportMs,totalMs:elapsed(started),targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:true,rawPixelMethod:"Canvas.toBuffer(raw)",staticCache:true,avatarLoading:"non-blocking",queueMode:"latest-frame-only",browserUsed:false,playwrightUsed:false,cdpUsed:false,rssBeforeMiB:mib(rssBefore),rssMiB:mib(rss),engine:canvas.engine};
-lastTimings=meta;if(frameCount===1||frameCount%10===0)log("FRAME_TIMING",meta);return{buffer,meta};
+const totalMs=elapsed(started),rss=process.memoryUsage().rss;
+const meta={renderer:"skia-canvas",resolution:`${W}x${H}`,format:"raw-rgba",pixelFormat:"rgba",frameBytes:buffer.length,expectedFrameBytes:FRAME_BYTES,frame:frameCount,renderMs,canvasDrawMs,exportMs:stages.rawExport,totalMs,stageTimings:stages,slowFrame:totalMs>=SLOW_FRAME_MS,targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:true,rawPixelMethod:"Canvas.toBuffer(raw)",staticCache:true,avatarLoading:"non-blocking",queueMode:"latest-frame-only",browserUsed:false,playwrightUsed:false,cdpUsed:false,rssBeforeMiB:mib(rssBefore),rssMiB:mib(rss),engine:canvas.engine};
+lastTimings=meta;recordStages(stages,totalMs,frameCount);
+if(frameCount===1||frameCount%10===0)log("FRAME_TIMING",meta);
+return{buffer,meta};
 }finally{activeRenders--;}
 }
 async function runQueued(data,waiters){
@@ -169,11 +186,12 @@ if(result.code!==0)throw Error("FFmpeg exited with code "+result.code+" signal "
 return{encoderStopped:true,encoderExitCode:result.code,encoderWrites,stderr:result.stderr};
 }
 async function benchmark(options={}){
-init();const iterations=Math.max(5,Math.min(300,Number(options.iterations)||30)),warmup=Math.max(1,Math.min(20,Number(options.warmup)||5)),times=[],exports=[],data=lastData||{};
+init();const iterations=Math.max(5,Math.min(300,Number(options.iterations)||30)),warmup=Math.max(1,Math.min(20,Number(options.warmup)||5)),times=[],exports=[],draws=[],data=lastData||{};
 for(let i=0;i<warmup;i++)await renderInternal(data);
-const start=performance.now();for(let i=0;i<iterations;i++){const r=await renderInternal(data);times.push(r.meta.renderMs);exports.push(r.meta.exportMs);}
-const duration=elapsed(start),sorted=a=>[...a].sort((x,y)=>x-y),pct=(a,p)=>{const s=sorted(a);return s[Math.min(s.length-1,Math.floor((s.length-1)*p))]||0;},avg=a=>round(a.reduce((x,y)=>x+y,0)/Math.max(1,a.length));
-return{ok:true,renderer:"skia-canvas",resolution:`${W}x${H}`,format:"raw-rgba",frameBytes:FRAME_BYTES,warmup,iterations,durationMs:duration,measuredFPS:round(iterations/(duration/1000)),targetFPS:FPS,renderMs:{average:avg(times),p50:pct(times,.5),p95:pct(times,.95),max:Math.max(...times)},rawExportMs:{average:avg(exports),p50:pct(exports,.5),p95:pct(exports,.95),max:Math.max(...exports)},engine:canvas.engine,staticCache:true,avatarLoading:"non-blocking",queueMode:"latest-frame-only",memory:{rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},cpuTargetPercent:TARGET_CPU};
+const start=performance.now();for(let i=0;i<iterations;i++){const r=await renderInternal(data);times.push(r.meta.renderMs);exports.push(r.meta.exportMs);draws.push(r.meta.canvasDrawMs);}
+const duration=elapsed(start),sorted=a=>[...a].sort((x,y)=>x-y),pct=(a,p)=>{const s=sorted(a);return s[Math.min(s.length-1,Math.floor((s.length-1)*p))]||0;},avg=a=>round(a.reduce((x,y)=>x+y,0)/Math.max(1,a.length)),stageReport={};
+for(const name of STAGES)stageReport[name]=summarizeSamples(stageSamples[name]);
+return{ok:true,renderer:"skia-canvas",resolution:`${W}x${H}`,format:"raw-rgba",frameBytes:FRAME_BYTES,warmup,iterations,durationMs:duration,measuredFPS:round(iterations/(duration/1000)),targetFPS:FPS,renderMs:{average:avg(times),p50:pct(times,.5),p95:pct(times,.95),max:Math.max(...times)},canvasDrawMs:{average:avg(draws),p50:pct(draws,.5),p95:pct(draws,.95),max:Math.max(...draws)},rawExportMs:{average:avg(exports),p50:pct(exports,.5),p95:pct(exports,.95),max:Math.max(...exports)},stageTimings:stageReport,slowFrameThresholdMs:SLOW_FRAME_MS,recentSlowFrames:slowFrames.slice(-10),lastFrame:lastTimings,engine:canvas.engine,staticCache:true,avatarLoading:"non-blocking",queueMode:"latest-frame-only",memory:{rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},cpuTargetPercent:TARGET_CPU};
 }
 function attach(app,getData){
 app.get("/api/renderer/benchmark",async(req,res)=>{try{const result=await benchmark({iterations:req.query.iterations,warmup:req.query.warmup});res.set("Cache-Control","no-store").json(result);}catch(e){log("BENCHMARK_FAILED",safeError(e));if(!res.headersSent)res.status(500).json({ok:false,error:safeError(e)});}});
@@ -185,7 +203,7 @@ try{await renderIdle;}catch{}
 if(encoder){try{await encoderStop({timeoutMs:3000});}catch(e){log("ENCODER_CLOSE",safeError(e));try{encoder.kill("SIGKILL");}catch{}encoder=null;}}
 try{if(canvas)canvas.dispose();}catch(e){log("CANVAS_CLOSE",safeError(e));}
 try{if(baseCanvas)baseCanvas.dispose();}catch(e){log("BASE_CANVAS_CLOSE",safeError(e));}
-canvas=null;ctx=null;baseCanvas=null;baseCtx=null;avatarCache.clear();gradientCaches.delete(ctx);log("CLOSED",{frames:frameCount,activeRenders});
+canvas=null;ctx=null;baseCanvas=null;baseCtx=null;avatarCache.clear();log("CLOSED",{frames:frameCount,activeRenders});
 })();return closePromise;
 }
 process.once("exit",()=>{try{encoder?.kill("SIGKILL");}catch{}});
