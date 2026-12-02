@@ -1,7 +1,8 @@
+
 "use strict";
 const fs=require("fs"),path=require("path"),{spawn}=require("child_process"),{chromium}=require("playwright"),{performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,MAX_RSS=440*1048576,TARGET_CPU=65,GOAL=60000000,C={bg:"#050713",panel:"#0b1024",panel2:"#101832",border:"#273a68",blue:"#27a9ff",purple:"#8b36ff",teal:"#25e5c0",white:"#f5f7ff",muted:"#aab8df",red:"#ff4267"};
-let browser=null,page=null,launchPromise=null,renderQueue=Promise.resolve(),lastRender=0,lastData=null,frameCount=0,encoder=null,encoderError=null,encoderWrites=0,encoderExit=null,closed=false,closePromise=null,activeRenders=0;
+let browser=null,page=null,launchPromise=null,renderQueue=Promise.resolve(),lastRender=0,lastData=null,frameCount=0,encoder=null,encoderError=null,encoderWrites=0,encoderExit=null,closed=false,closePromise=null,activeRenders=0,dashboardReady=false,lastTimings=null;
 const round=n=>Math.round(Number(n||0)*100)/100,elapsed=(a,b=performance.now())=>round(b-a),mib=n=>round(n/1048576),safeError=e=>String(e?.stack||e?.message||e||"Unknown error").replace(/rtmps?:\/\/[^\s"'<>]+/gi,"[REDACTED_URL]").slice(-3000),log=(tag,data)=>{try{console.log("[PLAYWRIGHT-RENDER]",tag,typeof data==="string"?data:JSON.stringify(data));}catch(e){console.log("[PLAYWRIGHT-RENDER]",tag,String(data));}},num=v=>{if(v==null||v==="")return null;if(typeof v==="number")return Number.isFinite(v)?v:null;const m=String(v).replace(/,/g,"").trim().match(/^([-+]?(?:\d+\.?\d*|\.\d+))\s*([KMB])?$/i);return m?Number(m[1])*({K:1e3,M:1e6,B:1e9}[String(m[2]||"").toUpperCase()]||1):null;},fmt=v=>{const n=num(v);return n===null?"—":new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Math.round(n));},fmt2=v=>{const n=num(v);return n===null?"—":n.toFixed(2);},candidates=()=>[process.env.CHROME_BIN,process.env.CHROMIUM_PATH,chromium.executablePath(),"/usr/bin/chromium","/usr/bin/chromium-browser","/usr/bin/google-chrome","/usr/bin/google-chrome-stable","/opt/google/chrome/chrome","/snap/bin/chromium"].filter((v,i,a)=>v&&a.indexOf(v)===i);
 const fontCss=()=>{const root=path.join(__dirname,"node_modules","@fontsource","inter","files");return[400,500,600,700,800,900].map(w=>{const f=path.join(root,`inter-latin-${w}-normal.woff2`);return fs.existsSync(f)?`@font-face{font-family:Inter;font-style:normal;font-weight:${w};src:url("data:font/woff2;base64,${fs.readFileSync(f).toString("base64")}") format("woff2");}`:"";}).join("");};
 const HTML=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=1280,initial-scale=1"><style>${fontCss()}
@@ -59,16 +60,20 @@ const bars=window.__rates.slice(-14),max=Math.max(1,...bars.map(v=>Math.abs(v)))
 </script></body></html>`;
 async function pageState(p){return p.evaluate(()=>({href:location.href,readyState:document.readyState,scriptCount:document.scripts.length,scriptLength:Array.from(document.scripts).reduce((n,s)=>n+s.textContent.length,0),updateDashboard:typeof window.updateDashboard}));}
 async function installDashboard(p,reason){
+dashboardReady=false;
 await p.setContent(HTML,{waitUntil:"load",timeout:20000});
 const check=await p.evaluate(()=>{const scripts=Array.from(document.scripts),source=scripts.map(s=>s.textContent).join("\n");let syntax="PASS";try{new Function(source);}catch(e){syntax={name:e.name,message:e.message,stack:e.stack};}return{readyState:document.readyState,scriptCount:scripts.length,updateDashboard:typeof window.updateDashboard,scriptLength:source.length,syntax};});
 log("DASHBOARD_SCRIPT_CHECK",{reason,...check});if(check.syntax!=="PASS")throw Error("Dashboard JavaScript syntax error: "+JSON.stringify(check.syntax));if(check.updateDashboard!=="function")throw Error("Dashboard script did not initialize: "+JSON.stringify(check));
-await p.evaluate(()=>document.fonts.ready);await p.evaluate(()=>document.querySelectorAll("img").forEach(i=>{i.loading="eager";i.decoding="async";i.referrerPolicy="no-referrer";i.addEventListener("error",()=>{i.style.opacity=".25";});}));return check;
+await p.evaluate(()=>document.fonts.ready);await p.evaluate(()=>document.querySelectorAll("img").forEach(i=>{i.loading="eager";i.decoding="async";i.referrerPolicy="no-referrer";i.addEventListener("error",()=>{i.style.opacity=".25";});}));
+dashboardReady=true;return check;
 }
 async function ensureBrowser(){
 if(closed)throw Error("Renderer is closing or closed");if(launchPromise)return launchPromise;
 launchPromise=(async()=>{
-if(page&&browser&&browser.isConnected()){let state;try{state=await pageState(page);}catch(e){log("CACHED_PAGE_CHECK_FAILED",safeError(e));}if(state?.updateDashboard==="function")return page;log("DASHBOARD_FUNCTION_MISSING",{stage:"cached-page",state});await installDashboard(page,"cached-page-recovery");return page;}
+if(page&&browser&&browser.isConnected()&&!page.isClosed()&&dashboardReady)return page;
+if(page&&browser&&browser.isConnected()&&!page.isClosed()){log("DASHBOARD_RECOVERY",{reason:"cached-page-not-ready"});await installDashboard(page,"cached-page-recovery");return page;}
 let selected=null,lastError=null;
+page=null;browser=null;dashboardReady=false;
 for(const p of candidates()){if(!fs.existsSync(p))continue;try{browser=await chromium.launch({headless:true,executablePath:p,args:["--no-sandbox","--disable-setuid-sandbox","--disable-dev-shm-usage","--no-zygote","--disable-gpu","--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-background-networking","--disable-default-apps","--disable-extensions","--disable-sync","--metrics-recording-only","--no-first-run"]});selected=p;break;}catch(e){lastError=e;log("BROWSER_LAUNCH_FAILED",{path:p,error:safeError(e)});}}
 if(!browser)throw Error("No usable Chromium browser found. Checked: "+candidates().map(p=>p+(fs.existsSync(p)?" (launch failed)":" (missing)")).join("; ")+(lastError?"; last error: "+safeError(lastError):""));
 page=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1});page.setDefaultTimeout(10000);page.on("pageerror",e=>log("PAGE_ERROR",safeError(e)));page.on("console",m=>{if(m.type()==="error")log("BROWSER_CONSOLE",m.text());});await installDashboard(page,"initial-load");log("BROWSER_READY",{browser:selected||"Playwright default",playwright:require("playwright/package.json").version,resolution:`${W}x${H}`,fps:FPS,renderer:"persistent Chromium page",font:"Inter embedded when installed"});return page;
@@ -77,11 +82,17 @@ page=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1});pa
 async function renderInternal(data={}){
 if(closed)throw Error("Renderer is closing");activeRenders++;
 try{
-const started=performance.now(),p=await ensureBrowser();if(process.memoryUsage().rss>MAX_RSS)throw Error("Render paused: Node RSS "+mib(process.memoryUsage().rss)+" MiB exceeds "+mib(MAX_RSS)+" MiB");
-const state=await pageState(p);if(state.updateDashboard!=="function"){log("DASHBOARD_FUNCTION_MISSING",{stage:"before-render",state});await installDashboard(p,"before-render-recovery");}
-await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("window.updateDashboard is not defined; page state: "+JSON.stringify({url:location.href,readyState:document.readyState,scriptCount:document.scripts.length}));window.updateDashboard(d);},data||{});
-const buffer=await p.screenshot({type:"png",timeout:15000,animations:"disabled",caret:"hide",scale:"css"});if(!Buffer.isBuffer(buffer)||!buffer.length)throw Error("Chromium returned an empty PNG screenshot");
-frameCount++;lastData=data;lastRender=Date.now();return{buffer,meta:{renderer:"playwright-chromium",resolution:`${W}x${H}`,format:"png",frameBytes:buffer.length,frame:frameCount,renderMs:elapsed(started),targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rawPixelMethod:"png-screenshot",browserConnected:!!browser?.isConnected(),rssMiB:mib(process.memoryUsage().rss)}};
+const started=performance.now(),readyStarted=performance.now(),p=await ensureBrowser(),browserReadyMs=elapsed(readyStarted),rssBefore=process.memoryUsage().rss;
+if(rssBefore>MAX_RSS)throw Error("Render paused: Node RSS "+mib(rssBefore)+" MiB exceeds "+mib(MAX_RSS)+" MiB");
+const evaluateStarted=performance.now(),pageInfo=await p.evaluate(d=>{const ready=typeof window.updateDashboard==="function";if(!ready)throw Error("window.updateDashboard is not defined; page state: "+JSON.stringify({url:location.href,readyState:document.readyState,scriptCount:document.scripts.length}));window.updateDashboard(d||{});return{readyState:document.readyState,updateDashboard:typeof window.updateDashboard,scriptCount:document.scripts.length,fontsStatus:document.fonts.status};},data||{}),evaluateMs=elapsed(evaluateStarted);
+const screenshotStarted=performance.now(),buffer=await p.screenshot({type:"png",timeout:15000,animations:"disabled",caret:"hide",scale:"css"}),screenshotMs=elapsed(screenshotStarted);
+if(!Buffer.isBuffer(buffer)||!buffer.length)throw Error("Chromium returned an empty PNG screenshot");
+const rssAfter=process.memoryUsage().rss,totalMs=elapsed(started);
+frameCount++;lastData=data;lastRender=Date.now();
+const meta={renderer:"playwright-chromium",resolution:`${W}x${H}`,format:"png",frameBytes:buffer.length,frame:frameCount,renderMs:totalMs,totalMs,browserReadyMs,evaluateMs,screenshotMs,pageReadyState:pageInfo.readyState,updateDashboard:pageInfo.updateDashboard,scriptCount:pageInfo.scriptCount,fontsStatus:pageInfo.fontsStatus,targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rawPixelMethod:"png-screenshot",browserConnected:!!browser?.isConnected(),rssBeforeMiB:mib(rssBefore),rssMiB:mib(rssAfter)};
+lastTimings=meta;
+if(frameCount===1||frameCount%10===0)log("FRAME_TIMING",meta);
+return{buffer,meta};
 }finally{activeRenders--;}
 }
 function queued(data){if(closed)return Promise.reject(Error("Renderer is closing"));const task=renderQueue.then(()=>{if(closed)throw Error("Renderer is closing");return renderInternal(data);});renderQueue=task.then(()=>undefined,()=>undefined);return task;}
@@ -101,9 +112,16 @@ async function encoderSyntheticFrame(options={}){return encoderFrame(lastData||{
 async function encoderStop(options={}){
 if(!encoder)return{encoderStopped:true,encoderWrites};const child=encoder;try{child.stdin.end();}catch{}const result=await Promise.race([encoderExit,new Promise((_,reject)=>setTimeout(()=>reject(Error("FFmpeg shutdown timed out")),Math.max(1000,Number(options.timeoutMs)||10000)))]);encoder=null;if(result.code!==0)throw Error("FFmpeg exited with code "+result.code+" signal "+result.signal+" "+result.stderr);return{encoderStopped:true,encoderExitCode:result.code,encoderWrites,stderr:result.stderr};
 }
+function timingStats(values){
+if(!values.length)return{averageMs:0,medianMs:0,p95Ms:0,maxMs:0};
+const sorted=[...values].sort((a,b)=>a-b),average=values.reduce((a,b)=>a+b,0)/values.length;
+return{averageMs:round(average),medianMs:round(sorted[Math.floor(sorted.length/2)]),p95Ms:round(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)]),maxMs:round(Math.max(...values))};
+}
 async function pixelBenchmark(data={},options={}){
-const iterations=Math.max(3,Math.min(30,Number(options.iterations)||10)),samples=[];for(let i=0;i<iterations;i++){const t=performance.now();await queued(data);samples.push(elapsed(t));}
-const sorted=[...samples].sort((a,b)=>a-b),avg=samples.reduce((a,b)=>a+b,0)/samples.length;return{ok:true,type:"playwright-screenshot-benchmark",renderer:"playwright-chromium",resolution:`${W}x${H}`,iterations,averageMs:round(avg),medianMs:sorted[Math.floor(sorted.length/2)],p95Ms:sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)],maxMs:Math.max(...samples),estimatedFPS:round(1000/avg),targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rtmps:"not tested",note:"This measures screenshot render latency. It does not certify sustained 10 FPS or CPU below 65%; use a sustained stream test for that."};
+const iterations=Math.max(3,Math.min(30,Number(options.iterations)||10)),total=[],ready=[],evaluate=[],screenshot=[],bytes=[],readiness=[];
+for(let i=0;i<iterations;i++){const r=await queued(data);total.push(r.meta.totalMs);ready.push(r.meta.browserReadyMs);evaluate.push(r.meta.evaluateMs);screenshot.push(r.meta.screenshotMs);bytes.push(r.meta.frameBytes);readiness.push({readyState:r.meta.pageReadyState,fontsStatus:r.meta.fontsStatus,updateDashboard:r.meta.updateDashboard});}
+const totalStats=timingStats(total),readyStats=timingStats(ready),evaluateStats=timingStats(evaluate),screenshotStats=timingStats(screenshot);
+return{ok:true,type:"playwright-stage-benchmark",renderer:"playwright-chromium",resolution:`${W}x${H}`,iterations,averageMs:totalStats.averageMs,medianMs:totalStats.medianMs,p95Ms:totalStats.p95Ms,maxMs:totalStats.maxMs,estimatedFPS:round(1000/Math.max(1,totalStats.averageMs)),stages:{browserReady:readyStats,pageEvaluate:evaluateStats,pageScreenshot:screenshotStats,total:totalStats},averagePngBytes:Math.round(bytes.reduce((a,b)=>a+b,0)/bytes.length),pageReadiness:readiness[readiness.length-1],memory:{rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rtmps:"not tested",note:"Stage timings separate browser readiness, dashboard update evaluation, and PNG screenshot capture. CPU usage and sustained streaming are not measured by this benchmark."};
 }
 function attach(app,getData){
 app.get("/api/renderer/preview.png",async(req,res)=>{try{const png=await renderDashboard(await getData());res.set({"Content-Type":"image/png","Cache-Control":"no-store, no-cache, must-revalidate"}).send(png);}catch(e){log("PREVIEW_FAILED",safeError(e));if(!res.headersSent)res.status(500).type("text/plain").send(safeError(e));}});
@@ -118,7 +136,7 @@ if(activeRenders)log("CLOSE_WAIT",{activeRenders});
 try{if(encoder)await encoderStop({timeoutMs:3000});}catch(e){log("ENCODER_CLOSE",safeError(e));try{encoder?.kill("SIGKILL");}catch{}encoder=null;}
 try{if(page)await page.close();}catch(e){log("PAGE_CLOSE",safeError(e));}
 try{if(browser)await browser.close();}catch(e){log("BROWSER_CLOSE",safeError(e));}
-page=null;browser=null;log("CLOSED",{frames:frameCount});
+page=null;browser=null;dashboardReady=false;log("CLOSED",{frames:frameCount});
 })();
 return closePromise;
 }
