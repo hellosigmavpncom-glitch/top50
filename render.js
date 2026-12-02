@@ -15,7 +15,7 @@ const root=path.join(__dirname,"node_modules","@fontsource","inter","files"),fon
 if(fonts.length){try{FontLibrary.use("Inter",fonts);fontReady=true;log("FONT_REGISTERED",{family:"Inter",weights:fonts.length});}catch(e){log("FONT_WARNING",safeError(e));}}
 canvas=new Canvas(W,H,{gpu:false,textContrast:.2,textGamma:1.2});
 ctx=canvas.getContext("2d",{colorSpace:"srgb"});
-log("SKIA_READY",{version:require("skia-canvas/package.json").version,resolution:`${W}x${H}`,fps:FPS,frameBytes:FRAME_BYTES,engine:canvas.engine,font:fontReady?"Inter":"system sans-serif"});
+log("SKIA_READY",{version:console.log("[CANVAS] Skia Canvas loaded");,resolution:`${W}x${H}`,fps:FPS,frameBytes:FRAME_BYTES,engine:canvas.engine,font:fontReady?"Inter":"system sans-serif"});
 }
 function rounded(x,y,w,h,r,fill,stroke=null,line=1){
 ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.lineWidth=line;ctx.strokeStyle=stroke;ctx.stroke();}
