@@ -111,8 +111,8 @@ if(!encoder)return{encoderStopped:true,encoderWrites};const child=encoder;try{ch
 }
 async function nativeCaptureInternal(data={},options={}){
 const durationMs=Math.max(1000,Math.min(10000,Number(options.durationMs)||3000)),startedAt=performance.now();
-let session=null,stream=null,version=null,recordingStarted=false,recordingStopped=false,readerPromise=null,readerError=null,stopError=null,closeError=null,readCalls=0,emptyReads=0,bytesDuringRecording=0,bytesAfterStop=0,bytesRead=0,firstChunkMs=null,lastChunkAt=null,maxChunkDelayMs=0,eof=false,stopAt=null;
-const chunks=[],firstBytes=Buffer.alloc(0);
+let session=null,stream=null,version=null,recordingStarted=false,recordingStopped=false,readerPromise=null,readerError=null,stopError=null,closeError=null,readCalls=0,emptyReads=0,bytesDuringRecording=0,bytesAfterStop=0,bytesRead=0,firstChunkMs=null,maxChunkDelayMs=0,eof=false,stopAt=null;
+const chunks=[];
 activeRenders++;
 try{
 const p=await ensureBrowser(),rssBefore=process.memoryUsage().rss;
@@ -130,14 +130,14 @@ log("NATIVE_CAPTURE_STARTED",{streamHandle:stream,resolution:`${W}x${H}`,frameRa
 readerPromise=(async()=>{
 let previousChunkAt=null;
 for(let i=0;i<MAX_NATIVE_READS;i++){
-if(bytesRead>MAX_NATIVE_BYTES)throw Error("Native recording exceeded the 64 MiB safety limit");
+if(bytesRead>=MAX_NATIVE_BYTES)throw Error("Native recording reached the 64 MiB safety limit");
 const chunk=await session.send("IO.read",{handle:stream,size:262144});readCalls++;
 const part=chunk.base64Encoded?Buffer.from(chunk.data||"","base64"):Buffer.from(chunk.data||"","utf8");
 if(part.length){
 const now=performance.now();
 if(firstChunkMs===null)firstChunkMs=elapsed(startedAt,now);
 if(previousChunkAt!==null)maxChunkDelayMs=Math.max(maxChunkDelayMs,elapsed(previousChunkAt,now));
-previousChunkAt=now;lastChunkAt=now;chunks.push(part);bytesRead+=part.length;
+previousChunkAt=now;chunks.push(part);bytesRead+=part.length;
 if(recordingStopped)bytesAfterStop+=part.length;else bytesDuringRecording+=part.length;
 if(bytesRead>MAX_NATIVE_BYTES)throw Error("Native recording exceeded the 64 MiB safety limit");
 }
@@ -148,10 +148,9 @@ if(!eof)throw Error("Native MP4 stream did not reach EOF before the read safety 
 })().catch(e=>{readerError=e;throw e;});
 await sleep(durationMs);
 stopAt=performance.now();
-const stopResult=await session.send("Page.stopScreenRecording");recordingStopped=true;
-if(stopResult?.stream&&stopResult.stream!==stream)log("NATIVE_CAPTURE_STREAM_HANDLE_CHANGED",{startStream:stream,stopStream:stopResult.stream});
+await session.send("Page.stopScreenRecording");recordingStopped=true;
 await readerPromise;
-const recordingDurationMs=elapsed(startedAt,stopAt),first=chunks.length?Buffer.concat(chunks.slice(0,Math.min(chunks.length,4))).subarray(0,64):Buffer.alloc(0),header=first.toString("latin1"),ftypFound=header.includes("ftyp"),av1MarkerFound=header.includes("av01"),buffer=Buffer.concat(chunks,bytesRead);
+const recordingDurationMs=elapsed(startedAt,stopAt),first=chunks.length?Buffer.concat(chunks.slice(0,4)).subarray(0,64):Buffer.alloc(0),header=first.toString("latin1"),ftypFound=header.includes("ftyp"),av1MarkerFound=header.includes("av01"),buffer=Buffer.concat(chunks,bytesRead);
 const result={ok:recordingStarted&&recordingStopped&&eof&&bytesRead>0&&ftypFound,type:"chromium-native-screen-recording-incremental-check",renderer:"playwright-chromium",browser:{product:version?.product||null,revision:version?.revision||null,protocolVersion:version?.protocolVersion||null},command:"Page.startScreenRecording",commandSupported:true,recordingStarted,recordingStopped,streamHandleReturned:!!stream,streamHandle:stream,streamRead:{bytes:bytesRead,bytesReceivedWhileRecording:bytesDuringRecording,bytesReceivedAfterStop:bytesAfterStop,readCalls,emptyReads,eof,firstChunkMs,maxInterChunkDelayMs:round(maxChunkDelayMs),firstBytesHex:first.toString("hex"),mp4FtypFound:ftypFound,av1MarkerInInitialHeader:av1MarkerFound},settings:{resolution:`${W}x${H}`,frameRate:FPS,audio:false,recordingDurationMs},memory:{rssBeforeMiB:mib(rssBefore),rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},nextStep:bytesDuringRecording>0&&ftypFound?"Incremental native MP4 reading passed. Next test FFmpeg decoding of this recording.":ftypFound?"MP4 recording passed, but no bytes arrived before recording stopped. Next investigate Chromium stream buffering and FFmpeg decoding.":"Recording returned data, but the expected MP4 ftyp signature was not found."};
 log("NATIVE_CAPTURE_RESULT",result);return{buffer,meta:result};
 }catch(e){
@@ -171,7 +170,7 @@ activeRenders--;
 }
 function nativeQueued(data={},options={}){if(closed)return Promise.reject(Error("Renderer is closing"));const task=renderQueue.then(()=>{if(closed)throw Error("Renderer is closing");return nativeCaptureInternal(data,options);});renderQueue=task.then(()=>undefined,()=>undefined);return task;}
 async function nativeCaptureRecording(data={},options={}){return nativeQueued(data,options);}
-async function nativeCaptureCheck(data={},options={}){const r=await nativeQueued(data,options);return r.meta;}
+async function nativeCaptureCheck(data={},options={}){return(await nativeQueued(data,options)).meta;}
 function attach(app,getData){
 app.get("/api/renderer/preview.png",async(req,res)=>{try{const png=await renderDashboard(await getData());res.set({"Content-Type":"image/png","Cache-Control":"no-store, no-cache, must-revalidate"}).send(png);}catch(e){log("PREVIEW_FAILED",safeError(e));if(!res.headersSent)res.status(500).type("text/plain").send(safeError(e));}});
 app.get("/api/renderer/native-capture-check",async(req,res)=>{try{const data=await getData(),durationMs=Math.max(1000,Math.min(10000,Number.parseInt(req.query.duration,10)||3000));res.set({"Cache-Control":"no-store"}).json(await nativeCaptureCheck(data,{durationMs}));}catch(e){log("NATIVE_CAPTURE_CHECK_FAILED",safeError(e));if(!res.headersSent)res.status(500).json({ok:false,error:safeError(e)});}});
