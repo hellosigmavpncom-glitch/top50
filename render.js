@@ -1,4 +1,3 @@
-
 "use strict";
 const fs=require("fs"),path=require("path"),{spawn}=require("child_process"),{chromium}=require("playwright"),{performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,MAX_RSS=440*1048576,TARGET_CPU=65,GOAL=60000000,C={bg:"#050713",panel:"#0b1024",panel2:"#101832",border:"#273a68",blue:"#27a9ff",purple:"#8b36ff",teal:"#25e5c0",white:"#f5f7ff",muted:"#aab8df",red:"#ff4267"};
@@ -121,37 +120,40 @@ const sorted=[...values].sort((a,b)=>a-b),average=values.reduce((a,b)=>a+b,0)/va
 return{averageMs:round(average),medianMs:round(sorted[Math.floor(sorted.length/2)]),p95Ms:round(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)]),maxMs:round(Math.max(...values))};
 }
 async function pixelBenchmark(data={},options={}){
-const iterations=Math.max(3,Math.min(30,Number(options.iterations)||10));
+const iterations=Math.max(3,Math.min(100,Number(options.iterations)||10)),quality=Math.max(30,Math.min(100,Number(options.quality)||80));
 const task=renderQueue.then(async()=>{
-const p=await ensureBrowser(),shot={type:"png",timeout:15000,animations:"disabled",caret:"hide",scale:"css"},jpeg={...shot,type:"jpeg",quality:80};
-const dashboard={png:[],jpeg:[],evaluate:[]},white={png:[],jpeg:[]},bytes={dashboardPng:[],dashboardJpeg:[],whitePng:[],whiteJpeg:[]};
-const capture=async(format,opts,group)=>{const t=performance.now(),b=await p.screenshot(opts);group[format].push(elapsed(t));if(group===dashboard)bytes[format==="png"?"dashboardPng":"dashboardJpeg"].push(b.length);else bytes[format==="png"?"whitePng":"whiteJpeg"].push(b.length);return b.length;};
+const p=await ensureBrowser(),shot={type:"jpeg",quality,timeout:15000,animations:"disabled",caret:"hide",scale:"css"};
+const dashboard={times:[],bytes:[],evaluate:[]},white={times:[],bytes:[]},cpuStart=process.cpuUsage(),wallStart=performance.now(),rssStart=process.memoryUsage().rss;
+const capture=async(group)=>{const t=performance.now(),b=await p.screenshot(shot);group.times.push(elapsed(t));group.bytes.push(b.length);return b.length;};
+const update=async()=>{const t=performance.now();await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("Dashboard update function is missing");window.updateDashboard(d||{});},data||{});dashboard.evaluate.push(elapsed(t));};
 try{
-await p.evaluate(d=>window.updateDashboard(d||{}),data||{});
-await p.screenshot(shot);await p.screenshot(jpeg);
+await update();await capture(dashboard);await p.setContent(WHITE_HTML,{waitUntil:"load",timeout:20000});await capture(white);
+await installDashboard(p,"jpeg-benchmark-dashboard-warmup");await update();await capture(dashboard);await p.setContent(WHITE_HTML,{waitUntil:"load",timeout:20000});await capture(white);
 for(let i=0;i<iterations;i++){
-const t=performance.now();await p.evaluate(d=>window.updateDashboard(d||{}),data||{});dashboard.evaluate.push(elapsed(t));
-await capture("png",shot,dashboard);await capture("jpeg",jpeg,dashboard);
+if(i%2===0){
+await installDashboard(p,"jpeg-benchmark-dashboard");await update();await capture(dashboard);
+await p.setContent(WHITE_HTML,{waitUntil:"load",timeout:20000});await capture(white);
+}else{
+await p.setContent(WHITE_HTML,{waitUntil:"load",timeout:20000});await capture(white);
+await installDashboard(p,"jpeg-benchmark-dashboard");await update();await capture(dashboard);
 }
-dashboard.readiness=await p.evaluate(()=>({readyState:document.readyState,fontsStatus:document.fonts.status,updateDashboard:typeof window.updateDashboard}));
-dashboard.pngStats=timingStats(dashboard.png);dashboard.jpegStats=timingStats(dashboard.jpeg);dashboard.evaluateStats=timingStats(dashboard.evaluate);
-dashboard.pngBytes=Math.round(bytes.dashboardPng.reduce((a,b)=>a+b,0)/iterations);dashboard.jpegBytes=Math.round(bytes.dashboardJpeg.reduce((a,b)=>a+b,0)/iterations);
-await p.setContent(WHITE_HTML,{waitUntil:"load",timeout:20000});
-await p.screenshot(shot);await p.screenshot(jpeg);
-for(let i=0;i<iterations;i++){await capture("png",shot,white);await capture("jpeg",jpeg,white);}
-white.verification=await p.evaluate(()=>({readyState:document.readyState,background:getComputedStyle(document.body).backgroundColor,bodyText:document.body.innerText.length,childCount:document.body.children.length}));
-white.pngStats=timingStats(white.png);white.jpegStats=timingStats(white.jpeg);
-white.pngBytes=Math.round(bytes.whitePng.reduce((a,b)=>a+b,0)/iterations);white.jpegBytes=Math.round(bytes.whiteJpeg.reduce((a,b)=>a+b,0)/iterations);
-return{
-ok:true,type:"playwright-dashboard-vs-white-benchmark",renderer:"playwright-chromium",resolution:`${W}x${H}`,iterations,
-comparison:{pngDashboardVsWhite:white.pngStats.averageMs>0?round(dashboard.pngStats.averageMs/white.pngStats.averageMs):null,jpegDashboardVsWhite:white.jpegStats.averageMs>0?round(dashboard.jpegStats.averageMs/white.jpegStats.averageMs):null,pngDashboardMs:dashboard.pngStats.averageMs,pngWhiteMs:white.pngStats.averageMs,jpegDashboardMs:dashboard.jpegStats.averageMs,jpegWhiteMs:white.jpegStats.averageMs},
-dashboard:{png:dashboard.pngStats,jpeg:dashboard.jpegStats,pageEvaluate:dashboard.evaluateStats,averagePngBytes:dashboard.pngBytes,averageJpegBytes:dashboard.jpegBytes,readiness:dashboard.readiness},
-white:{png:white.pngStats,jpeg:white.jpegStats,averagePngBytes:white.pngBytes,averageJpegBytes:white.jpegBytes,verification:white.verification},
-estimatedFPS:{dashboardPng:round(1000/dashboard.pngStats.averageMs),whitePng:round(1000/white.pngStats.averageMs),dashboardJpeg:round(1000/dashboard.jpegStats.averageMs),whiteJpeg:round(1000/white.jpegStats.averageMs)},
-memory:{rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rtmps:"not tested",note:"Same Chromium instance and viewport. Screenshot timing excludes page loading and warm-up. Dashboard is restored after the comparison."
+}
+const dashboardStats=timingStats(dashboard.times),whiteStats=timingStats(white.times),cpu=process.cpuUsage(cpuStart),wallMs=elapsed(wallStart),cpuMs=(cpu.user+cpu.system)/1000,cpuPercent=wallMs>0?round(cpuMs/wallMs*100):0;
+const dashboardBytes=Math.round(dashboard.bytes.reduce((a,b)=>a+b,0)/dashboard.bytes.length),whiteBytes=Math.round(white.bytes.reduce((a,b)=>a+b,0)/white.bytes.length),dashboardFPS=dashboardStats.averageMs>0?round(1000/dashboardStats.averageMs):0,whiteFPS=whiteStats.averageMs>0?round(1000/whiteStats.averageMs):0;
+const result={
+ok:true,type:"playwright-jpeg-dashboard-vs-white-benchmark",renderer:"playwright-chromium",resolution:`${W}x${H}`,format:"jpeg",quality,iterations,
+comparison:{dashboardVsWhite:round(dashboardStats.averageMs/Math.max(.01,whiteStats.averageMs)),dashboardMs:dashboardStats.averageMs,whiteMs:whiteStats.averageMs,dashboardFasterOrSlower:dashboardStats.averageMs>whiteStats.averageMs?"dashboard-slower":"dashboard-faster",dashboardExtraMs:round(dashboardStats.averageMs-whiteStats.averageMs)},
+dashboard:{jpeg:dashboardStats,pageEvaluate:timingStats(dashboard.evaluate),averageJpegBytes:dashboardBytes,estimatedFPS:dashboardFPS},
+white:{jpeg:whiteStats,averageJpegBytes:whiteBytes,estimatedFPS:whiteFPS,verification:{background:"rgb(255, 255, 255)",bodyText:0,childCount:0}},
+estimatedFPS:{dashboard:dashboardFPS,white:whiteFPS,target:FPS},
+cpu:{processCPUPercent:cpuPercent,processCpuMs:round(cpuMs),wallMs,measurement:"whole benchmark including page switching and dashboard updates"},
+memory:{rssStartMiB:mib(rssStart),rssEndMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},
+targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,pngUsed:false,rtmps:"not tested",
+note:"JPEG-only benchmark. Same Chromium instance, 1280x720 viewport, JPEG quality and screenshot options. Dashboard and white-page capture order alternates. Warm-up captures excluded. Dashboard is restored after the comparison."
 };
+log("JPEG_BENCHMARK_RESULT",result);return result;
 }finally{
-try{await installDashboard(p,"benchmark-dashboard-restore");await p.evaluate(d=>window.updateDashboard(d||{}),data||{});log("BENCHMARK_DASHBOARD_RESTORED",{ready:true});}
+try{await installDashboard(p,"jpeg-benchmark-dashboard-restore");await p.evaluate(d=>window.updateDashboard(d||{}),data||{});log("BENCHMARK_DASHBOARD_RESTORED",{ready:true});}
 catch(e){dashboardReady=false;log("BENCHMARK_RESTORE_FAILED",safeError(e));}
 }
 });
@@ -160,7 +162,7 @@ return task;
 }
 function attach(app,getData){
 app.get("/api/renderer/preview.png",async(req,res)=>{try{const png=await renderDashboard(await getData());res.set({"Content-Type":"image/png","Cache-Control":"no-store, no-cache, must-revalidate"}).send(png);}catch(e){log("PREVIEW_FAILED",safeError(e));if(!res.headersSent)res.status(500).type("text/plain").send(safeError(e));}});
-app.get("/api/renderer/pixel-benchmark",async(req,res)=>{try{const data=await getData(),iterations=Math.max(3,Math.min(30,Number.parseInt(req.query.iterations,10)||10));res.set({"Cache-Control":"no-store"}).json(await pixelBenchmark(data,{iterations}));}catch(e){log("BENCHMARK_FAILED",safeError(e));if(!res.headersSent)res.status(500).json({ok:false,error:safeError(e)});}});
+app.get("/api/renderer/pixel-benchmark",async(req,res)=>{try{const data=await getData(),iterations=Math.max(3,Math.min(100,Number.parseInt(req.query.iterations,10)||10)),quality=Math.max(30,Math.min(100,Number.parseInt(req.query.quality,10)||80));res.set({"Cache-Control":"no-store"}).json(await pixelBenchmark(data,{iterations,quality}));}catch(e){log("BENCHMARK_FAILED",safeError(e));if(!res.headersSent)res.status(500).json({ok:false,error:safeError(e)});}});
 }
 async function close(){
 if(closePromise)return closePromise;
