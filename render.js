@@ -78,34 +78,35 @@ if(!browser)throw Error("No usable Chromium browser found. Checked: "+candidates
 page=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1});page.setDefaultTimeout(10000);page.on("pageerror",e=>log("PAGE_ERROR",safeError(e)));page.on("console",m=>{if(m.type()==="error")log("BROWSER_CONSOLE",m.text());});await installDashboard(page,"initial-load");log("BROWSER_READY",{browser:selected||"Playwright default",playwright:require("playwright/package.json").version,resolution:`${W}x${H}`,fps:FPS,renderer:"persistent Chromium page",font:"Inter embedded when installed"});return page;
 })();try{return await launchPromise;}finally{launchPromise=null;}
 }
-async function renderInternal(data={}){
+async function renderInternal(data={},format="png"){
 if(closed)throw Error("Renderer is closing");activeRenders++;
 try{
 const started=performance.now(),readyStarted=performance.now(),p=await ensureBrowser(),browserReadyMs=elapsed(readyStarted),rssBefore=process.memoryUsage().rss;
 if(rssBefore>MAX_RSS)throw Error("Render paused: Node RSS "+mib(rssBefore)+" MiB exceeds "+mib(MAX_RSS)+" MiB");
 const evaluateStarted=performance.now();let pageInfo;
 try{pageInfo=await p.evaluate(d=>{const ready=typeof window.updateDashboard==="function";if(!ready)throw Error("window.updateDashboard is not defined; page state: "+JSON.stringify({url:location.href,readyState:document.readyState,scriptCount:document.scripts.length}));window.updateDashboard(d||{});return{readyState:document.readyState,updateDashboard:typeof window.updateDashboard,scriptCount:document.scripts.length,fontsStatus:document.fonts.status};},data||{});}catch(e){dashboardReady=false;log("DASHBOARD_UPDATE_RECOVERY",{error:safeError(e)});await installDashboard(p,"update-failure-recovery");pageInfo=await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("window.updateDashboard remains unavailable after recovery");window.updateDashboard(d||{});return{readyState:document.readyState,updateDashboard:typeof window.updateDashboard,scriptCount:document.scripts.length,fontsStatus:document.fonts.status};},data||{});}
-const evaluateMs=elapsed(evaluateStarted),screenshotStarted=performance.now(),buffer=await p.screenshot({type:"png",timeout:15000,animations:"disabled",caret:"hide",scale:"css"}),screenshotMs=elapsed(screenshotStarted);
-if(!Buffer.isBuffer(buffer)||!buffer.length)throw Error("Chromium returned an empty PNG screenshot");
+const evaluateMs=elapsed(evaluateStarted),screenshotStarted=performance.now(),buffer=await p.screenshot({type:format,quality:format==="jpeg"?80:undefined,timeout:15000,animations:"disabled",caret:"hide",scale:"css"}),screenshotMs=elapsed(screenshotStarted);
+if(!Buffer.isBuffer(buffer)||!buffer.length)throw Error("Chromium returned an empty "+format.toUpperCase()+" screenshot");
 const rssAfter=process.memoryUsage().rss,totalMs=elapsed(started);
-frameCount++;lastData=data;lastRender=Date.now();
-const meta={renderer:"playwright-chromium",resolution:`${W}x${H}`,format:"png",frameBytes:buffer.length,frame:frameCount,renderMs:totalMs,totalMs,browserReadyMs,evaluateMs,screenshotMs,pageReadyState:pageInfo.readyState,updateDashboard:pageInfo.updateDashboard,scriptCount:pageInfo.scriptCount,fontsStatus:pageInfo.fontsStatus,targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rawPixelMethod:"png-screenshot",browserConnected:!!browser?.isConnected(),rssBeforeMiB:mib(rssBefore),rssMiB:mib(rssAfter)};
-lastTimings=meta;
-if(frameCount===1||frameCount%10===0)log("FRAME_TIMING",meta);
+if(format==="png")frameCount++;
+lastData=data;lastRender=Date.now();
+const meta={renderer:"playwright-chromium",resolution:`${W}x${H}`,format,quality:format==="jpeg"?80:undefined,frameBytes:buffer.length,frame:frameCount,renderMs:totalMs,totalMs,browserReadyMs,evaluateMs,screenshotMs,pageReadyState:pageInfo.readyState,updateDashboard:pageInfo.updateDashboard,scriptCount:pageInfo.scriptCount,fontsStatus:pageInfo.fontsStatus,targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rawPixelMethod:format+"-screenshot",browserConnected:!!browser?.isConnected(),rssBeforeMiB:mib(rssBefore),rssMiB:mib(rssAfter)};
+lastTimings=meta;if(format==="png"&&(frameCount===1||frameCount%10===0))log("FRAME_TIMING",meta);
 return{buffer,meta};
 }finally{activeRenders--;}
 }
-function queued(data){if(closed)return Promise.reject(Error("Renderer is closing"));const task=renderQueue.then(()=>{if(closed)throw Error("Renderer is closing");return renderInternal(data);});renderQueue=task.then(()=>undefined,()=>undefined);return task;}
-async function renderDashboard(data={}){return(await queued(data)).buffer;}
-async function renderRawFrameDetailed(data={},options={}){const r=await queued(data);return{buffer:r.buffer,meta:r.meta,release(){}};}
+function queued(data,format="png"){if(closed)return Promise.reject(Error("Renderer is closing"));const task=renderQueue.then(()=>{if(closed)throw Error("Renderer is closing");return renderInternal(data,format);});renderQueue=task.then(()=>undefined,()=>undefined);return task;}
+async function renderDashboard(data={}){return(await queued(data,"png")).buffer;}
+async function renderRawFrameDetailed(data={},options={}){const r=await queued(data,"png");return{buffer:r.buffer,meta:r.meta,release(){}};}
 async function renderRawFrame(data={}){return(await renderRawFrameDetailed(data)).buffer;}
+async function renderJpegFrame(data={}){return queued(data,"jpeg");}
 async function encoderStart(ffmpegPath,args,output,options={}){
 if(closed)throw Error("Renderer is closing");if(encoder)throw Error("FFmpeg encoder is already running");if(!Array.isArray(args))throw Error("FFmpeg args must be an array configured for PNG image2pipe input");
 const child=spawn(ffmpegPath,args,{stdio:["pipe","ignore","pipe"]});encoder=child;encoderError=null;encoderWrites=0;let stderr="";child.stderr.on("data",b=>{stderr=(stderr+String(b)).slice(-4000);});child.stdin.on("error",e=>{encoderError=e;});encoderExit=new Promise(resolve=>child.once("close",(code,signal)=>resolve({code,signal,stderr:stderr.slice(-2000)})));
 await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("FFmpeg did not start within 8 seconds")),8000);child.once("spawn",()=>{clearTimeout(timer);resolve();});child.once("error",e=>{clearTimeout(timer);reject(e);});});return{encoderStarted:true,encoderPid:child.pid,encoderOutput:output||null,inputFormat:"PNG image2pipe",resolution:`${W}x${H}`,fps:FPS};
 }
 async function encoderFrame(data={},options={}){
-if(closed)throw Error("Renderer is closing");if(!encoder?.stdin||encoder.stdin.destroyed)throw Error("PNG FFmpeg encoder is not running");const started=performance.now(),r=await queued(data);if(encoderError)throw Error("FFmpeg stdin error: "+safeError(encoderError));
+if(closed)throw Error("Renderer is closing");if(!encoder?.stdin||encoder.stdin.destroyed)throw Error("PNG FFmpeg encoder is not running");const started=performance.now(),r=await queued(data,"png");if(encoderError)throw Error("FFmpeg stdin error: "+safeError(encoderError));
 await new Promise((resolve,reject)=>{const input=encoder.stdin,t=setTimeout(()=>reject(Error("FFmpeg PNG frame write timed out")),8000),done=e=>{clearTimeout(t);e?reject(e):resolve();};try{input.write(r.buffer,done);}catch(e){done(e);}});encoderWrites++;return{...r.meta,encoderWrites,encoderWriteMs:elapsed(started),encoderBytesWritten:r.buffer.length};
 }
 async function encoderSyntheticFrame(options={}){return encoderFrame(lastData||{});}
@@ -118,27 +119,16 @@ const sorted=[...values].sort((a,b)=>a-b),average=values.reduce((a,b)=>a+b,0)/va
 return{averageMs:round(average),medianMs:round(sorted[Math.floor(sorted.length/2)]),p95Ms:round(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)]),maxMs:round(Math.max(...values))};
 }
 async function benchmarkJpeg(data){
-const task=renderQueue.then(async()=>{
-if(closed)throw Error("Renderer is closing");
-const p=await ensureBrowser(),evaluateStarted=performance.now();
-await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("window.updateDashboard is unavailable for JPEG benchmark");window.updateDashboard(d||{});},data||{});
-const evaluateMs=elapsed(evaluateStarted),started=performance.now(),buffer=await p.screenshot({type:"jpeg",quality:80,timeout:15000,animations:"disabled",caret:"hide",scale:"css"});
-if(!Buffer.isBuffer(buffer)||!buffer.length)throw Error("Chromium returned an empty JPEG screenshot");
-return{evaluateMs,screenshotMs:elapsed(started),bytes:buffer.length};
-});
-renderQueue=task.then(()=>undefined,()=>undefined);
-return task;
+const r=await queued(data,"jpeg");return{evaluateMs:r.meta.evaluateMs,screenshotMs:r.meta.screenshotMs,bytes:r.buffer.length};
 }
 async function pixelBenchmark(data={},options={}){
 const iterations=Math.max(3,Math.min(30,Number(options.iterations)||10)),total=[],ready=[],evaluate=[],screenshot=[],bytes=[],readiness=[],jpegTimes=[],jpegEvaluateTimes=[],jpegBytes=[];
 for(let i=0;i<iterations;i++){
-const r=await queued(data);
-total.push(r.meta.totalMs);ready.push(r.meta.browserReadyMs);evaluate.push(r.meta.evaluateMs);screenshot.push(r.meta.screenshotMs);bytes.push(r.meta.frameBytes);
-readiness.push({readyState:r.meta.pageReadyState,fontsStatus:r.meta.fontsStatus,updateDashboard:r.meta.updateDashboard});
+const r=await queued(data,"png");total.push(r.meta.totalMs);ready.push(r.meta.browserReadyMs);evaluate.push(r.meta.evaluateMs);screenshot.push(r.meta.screenshotMs);bytes.push(r.meta.frameBytes);readiness.push({readyState:r.meta.pageReadyState,fontsStatus:r.meta.fontsStatus,updateDashboard:r.meta.updateDashboard});
 const j=await benchmarkJpeg(data);jpegTimes.push(j.screenshotMs);jpegEvaluateTimes.push(j.evaluateMs);jpegBytes.push(j.bytes);
 }
 const totalStats=timingStats(total),readyStats=timingStats(ready),evaluateStats=timingStats(evaluate),screenshotStats=timingStats(screenshot),jpegStats=timingStats(jpegTimes),jpegEvaluateStats=timingStats(jpegEvaluateTimes),averagePngBytes=Math.round(bytes.reduce((a,b)=>a+b,0)/bytes.length),averageJpegBytes=Math.round(jpegBytes.reduce((a,b)=>a+b,0)/jpegBytes.length);
-return{ok:true,type:"playwright-png-vs-jpeg-benchmark",renderer:"playwright-chromium",resolution:`${W}x${H}`,iterations,averageMs:totalStats.averageMs,medianMs:totalStats.medianMs,p95Ms:totalStats.p95Ms,maxMs:totalStats.maxMs,estimatedFPS:round(1000/Math.max(1,totalStats.averageMs)),stages:{browserReady:readyStats,pageEvaluate:evaluateStats,pageScreenshot:screenshotStats,total:totalStats,jpegPageEvaluate:jpegEvaluateStats,jpegScreenshot:jpegStats},averagePngBytes,averageJpegBytes,comparison:{pngScreenshotMs:screenshotStats.averageMs,jpegScreenshotMs:jpegStats.averageMs,screenshotSpeedup:jpegStats.averageMs>0?round(screenshotStats.averageMs/jpegStats.averageMs):null,pngBytes:averagePngBytes,jpegBytes:averageJpegBytes,sizeReductionPercent:averagePngBytes>0?round((1-averageJpegBytes/averagePngBytes)*100):null},pageReadiness:readiness[readiness.length-1],memory:{rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,productionFormat:"PNG",jpegBenchmarkOnly:true,rtmps:"not tested",note:"Production rendering and FFmpeg remain PNG image2pipe. JPEG is captured separately at quality 80 for comparison only. CPU usage and sustained streaming are not measured by this benchmark."};
+return{ok:true,type:"playwright-png-vs-jpeg-benchmark",renderer:"playwright-chromium",resolution:`${W}x${H}`,iterations,averageMs:totalStats.averageMs,medianMs:totalStats.medianMs,p95Ms:totalStats.p95Ms,maxMs:totalStats.maxMs,estimatedFPS:round(1000/Math.max(1,totalStats.averageMs)),stages:{browserReady:readyStats,pageEvaluate:evaluateStats,pageScreenshot:screenshotStats,total:totalStats,jpegPageEvaluate:jpegEvaluateStats,jpegScreenshot:jpegStats},averagePngBytes,averageJpegBytes,comparison:{pngScreenshotMs:screenshotStats.averageMs,jpegScreenshotMs:jpegStats.averageMs,screenshotSpeedup:jpegStats.averageMs>0?round(screenshotStats.averageMs/jpegStats.averageMs):null,pngBytes:averagePngBytes,jpegBytes:averageJpegBytes,sizeReductionPercent:averagePngBytes>0?round((1-averageJpegBytes/averagePngBytes)*100):null},pageReadiness:readiness[readiness.length-1],memory:{rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,productionFormat:"PNG",jpegBenchmarkOnly:false,rtmps:"not tested",note:"JPEG frames are now available separately through renderJpegFrame. The benchmark compares capture times; it does not measure sustained streaming or CPU."};
 }
 function attach(app,getData){
 app.get("/api/renderer/preview.png",async(req,res)=>{try{const png=await renderDashboard(await getData());res.set({"Content-Type":"image/png","Cache-Control":"no-store, no-cache, must-revalidate"}).send(png);}catch(e){log("PREVIEW_FAILED",safeError(e));if(!res.headersSent)res.status(500).type("text/plain").send(safeError(e));}});
@@ -158,4 +148,4 @@ page=null;browser=null;dashboardReady=false;log("CLOSED",{frames:frameCount});
 return closePromise;
 }
 process.once("exit",()=>{try{encoder?.kill("SIGKILL");}catch{}});
-module.exports={renderDashboard,renderRawFrame,renderRawFrameDetailed,encoderStart,encoderFrame,encoderSyntheticFrame,encoderStop,pixelBenchmark,attach,close};
+module.exports={renderDashboard,renderRawFrame,renderRawFrameDetailed,renderJpegFrame,encoderStart,encoderFrame,encoderSyntheticFrame,encoderStop,pixelBenchmark,attach,close};
