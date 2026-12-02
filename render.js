@@ -1,6 +1,6 @@
 "use strict";
 const fs=require("fs"),path=require("path"),{spawn}=require("child_process"),{chromium}=require("playwright"),{performance}=require("node:perf_hooks");
-const W=1280,H=720,FPS=10,MAX_RSS=440*1048576,TARGET_CPU=65,GOAL=60000000,C={bg:"#050713",panel:"#0b1024",panel2:"#101832",border:"#273a68",blue:"#27a9ff",purple:"#8b36ff",teal:"#25e5c0",white:"#f5f7ff",muted:"#aab8df",red:"#ff4267"};
+const W=1280,H=720,FPS=10,MAX_RSS=440*1048576,TARGET_CPU=65,GOAL=60000000;
 let browser=null,page=null,launchPromise=null,renderQueue=Promise.resolve(),lastRender=0,lastData=null,frameCount=0,encoder=null,encoderError=null,encoderWrites=0,encoderExit=null,closed=false,closePromise=null,activeRenders=0,dashboardReady=false,lastTimings=null;
 const round=n=>Math.round(Number(n||0)*100)/100,elapsed=(a,b=performance.now())=>round(b-a),mib=n=>round(n/1048576),safeError=e=>String(e?.stack||e?.message||e||"Unknown error").replace(/rtmps?:\/\/[^\s"'<>]+/gi,"[REDACTED_URL]").slice(-3000),log=(tag,data)=>{try{console.log("[PLAYWRIGHT-RENDER]",tag,typeof data==="string"?data:JSON.stringify(data));}catch(e){console.log("[PLAYWRIGHT-RENDER]",tag,String(data));}},num=v=>{if(v==null||v==="")return null;if(typeof v==="number")return Number.isFinite(v)?v:null;const m=String(v).replace(/,/g,"").trim().match(/^([-+]?(?:\d+\.?\d*|\.\d+))\s*([KMB])?$/i);return m?Number(m[1])*({K:1e3,M:1e6,B:1e9}[String(m[2]||"").toUpperCase()]||1):null;},fmt=v=>{const n=num(v);return n===null?"—":new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(Math.round(n));},fmt2=v=>{const n=num(v);return n===null?"—":n.toFixed(2);},candidates=()=>[process.env.CHROME_BIN,process.env.CHROMIUM_PATH,chromium.executablePath(),"/usr/bin/chromium","/usr/bin/chromium-browser","/usr/bin/google-chrome","/usr/bin/google-chrome-stable","/opt/google/chrome/chrome","/snap/bin/chromium"].filter((v,i,a)=>v&&a.indexOf(v)===i);
 const fontCss=()=>{const root=path.join(__dirname,"node_modules","@fontsource","inter","files");return[400,500,600,700,800,900].map(w=>{const f=path.join(root,`inter-latin-${w}-normal.woff2`);return fs.existsSync(f)?`@font-face{font-family:Inter;font-style:normal;font-weight:${w};src:url("data:font/woff2;base64,${fs.readFileSync(f).toString("base64")}") format("woff2");}`:"";}).join("");};
@@ -57,11 +57,8 @@ const samples=window.__subs;if(samples.length>1){const lo=Math.min(...samples),h
 const bars=window.__rates.slice(-14),max=Math.max(1,...bars.map(v=>Math.abs(v)));$("bars").innerHTML=Array.from({length:14},(_,i)=>{const v=bars[i]??(n(hourly)!==null?n(hourly)/3600:0);return '<i style="height:'+Math.max(12,12+Math.abs(v)/max*76)+'px"></i>';}).join("");
 };
 </script></body></html>`;
-const WHITE_HTML='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=1280,initial-scale=1"><style>html,body{margin:0;padding:0;width:1280px;height:720px;overflow:hidden;background:#fff}*{box-sizing:border-box}</style></head><body></body></html>';
-async function pageState(p){return p.evaluate(()=>({href:location.href,readyState:document.readyState,scriptCount:document.scripts.length,scriptLength:Array.from(document.scripts).reduce((n,s)=>n+s.textContent.length,0),updateDashboard:typeof window.updateDashboard}));}
 async function installDashboard(p,reason){
-dashboardReady=false;
-await p.setContent(HTML,{waitUntil:"load",timeout:20000});
+dashboardReady=false;await p.setContent(HTML,{waitUntil:"load",timeout:20000});
 const check=await p.evaluate(()=>{const scripts=Array.from(document.scripts),source=scripts.map(s=>s.textContent).join("\n");let syntax="PASS";try{new Function(source);}catch(e){syntax={name:e.name,message:e.message,stack:e.stack};}return{readyState:document.readyState,scriptCount:scripts.length,updateDashboard:typeof window.updateDashboard,scriptLength:source.length,syntax};});
 log("DASHBOARD_SCRIPT_CHECK",{reason,...check});if(check.syntax!=="PASS")throw Error("Dashboard JavaScript syntax error: "+JSON.stringify(check.syntax));if(check.updateDashboard!=="function")throw Error("Dashboard script did not initialize: "+JSON.stringify(check));
 await p.evaluate(()=>document.fonts.ready);await p.evaluate(()=>document.querySelectorAll("img").forEach(i=>{i.loading="eager";i.decoding="async";i.referrerPolicy="no-referrer";i.addEventListener("error",()=>{i.style.opacity=".25";});}));
@@ -72,11 +69,11 @@ if(closed)throw Error("Renderer is closing or closed");if(launchPromise)return l
 launchPromise=(async()=>{
 if(page&&browser&&browser.isConnected()&&!page.isClosed()&&dashboardReady)return page;
 if(page&&browser&&browser.isConnected()&&!page.isClosed()){log("DASHBOARD_RECOVERY",{reason:"cached-page-not-ready"});await installDashboard(page,"cached-page-recovery");return page;}
-let selected=null,lastError=null;
-page=null;browser=null;dashboardReady=false;
+let selected=null,lastError=null;page=null;browser=null;dashboardReady=false;
 for(const p of candidates()){if(!fs.existsSync(p))continue;try{browser=await chromium.launch({headless:true,executablePath:p,args:["--no-sandbox","--disable-setuid-sandbox","--disable-dev-shm-usage","--no-zygote","--disable-gpu","--disable-background-timer-throttling","--disable-renderer-backgrounding","--disable-background-networking","--disable-default-apps","--disable-extensions","--disable-sync","--metrics-recording-only","--no-first-run"]});selected=p;break;}catch(e){lastError=e;log("BROWSER_LAUNCH_FAILED",{path:p,error:safeError(e)});}}
 if(!browser)throw Error("No usable Chromium browser found. Checked: "+candidates().map(p=>p+(fs.existsSync(p)?" (launch failed)":" (missing)")).join("; ")+(lastError?"; last error: "+safeError(lastError):""));
-page=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1});page.setDefaultTimeout(10000);page.on("pageerror",e=>log("PAGE_ERROR",safeError(e)));page.on("console",m=>{if(m.type()==="error")log("BROWSER_CONSOLE",m.text());});await installDashboard(page,"initial-load");log("BROWSER_READY",{browser:selected||"Playwright default",playwright:require("playwright/package.json").version,resolution:`${W}x${H}`,fps:FPS,renderer:"persistent Chromium page",font:"Inter embedded when installed"});return page;
+page=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1});page.setDefaultTimeout(10000);page.on("pageerror",e=>log("PAGE_ERROR",safeError(e)));page.on("console",m=>{if(m.type()==="error")log("BROWSER_CONSOLE",m.text());});
+await installDashboard(page,"initial-load");log("BROWSER_READY",{browser:selected||"Playwright default",playwright:require("playwright/package.json").version,resolution:`${W}x${H}`,fps:FPS,renderer:"persistent Chromium page",font:"Inter embedded when installed"});return page;
 })();try{return await launchPromise;}finally{launchPromise=null;}
 }
 async function renderInternal(data={},format="png"){
@@ -85,15 +82,13 @@ try{
 const started=performance.now(),readyStarted=performance.now(),p=await ensureBrowser(),browserReadyMs=elapsed(readyStarted),rssBefore=process.memoryUsage().rss;
 if(rssBefore>MAX_RSS)throw Error("Render paused: Node RSS "+mib(rssBefore)+" MiB exceeds "+mib(MAX_RSS)+" MiB");
 const evaluateStarted=performance.now();let pageInfo;
-try{pageInfo=await p.evaluate(d=>{const ready=typeof window.updateDashboard==="function";if(!ready)throw Error("window.updateDashboard is not defined; page state: "+JSON.stringify({url:location.href,readyState:document.readyState,scriptCount:document.scripts.length}));window.updateDashboard(d||{});return{readyState:document.readyState,updateDashboard:typeof window.updateDashboard,scriptCount:document.scripts.length,fontsStatus:document.fonts.status};},data||{});}catch(e){dashboardReady=false;log("DASHBOARD_UPDATE_RECOVERY",{error:safeError(e)});await installDashboard(p,"update-failure-recovery");pageInfo=await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("window.updateDashboard remains unavailable after recovery");window.updateDashboard(d||{});return{readyState:document.readyState,updateDashboard:typeof window.updateDashboard,scriptCount:document.scripts.length,fontsStatus:document.fonts.status};},data||{});}
+try{pageInfo=await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("window.updateDashboard is not defined");window.updateDashboard(d||{});return{readyState:document.readyState,updateDashboard:typeof window.updateDashboard,scriptCount:document.scripts.length,fontsStatus:document.fonts.status};},data||{});}
+catch(e){dashboardReady=false;log("DASHBOARD_UPDATE_RECOVERY",{error:safeError(e)});await installDashboard(p,"update-failure-recovery");pageInfo=await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("window.updateDashboard remains unavailable after recovery");window.updateDashboard(d||{});return{readyState:document.readyState,updateDashboard:typeof window.updateDashboard,scriptCount:document.scripts.length,fontsStatus:document.fonts.status};},data||{});}
 const evaluateMs=elapsed(evaluateStarted),screenshotStarted=performance.now(),buffer=await p.screenshot({type:format,quality:format==="jpeg"?80:undefined,timeout:15000,animations:"disabled",caret:"hide",scale:"css"}),screenshotMs=elapsed(screenshotStarted);
 if(!Buffer.isBuffer(buffer)||!buffer.length)throw Error("Chromium returned an empty "+format.toUpperCase()+" screenshot");
-const rssAfter=process.memoryUsage().rss,totalMs=elapsed(started);
-if(format==="png")frameCount++;
-lastData=data;lastRender=Date.now();
+const rssAfter=process.memoryUsage().rss,totalMs=elapsed(started);if(format==="png")frameCount++;lastData=data;lastRender=Date.now();
 const meta={renderer:"playwright-chromium",resolution:`${W}x${H}`,format,quality:format==="jpeg"?80:undefined,frameBytes:buffer.length,frame:frameCount,renderMs:totalMs,totalMs,browserReadyMs,evaluateMs,screenshotMs,pageReadyState:pageInfo.readyState,updateDashboard:pageInfo.updateDashboard,scriptCount:pageInfo.scriptCount,fontsStatus:pageInfo.fontsStatus,targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rawPixelMethod:format+"-screenshot",browserConnected:!!browser?.isConnected(),rssBeforeMiB:mib(rssBefore),rssMiB:mib(rssAfter)};
-lastTimings=meta;if(format==="png"&&(frameCount===1||frameCount%10===0))log("FRAME_TIMING",meta);
-return{buffer,meta};
+lastTimings=meta;if(format==="png"&&(frameCount===1||frameCount%10===0))log("FRAME_TIMING",meta);return{buffer,meta};
 }finally{activeRenders--;}
 }
 function queued(data,format="png"){if(closed)return Promise.reject(Error("Renderer is closing"));const task=renderQueue.then(()=>{if(closed)throw Error("Renderer is closing");return renderInternal(data,format);});renderQueue=task.then(()=>undefined,()=>undefined);return task;}
@@ -119,54 +114,83 @@ if(!values.length)return{averageMs:0,medianMs:0,p95Ms:0,maxMs:0};
 const sorted=[...values].sort((a,b)=>a-b),average=values.reduce((a,b)=>a+b,0)/values.length;
 return{averageMs:round(average),medianMs:round(sorted[Math.floor(sorted.length/2)]),p95Ms:round(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*.95)-1)]),maxMs:round(Math.max(...values))};
 }
-async function pixelBenchmark(data={},options={}){
-const iterations=Math.max(3,Math.min(100,Number(options.iterations)||10)),quality=Math.max(30,Math.min(100,Number(options.quality)||80));
-const task=renderQueue.then(async()=>{
-const p=await ensureBrowser(),shot={type:"jpeg",quality,timeout:15000,animations:"disabled",caret:"hide",scale:"css"};
-const dashboard={times:[],bytes:[],evaluate:[]},white={times:[],bytes:[]},cpuStart=process.cpuUsage(),wallStart=performance.now(),rssStart=process.memoryUsage().rss;
-const capture=async(group)=>{const t=performance.now(),b=await p.screenshot(shot);group.times.push(elapsed(t));group.bytes.push(b.length);return b.length;};
-const update=async()=>{const t=performance.now();await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("Dashboard update function is missing");window.updateDashboard(d||{});},data||{});dashboard.evaluate.push(elapsed(t));};
-try{
-await update();await capture(dashboard);await p.setContent(WHITE_HTML,{waitUntil:"load",timeout:20000});await capture(white);
-await installDashboard(p,"jpeg-benchmark-dashboard-warmup");await update();await capture(dashboard);await p.setContent(WHITE_HTML,{waitUntil:"load",timeout:20000});await capture(white);
-for(let i=0;i<iterations;i++){
-if(i%2===0){
-await installDashboard(p,"jpeg-benchmark-dashboard");await update();await capture(dashboard);
-await p.setContent(WHITE_HTML,{waitUntil:"load",timeout:20000});await capture(white);
-}else{
-await p.setContent(WHITE_HTML,{waitUntil:"load",timeout:20000});await capture(white);
-await installDashboard(p,"jpeg-benchmark-dashboard");await update();await capture(dashboard);
+function intervalStats(times){
+const intervals=[];for(let i=1;i<times.length;i++)intervals.push(times[i]-times[i-1]);
+const stats=timingStats(intervals);return{...stats,frameIntervals:intervals.length};
 }
+async function installBenchmarkPulse(p){
+await p.evaluate(()=>{if(document.getElementById("benchmarkPulse"))return;const e=document.createElement("div");e.id="benchmarkPulse";e.style.cssText="position:fixed;right:0;bottom:0;width:1px;height:1px;background:rgba(255,255,255,.02);z-index:2147483647;pointer-events:none;animation:benchmarkPulse .1s steps(2,end) infinite";const s=document.createElement("style");s.textContent="@keyframes benchmarkPulse{0%,49%{opacity:.1}50%,100%{opacity:1}}";document.head.appendChild(s);document.body.appendChild(e);});
 }
-const dashboardStats=timingStats(dashboard.times),whiteStats=timingStats(white.times),cpu=process.cpuUsage(cpuStart),wallMs=elapsed(wallStart),cpuMs=(cpu.user+cpu.system)/1000,cpuPercent=wallMs>0?round(cpuMs/wallMs*100):0;
-const dashboardBytes=Math.round(dashboard.bytes.reduce((a,b)=>a+b,0)/dashboard.bytes.length),whiteBytes=Math.round(white.bytes.reduce((a,b)=>a+b,0)/white.bytes.length),dashboardFPS=dashboardStats.averageMs>0?round(1000/dashboardStats.averageMs):0,whiteFPS=whiteStats.averageMs>0?round(1000/whiteStats.averageMs):0;
-const result={
-ok:true,type:"playwright-jpeg-dashboard-vs-white-benchmark",renderer:"playwright-chromium",resolution:`${W}x${H}`,format:"jpeg",quality,iterations,
-comparison:{dashboardVsWhite:round(dashboardStats.averageMs/Math.max(.01,whiteStats.averageMs)),dashboardMs:dashboardStats.averageMs,whiteMs:whiteStats.averageMs,dashboardFasterOrSlower:dashboardStats.averageMs>whiteStats.averageMs?"dashboard-slower":"dashboard-faster",dashboardExtraMs:round(dashboardStats.averageMs-whiteStats.averageMs)},
-dashboard:{jpeg:dashboardStats,pageEvaluate:timingStats(dashboard.evaluate),averageJpegBytes:dashboardBytes,estimatedFPS:dashboardFPS},
-white:{jpeg:whiteStats,averageJpegBytes:whiteBytes,estimatedFPS:whiteFPS,verification:{background:"rgb(255, 255, 255)",bodyText:0,childCount:0}},
-estimatedFPS:{dashboard:dashboardFPS,white:whiteFPS,target:FPS},
-cpu:{processCPUPercent:cpuPercent,processCpuMs:round(cpuMs),wallMs,measurement:"whole benchmark including page switching and dashboard updates"},
-memory:{rssStartMiB:mib(rssStart),rssEndMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},
-targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,pngUsed:false,rtmps:"not tested",
-note:"JPEG-only benchmark. Same Chromium instance, 1280x720 viewport, JPEG quality and screenshot options. Dashboard and white-page capture order alternates. Warm-up captures excluded. Dashboard is restored after the comparison."
+async function screenshotRun(p,durationMs,quality){
+const times=[],captureTimes=[],bytes=[];const start=performance.now(),deadline=start+durationMs;let errors=0;
+while(performance.now()<deadline){
+const t=performance.now();try{const b=await p.screenshot({type:"jpeg",quality,timeout:15000,animations:"allow",caret:"hide",scale:"css"});times.push(t);captureTimes.push(elapsed(t));bytes.push(b.length);}
+catch(e){errors++;log("SCREENSHOT_BENCHMARK_FRAME_ERROR",safeError(e));}
+}
+const end=performance.now(),actualMs=elapsed(start,end),stats=timingStats(captureTimes),intervals=intervalStats(times);
+return{method:"Playwright page.screenshot JPEG",durationMs:actualMs,frames:times.length,deliveredFPS:round(times.length/(actualMs/1000)),captureTime:stats,frameIntervals:intervals,averageJpegBytes:bytes.length?Math.round(bytes.reduce((a,b)=>a+b,0)/bytes.length):0,errors};
+}
+async function screencastRun(p,durationMs,quality){
+const session=await p.context().newCDPSession(p),times=[],bytes=[];let errors=0,ackErrors=0,active=true,frameCounter=0;
+const onFrame=event=>{
+if(!active)return;
+const received=performance.now();times.push(received);frameCounter++;bytes.push(Buffer.from(event.data,"base64").length);
+session.send("Page.screencastFrameAck",{sessionId:event.sessionId}).catch(e=>{ackErrors++;if(ackErrors<4)log("SCREENCAST_ACK_ERROR",safeError(e));});
 };
-log("JPEG_BENCHMARK_RESULT",result);return result;
+session.on("Page.screencastFrame",onFrame);
+const start=performance.now();let startError=null;
+try{
+await session.send("Page.enable");
+await session.send("Page.startScreencast",{format:"jpeg",quality,maxWidth:W,maxHeight:H,everyNthFrame:1});
+await new Promise(resolve=>setTimeout(resolve,durationMs));
+}catch(e){startError=safeError(e);errors++;}
+const end=performance.now(),actualMs=elapsed(start,end);
+try{await session.send("Page.stopScreencast");}catch(e){errors++;log("SCREENCAST_STOP_ERROR",safeError(e));}
+active=false;session.off("Page.screencastFrame",onFrame);
+try{await session.detach();}catch(e){log("SCREENCAST_DETACH_ERROR",safeError(e));}
+const intervals=intervalStats(times);
+return{method:"CDP Page.startScreencast JPEG",durationMs:actualMs,frames:frameCounter,deliveredFPS:actualMs>0?round(frameCounter/(actualMs/1000)):0,frameIntervals:intervals,averageJpegBytes:bytes.length?Math.round(bytes.reduce((a,b)=>a+b,0)/bytes.length):0,ackErrors,errors,startError};
+}
+async function pixelBenchmark(data={},options={}){
+const durationSeconds=Math.max(5,Math.min(60,Number(options.durationSeconds)||30)),durationMs=durationSeconds*1000,quality=Math.max(30,Math.min(100,Number(options.quality)||80));
+const task=renderQueue.then(async()=>{
+const p=await ensureBrowser(),cpuStart=process.cpuUsage(),wallStart=performance.now(),rssStart=process.memoryUsage().rss;
+let screenshot=null,screencast=null;
+try{
+await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("Dashboard update function is missing");window.updateDashboard(d||{});},data||{});
+await installBenchmarkPulse(p);
+await p.screenshot({type:"jpeg",quality,timeout:15000,animations:"allow",caret:"hide",scale:"css"});
+await new Promise(resolve=>setTimeout(resolve,500));
+log("CAPTURE_BENCHMARK_START",{durationSeconds,quality,resolution:`${W}x${H}`,order:"Playwright screenshot then CDP screencast"});
+screenshot=await screenshotRun(p,durationMs,quality);
+log("SCREENSHOT_BENCHMARK_COMPLETE",screenshot);
+await new Promise(resolve=>setTimeout(resolve,1000));
+screencast=await screencastRun(p,durationMs,quality);
+log("SCREENCAST_BENCHMARK_COMPLETE",screencast);
+const cpu=process.cpuUsage(cpuStart),wallMs=elapsed(wallStart),cpuMs=(cpu.user+cpu.system)/1000,cpuPercent=wallMs>0?round(cpuMs/wallMs*100):0;
+const result={
+ok:true,type:"playwright-jpeg-screenshot-vs-cdp-screencast-benchmark",renderer:"playwright-chromium",resolution:`${W}x${H}`,format:"jpeg",quality,durationSeconds,
+comparison:{screenshotFPS:screenshot.deliveredFPS,screencastFPS:screencast.deliveredFPS,screencastVsScreenshot:screenshot.deliveredFPS>0?round(screencast.deliveredFPS/screenshot.deliveredFPS):null,screencastFaster:screencast.deliveredFPS>screenshot.deliveredFPS},
+screenshot,screencast,
+cpu:{processCPUPercent:cpuPercent,processCpuMs:round(cpuMs),wallMs,measurement:"both timed capture tests plus page setup and switching"},
+memory:{rssStartMiB:mib(rssStart),rssEndMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},
+targetFPS:FPS,targetCPUPercent:TARGET_CPU,canvasUsed:false,rtmps:"not tested",
+note:"Both methods capture the same dashboard at 1280x720 and the same JPEG quality. Each timed capture phase runs for the requested duration. Frame counts and intervals are measured from actual delivered captures. A tiny 1px animated benchmark pulse is used during both tests to keep the compositor producing frames for the continuous screencast."
+};
+log("CAPTURE_BENCHMARK_RESULT",result);return result;
 }finally{
-try{await installDashboard(p,"jpeg-benchmark-dashboard-restore");await p.evaluate(d=>window.updateDashboard(d||{}),data||{});log("BENCHMARK_DASHBOARD_RESTORED",{ready:true});}
+try{await installDashboard(p,"capture-benchmark-dashboard-restore");await p.evaluate(d=>window.updateDashboard(d||{}),data||{});log("BENCHMARK_DASHBOARD_RESTORED",{ready:true});}
 catch(e){dashboardReady=false;log("BENCHMARK_RESTORE_FAILED",safeError(e));}
 }
 });
-renderQueue=task.then(()=>undefined,()=>undefined);
-return task;
+renderQueue=task.then(()=>undefined,()=>undefined);return task;
 }
 function attach(app,getData){
 app.get("/api/renderer/preview.png",async(req,res)=>{try{const png=await renderDashboard(await getData());res.set({"Content-Type":"image/png","Cache-Control":"no-store, no-cache, must-revalidate"}).send(png);}catch(e){log("PREVIEW_FAILED",safeError(e));if(!res.headersSent)res.status(500).type("text/plain").send(safeError(e));}});
-app.get("/api/renderer/pixel-benchmark",async(req,res)=>{try{const data=await getData(),iterations=Math.max(3,Math.min(100,Number.parseInt(req.query.iterations,10)||10)),quality=Math.max(30,Math.min(100,Number.parseInt(req.query.quality,10)||80));res.set({"Cache-Control":"no-store"}).json(await pixelBenchmark(data,{iterations,quality}));}catch(e){log("BENCHMARK_FAILED",safeError(e));if(!res.headersSent)res.status(500).json({ok:false,error:safeError(e)});}});
+app.get("/api/renderer/pixel-benchmark",async(req,res)=>{try{const data=await getData(),durationSeconds=Math.max(5,Math.min(60,Number.parseInt(req.query.duration,10)||30)),quality=Math.max(30,Math.min(100,Number.parseInt(req.query.quality,10)||80));res.set({"Cache-Control":"no-store"}).json(await pixelBenchmark(data,{durationSeconds,quality}));}catch(e){log("BENCHMARK_FAILED",safeError(e));if(!res.headersSent)res.status(500).json({ok:false,error:safeError(e)});}});
 }
 async function close(){
-if(closePromise)return closePromise;
-closed=true;
+if(closePromise)return closePromise;closed=true;
 closePromise=(async()=>{
 try{await renderQueue;}catch{}
 if(activeRenders)log("CLOSE_WAIT",{activeRenders});
