@@ -109,9 +109,36 @@ async function encoderSyntheticFrame(options={}){return encoderFrame(lastData||{
 async function encoderStop(options={}){
 if(!encoder)return{encoderStopped:true,encoderWrites};const child=encoder;try{child.stdin.end();}catch{}const result=await Promise.race([encoderExit,new Promise((_,reject)=>setTimeout(()=>reject(Error("FFmpeg shutdown timed out")),Math.max(1000,Number(options.timeoutMs)||10000)))]);encoder=null;if(result.code!==0)throw Error("FFmpeg exited with code "+result.code+" signal "+result.signal+" "+result.stderr);return{encoderStopped:true,encoderExitCode:result.code,encoderWrites,stderr:result.stderr};
 }
+function resolveFfmpegPath(){
+if(process.env.FFMPEG_PATH)return process.env.FFMPEG_PATH;
+try{const p=require("ffmpeg-static");if(p&&fs.existsSync(p))return p;}catch{}
+return"ffmpeg";
+}
+async function decodeNativeMp4(buffer,options={}){
+const started=performance.now(),ffmpegPath=resolveFfmpegPath(),timeoutMs=Math.max(3000,Math.min(30000,Number(options.timeoutMs)||20000));
+if(!Buffer.isBuffer(buffer)||!buffer.length)return{ok:false,available:false,reason:"No MP4 buffer was available to decode.",bytes:buffer?.length||0};
+const args=["-hide_banner","-loglevel","info","-i","pipe:0","-map","0:v:0","-an","-f","framemd5","pipe:1"];
+return new Promise(resolve=>{
+let child,stdout="",stderr="",spawnError=null,timedOut=false,settled=false;
+const finish=result=>{if(settled)return;settled=true;clearTimeout(timer);resolve(result);};
+const timer=setTimeout(()=>{timedOut=true;try{child?.kill("SIGKILL");}catch{}},timeoutMs);
+try{
+child=spawn(ffmpegPath,args,{stdio:["pipe","pipe","pipe"]});
+child.stdout.on("data",b=>{if(stdout.length<2*1024*1024)stdout+=b.toString("utf8").slice(0,2*1024*1024-stdout.length);});
+child.stderr.on("data",b=>{stderr=(stderr+b.toString("utf8")).slice(-10000);});
+child.stdin.on("error",e=>{if(!/EPIPE|ERR_STREAM_DESTROYED/.test(String(e?.code||e?.message)))spawnError=spawnError||safeError(e);});
+child.once("error",e=>{spawnError=safeError(e);});
+child.once("close",(code,signal)=>{
+const lines=stdout.split(/\r?\n/),frameLines=lines.filter(line=>/^\s*\d+\s*,\s*-?\d+\s*,/.test(line)),streamMatch=stderr.match(/Video:\s*([^,\s]+).*?(\d{2,5})x(\d{2,5})/i),codec=streamMatch?.[1]||null,width=streamMatch?Number(streamMatch[2]):null,height=streamMatch?Number(streamMatch[3]):null,frames=frameLines.length,decodeOk=code===0&&frames>0;
+finish({ok:decodeOk,available:!spawnError,executable:ffmpegPath==="ffmpeg"?"system-ffmpeg":"configured-ffmpeg",exitCode:code,signal,timeout:timedOut,bytes:buffer.length,frames,codec,width,height,resolution:width&&height?`${width}x${height}`:null,expectedResolution:width===W&&height===H,codecDetected:/^(av1|av01)$/i.test(codec||""),decodeDurationMs:elapsed(started),stdoutBytes:Buffer.byteLength(stdout),stderr:stderr.slice(-6000),error:spawnError||(!decodeOk?(timedOut?"FFmpeg decode timed out":`FFmpeg decode failed (exit ${code}, ${frames} frames)`):null)});
+});
+child.stdin.end(buffer);
+}catch(e){finish({ok:false,available:false,bytes:buffer.length,frames:0,decodeDurationMs:elapsed(started),error:safeError(e),stderr});}
+});
+}
 async function nativeCaptureInternal(data={},options={}){
 const durationMs=Math.max(1000,Math.min(10000,Number(options.durationMs)||3000)),startedAt=performance.now();
-let session=null,stream=null,version=null,recordingStarted=false,recordingStopped=false,readerError=null,stopError=null,closeError=null,readCalls=0,emptyReads=0,bytesRead=0,firstChunkMs=null,maxChunkDelayMs=0,eof=false,recordingAt=null,stopAt=null,readStartedAt=null;
+let session=null,stream=null,version=null,recordingStarted=false,recordingStopped=false,readerError=null,stopError=null,closeError=null,readCalls=0,emptyReads=0,bytesRead=0,firstChunkAfterStopMs=null,maxChunkDelayMs=0,eof=false,recordingAt=null,stopAt=null,decode=null;
 const chunks=[];
 activeRenders++;
 try{
@@ -121,7 +148,7 @@ session=await p.context().newCDPSession(p);
 await p.evaluate(d=>{if(typeof window.updateDashboard!=="function")throw Error("Dashboard update function is missing");window.updateDashboard(d||{});},data||{});
 version=await session.send("Browser.getVersion").catch(()=>null);
 await session.send("Page.enable");
-log("NATIVE_CAPTURE_STARTING",{browserVersion:version?.product||null,resolution:`${W}x${H}`,frameRate:FPS,durationMs,readAfterStop:true});
+log("NATIVE_CAPTURE_STARTING",{browserVersion:version?.product||null,resolution:`${W}x${H}`,frameRate:FPS,durationMs});
 const startResult=await session.send("Page.startScreenRecording",{maxWidth:W,maxHeight:H,frameRate:FPS,audio:false});
 stream=startResult?.stream||null;
 if(!stream)throw Error("Chromium accepted Page.startScreenRecording but returned no IO stream handle");
@@ -131,18 +158,20 @@ await sleep(durationMs);
 stopAt=performance.now();
 const stopResult=await session.send("Page.stopScreenRecording");
 recordingStopped=true;
-log("NATIVE_CAPTURE_STOPPED",{streamHandle:stream,stopStreamHandle:stopResult?.stream||null,recordingDurationMs:elapsed(recordingAt,stopAt)});
-readStartedAt=performance.now();
+const stoppedStream=stopResult?.stream||stream;
+if(stoppedStream!==stream)log("NATIVE_CAPTURE_STREAM_HANDLE_CHANGED",{startStream:stream,stopStream:stoppedStream});
+stream=stoppedStream;
+log("NATIVE_CAPTURE_STOPPED",{streamHandle:stream,recordingDurationMs:elapsed(recordingAt,stopAt)});
 let previousChunkAt=null;
 for(let i=0;i<MAX_NATIVE_READS;i++){
 if(bytesRead>=MAX_NATIVE_BYTES){readerError="Native recording reached the 64 MiB safety limit";break;}
 let chunk;
 try{chunk=await session.send("IO.read",{handle:stream,size:262144});readCalls++;}
-catch(e){readerError="Chromium IO.read failed after recording stopped: "+safeError(e);log("NATIVE_CAPTURE_READ_FAILED",{readCalls,bytesRead,error:readerError});break;}
+catch(e){readerError="Chromium IO.read failed: "+safeError(e);log("NATIVE_CAPTURE_READ_FAILED",{readCalls,bytesRead,error:readerError});break;}
 const part=chunk.base64Encoded?Buffer.from(chunk.data||"","base64"):Buffer.from(chunk.data||"","utf8");
 if(part.length){
 const now=performance.now();
-if(firstChunkMs===null)firstChunkMs=elapsed(readStartedAt,now);
+if(firstChunkAfterStopMs===null)firstChunkAfterStopMs=elapsed(stopAt,now);
 if(previousChunkAt!==null)maxChunkDelayMs=Math.max(maxChunkDelayMs,elapsed(previousChunkAt,now));
 previousChunkAt=now;chunks.push(part);bytesRead+=part.length;
 if(bytesRead>MAX_NATIVE_BYTES){readerError="Native recording exceeded the 64 MiB safety limit";break;}
@@ -151,13 +180,19 @@ if(chunk.eof){eof=true;break;}
 if(!part.length){emptyReads++;await sleep(20);}
 }
 if(!eof&&!readerError&&readCalls>=MAX_NATIVE_READS)readerError="Native MP4 stream reached the read-call safety limit without EOF";
-const buffer=Buffer.concat(chunks,bytesRead),first=buffer.subarray(0,64),header=first.toString("latin1"),ftypFound=buffer.indexOf("ftyp")!==-1,av1MarkerFound=buffer.indexOf("av01")!==-1,recordingDurationMs=elapsed(recordingAt,stopAt||performance.now()),readDurationMs=readStartedAt?elapsed(readStartedAt):0;
-const result={ok:recordingStarted&&recordingStopped&&eof&&bytesRead>0&&ftypFound&&av1MarkerFound&&!readerError,type:"chromium-native-screen-recording-stop-then-read-check",renderer:"playwright-chromium",browser:{product:version?.product||null,revision:version?.revision||null,protocolVersion:version?.protocolVersion||null},command:"Page.startScreenRecording",commandSupported:true,recordingStarted,recordingStopped,streamHandleReturned:!!stream,streamHandle:stream,streamRead:{bytes:bytesRead,readCalls,emptyReads,eof,firstChunkAfterStopMs:firstChunkMs,maxInterChunkDelayMs:round(maxChunkDelayMs),readDurationMs,firstBytesHex:first.toString("hex"),mp4FtypFound:ftypFound,av1MarkerFound,readError:readerError},settings:{resolution:`${W}x${H}`,frameRate:FPS,audio:false,recordingDurationMs},memory:{rssBeforeMiB:mib(rssBefore),rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},nextStep:readerError?"The recording was stopped before reading, but IO.read failed. Inspect the read error and stream behavior.":!bytesRead?"Recording stopped successfully but returned no stream data.":!ftypFound?"Stream data arrived, but the MP4 ftyp signature was not found.":!av1MarkerFound?"MP4 container signature was found, but no av01 sample-entry marker was found. Check the actual codec/container output.":!eof?"MP4 and AV1 markers were found, but the stream did not reach EOF.": "Native recording produced an MP4 containing ftyp and av01 and the stream reached EOF. Next test decoding and frame extraction with FFmpeg."};
+const buffer=Buffer.concat(chunks,bytesRead),first=buffer.subarray(0,64),header=first.toString("latin1"),ftypFound=header.includes("ftyp"),av1MarkerFound=header.includes("av01");
+if(buffer.length&&ftypFound&&eof&&!readerError){
+log("NATIVE_CAPTURE_FFMPEG_DECODE_START",{bytes:buffer.length,ffmpegPath:resolveFfmpegPath()});
+decode=await decodeNativeMp4(buffer,{timeoutMs:options.decodeTimeoutMs});
+log("NATIVE_CAPTURE_FFMPEG_DECODE_RESULT",decode);
+}else decode={ok:false,available:false,bytes:buffer.length,frames:0,error:"FFmpeg decode skipped because native MP4 capture did not produce a complete MP4 stream."};
+const result={ok:recordingStarted&&recordingStopped&&eof&&bytesRead>0&&ftypFound&&av1MarkerFound&&!readerError&&decode.ok,type:"chromium-native-screen-recording-stop-then-read-ffmpeg-decode-check",renderer:"playwright-chromium",browser:{product:version?.product||null,revision:version?.revision||null,protocolVersion:version?.protocolVersion||null},command:"Page.startScreenRecording",commandSupported:true,recordingStarted,recordingStopped,streamHandleReturned:!!stream,streamHandle:stream,streamRead:{bytes:bytesRead,readCalls,emptyReads,eof,firstChunkAfterStopMs,maxInterChunkDelayMs:round(maxChunkDelayMs),readDurationMs:decode?decode.decodeDurationMs:null,firstBytesHex:first.toString("hex"),mp4FtypFound:ftypFound,av1MarkerFound,readError:readerError},ffmpegDecode:decode,settings:{resolution:`${W}x${H}`,frameRate:FPS,audio:false,recordingDurationMs:elapsed(recordingAt,stopAt||performance.now())},memory:{rssBeforeMiB:mib(rssBefore),rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},nextStep:!eof?"Fix native stream reading before evaluating decoding.":!decode.available?"Make FFmpeg available through ffmpeg-static or FFMPEG_PATH.":!decode.ok?"The MP4 was captured, but FFmpeg did not successfully decode video frames. Inspect ffmpegDecode.stderr and ffmpegDecode.error.":!decode.expectedResolution?"FFmpeg decoded frames, but the reported dimensions do not match 1280x720.":!decode.codecDetected?"FFmpeg decoded frames, but the detected codec was not AV1.":"Native capture and FFmpeg AV1 decoding passed. Next measure longer captures and sustained frame rate."};
 log("NATIVE_CAPTURE_RESULT",result);return{buffer,meta:result};
 }catch(e){
 readerError=readerError||safeError(e);
-if(recordingStarted&&!recordingStopped){try{await session.send("Page.stopScreenRecording");recordingStopped=true;stopAt=performance.now();}catch(x){stopError=safeError(x);}}
-const buffer=Buffer.concat(chunks,bytesRead),first=buffer.subarray(0,64),result={ok:false,type:"chromium-native-screen-recording-stop-then-read-check",renderer:"playwright-chromium",browser:{product:version?.product||null,revision:version?.revision||null,protocolVersion:version?.protocolVersion||null},command:"Page.startScreenRecording",commandSupported:recordingStarted,recordingStarted,recordingStopped,streamHandleReturned:!!stream,streamHandle:stream,streamRead:{bytes:bytesRead,readCalls,emptyReads,eof,firstChunkAfterStopMs:firstChunkMs,maxInterChunkDelayMs:round(maxChunkDelayMs),firstBytesHex:first.toString("hex"),mp4FtypFound:buffer.indexOf("ftyp")!==-1,av1MarkerFound:buffer.indexOf("av01")!==-1,readError:readerError},recordingDurationMs:recordingAt?elapsed(recordingAt,stopAt||performance.now()):0,error:safeError(e),stopError,memory:{rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},hint:/not found|method wasn't found|wasn't found|was not found|unknown method/i.test(safeError(e))?"This Chromium build does not expose Page.startScreenRecording.":/AV1|libaom|not supported/i.test(safeError(e))?"This Chromium build may not include AV1 recording support.":"Native capture failed safely. The existing dashboard and JPEG/PNG screenshot fallback remain unchanged."};
+if(recordingStarted&&!recordingStopped){try{await session.send("Page.stopScreenRecording");recordingStopped=true;}catch(x){stopError=safeError(x);}}
+const buffer=Buffer.concat(chunks,bytesRead),first=buffer.subarray(0,64),header=first.toString("latin1");
+const result={ok:false,type:"chromium-native-screen-recording-stop-then-read-ffmpeg-decode-check",renderer:"playwright-chromium",command:"Page.startScreenRecording",commandSupported:recordingStarted,recordingStarted,recordingStopped,streamHandleReturned:!!stream,streamHandle:stream,streamRead:{bytes:bytesRead,readCalls,emptyReads,eof,firstChunkAfterStopMs,maxInterChunkDelayMs:round(maxChunkDelayMs),firstBytesHex:first.toString("hex"),mp4FtypFound:header.includes("ftyp"),av1MarkerFound:header.includes("av01"),readError:readerError},ffmpegDecode:decode,recordingDurationMs:elapsed(recordingAt||startedAt),error:safeError(e),stopError,memory:{rssMiB:mib(process.memoryUsage().rss),maxRssMiB:mib(MAX_RSS)},hint:/not found|method wasn't found|wasn't found|was not found|unknown method/i.test(safeError(e))?"This Chromium build does not expose Page.startScreenRecording.":/AV1|libaom|not supported/i.test(safeError(e))?"This Chromium build may not include AV1 recording support.":"Native capture or its diagnostic failed safely. The existing dashboard and JPEG/PNG fallback remain unchanged."};
 log("NATIVE_CAPTURE_FAILED",result);return{buffer,meta:result};
 }finally{
 if(recordingStarted&&!recordingStopped){try{await session.send("Page.stopScreenRecording");recordingStopped=true;}catch(e){stopError=safeError(e);log("NATIVE_CAPTURE_CLEANUP_STOP_FAILED",stopError);}}
