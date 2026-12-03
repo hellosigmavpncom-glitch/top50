@@ -4,8 +4,24 @@ const fs=require("node:fs"),path=require("node:path"),{spawnSync}=require("node:
 const renderPath=path.join(__dirname,"render.js");
 console.log("[RENDER SYNTAX] Checking actual file: "+renderPath);
 if(!fs.existsSync(renderPath)){console.error("[RENDER SYNTAX] FAILED: render.js does not exist.");process.exit(1);}
-const syntax=spawnSync(process.execPath,["--check",renderPath],{encoding:"utf8",timeout:15000,maxBuffer:4*1024*1024,env:{...process.env,NO_COLOR:"1",NODE_DISABLE_COLORS:"1"}});
-if(syntax.error||syntax.status!==0){const output=String(syntax.stderr||syntax.stdout||""),lines=output.split(/\r?\n/),match=output.match(/render\.js:(\d+)/),lineNumber=match?Number(match[1]):null,caretMatch=output.match(/\r?\n([ \t]*)\^+[ \t]*(?:\r?\n)/),column=caretMatch?caretMatch[1].length+1:null;let excerpt="";if(lineNumber&&column){try{const source=fs.readFileSync(renderPath,"utf8").split(/\r?\n/),line=source[lineNumber-1]||"",start=Math.max(0,column-51),end=Math.min(line.length,column+49);excerpt=(start>0?"…":"")+line.slice(start,end)+(end<line.length?"…":"");}catch{}}const last=lines.filter(v=>/SyntaxError:|Error:|ERR_/.test(v)).slice(-1)[0]||"JavaScript syntax check failed";console.error("[RENDER SYNTAX] FAILED");console.error("[RENDER SYNTAX] Location: "+(lineNumber||"unknown")+":"+(column||"unknown"));if(excerpt)console.error("[RENDER SYNTAX] Excerpt: "+excerpt);console.error("[RENDER SYNTAX] "+last.slice(0,180));if(syntax.error)console.error("[RENDER SYNTAX] Checker: "+String(syntax.error.message).slice(0,180));console.error("[RENDER SYNTAX] Renderer was NOT loaded. Full source output suppressed.");process.exit(1);}
+const syntax=spawnSync(process.execPath,["--check",renderPath],{encoding:"utf8",timeout:15000,maxBuffer:4*1024*1024,env:{...process.env,NO_COLOR:"1",NODE_DISABLE_COLORS:"1",FORCE_COLOR:"0"}});
+if(syntax.error||syntax.status!==0){
+ const output=String(syntax.stderr||syntax.stdout||"").replace(/\u001b\[[0-9;]*m/g,""),lines=output.split(/\r?\n/),match=output.match(/render\.js:(\d+)(?::(\d+))?/),lineNumber=match?Number(match[1]):null;
+ let column=match?.[2]?Number(match[2]):null;
+ if(!column){const caretIndex=lines.findIndex((v,i)=>i>0&&/^\s*\^+/.test(v));if(caretIndex>=0)column=lines[caretIndex].indexOf("^")+1;}
+ let source="",excerpt="",character="",codepoint="";
+ if(lineNumber){try{source=fs.readFileSync(renderPath,"utf8").replace(/^\uFEFF/,"").split(/\r?\n/)[lineNumber-1]||"";if(column){const index=column-1,near=source.slice(Math.max(0,index-35),Math.min(source.length,index+36)),char=source[index];character=JSON.stringify(char);codepoint=char===undefined?"EOF":"U+"+char.codePointAt(0).toString(16).toUpperCase().padStart(4,"0")+" ("+char.codePointAt(0)+")";excerpt=(index>35?"…":"")+near+(index+36<source.length?"…":"");}}catch(e){console.error("[RENDER SYNTAX] Source inspection failed: "+e.message);}}
+ const last=lines.filter(v=>/SyntaxError:|Error:|ERR_/.test(v)).slice(-1)[0]||"JavaScript syntax check failed";
+ console.error("[RENDER SYNTAX] FAILED");
+ console.error("[RENDER SYNTAX] Location: "+(lineNumber||"unknown")+":"+(column||"unknown"));
+ if(source)console.error("[RENDER SYNTAX] ACTUAL SOURCE LINE: "+JSON.stringify(source));
+ if(excerpt)console.error("[RENDER SYNTAX] NEAR ERROR: "+excerpt);
+ if(column){console.error("[RENDER SYNTAX] CHARACTER: "+character);console.error("[RENDER SYNTAX] CODEPOINT: "+codepoint);}
+ console.error("[RENDER SYNTAX] "+last.slice(0,250));
+ if(syntax.error)console.error("[RENDER SYNTAX] Checker: "+String(syntax.error.message).slice(0,250));
+ console.error("[RENDER SYNTAX] Renderer was NOT loaded.");
+ process.exit(1);
+}
 console.log("[RENDER SYNTAX] PASS: render.js parsed successfully.");
 const express=require("express"),app=express(),renderer=require("./render"),liveStream=require("./stream");
 const {monitorEventLoopDelay}=require("node:perf_hooks");
