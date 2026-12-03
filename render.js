@@ -45,12 +45,43 @@ function drawStaticPanels(){
  for(let i=0;i<5;i++){const y=y0+21+i*21;let x=x0+widths[0];for(let j=0;j<4;j++){rounded(x+5,y,widths[j+1]-10,19,5,"#070c1b","#26375b");x+=widths[j+1];}}
 }
 function drawProfiles(v){
-text("♛",19,320,23,900,"#ffc76b");text("MY CHANNEL",45,319,17,900,"#e5edff");ctx.fillStyle=gradient(195,314,145,2,[[0,"#a34aff"],[1,"#342078]],false);ctx.fillRect(195,314,145,2); const a1=getAvatar(v.lc.avatar),a2=getAvatar(v.mc.avatar);circle(93,182,81,"#182544","#27a9ff",2);if(a1)drawImageCover(a1,15,104,156,156,78);circle(109,371,36,"#101a35","#27a9ff",2);if(a2)drawImageCover(a2,75,337,68,68,34);
- text(v.lc.name||"Lucan Pevidor",186,139,24,900,"#fff");text("●",310,139,17,900,"#27a9ff");text(v.lc.handle||"@lucanpevidor",186,190,13,800,"#c4d2f3");
- const desc=v.lc.descriptionEnglish||v.lc.englishDescription||v.lc.descriptionEn||"Jesus loves you! I hope to make you happy with every video!";ctx.save();ctx.beginPath();ctx.rect(186,202,135,43);ctx.clip();text(desc,186,215,11,700,"#e4ebff","left",135);ctx.restore();
- rounded(186,258,135,24,8,gradient(186,258,135,24,[[0,"#812eff"],[1,"#304ce0"]],false));text("ROAD TO 60M",253,275,11,900,"#fff","center");text(v.mc.name||"VYStats",159,369,21,900,"#fff");text("●",250,369,14,900,"#27a9ff");text(v.mc.handle||"@vystatsyt",159,392,13,800,"#aab8df");
- text("ROW",29,427,9,900,"#8fa8dc","center");text("SUBSCRIBERS",201,427,10,900,"#c4d4ff","center");text("VIEWS",266,427,10,900,"#c4d4ff","center");text("VIDEOS",313,427,10,900,"#c4d4ff","center");line(53,436,321,436);line(53,463,321,463);
- for(let i=0;i<2;i++){const y=456+i*27,values=i?v.mineApi:v.mineEst;text(i?"API":"EST.",21,y,10,900,"#8fa8dc");text(fmt(values[0]),201,y,14,900,i?"#c4d1ff":"#f5f7ff","center");text(fmt(values[1]),266,y,14,900,i?"#c4d1ff":"#f5f7ff","center");text(fmt(values[2]),313,y,14,900,i?"#c4d1ff":"#f5f7ff","center");}
+ text('♛',19,320,23,900,'#ffc76b');
+ text('MY CHANNEL',45,319,17,900,'#e5edff');
+ ctx.fillStyle=gradient(195,314,145,2,[[0,'#a34aff'],[1,'#342078]],false);
+ ctx.fillRect(195,314,145,2);
+ const a1=getAvatar(v.lc.avatar),a2=getAvatar(v.mc.avatar);
+ circle(93,182,81,'#182544','#27a9ff',2);
+ if(a1)drawImageCover(a1,15,104,156,156,78);
+ circle(109,371,36,'#101a35','#27a9ff',2);
+ if(a2)drawImageCover(a2,75,337,68,68,34);
+ text(v.lc.name||'Lucan Pevidor',186,139,24,900,'#fff');
+ text('●',310,139,17,900,'#27a9ff');
+ text(v.lc.handle||'@lucanpevidor',186,190,13,800,'#c4d2f3');
+ const desc=v.lc.descriptionEnglish||v.lc.englishDescription||v.lc.descriptionEn||'Jesus loves you! I hope to make you happy with every video!';
+ ctx.save();
+ ctx.beginPath();
+ ctx.rect(186,202,135,43);
+ ctx.clip();
+ text(desc,186,215,11,700,'#e4ebff','left',135);
+ ctx.restore();
+ rounded(186,258,135,24,8,gradient(186,258,135,24,[[0,'#812eff'],[1,'#304ce0']],false));
+ text('ROAD TO 60M',253,275,11,900,'#fff','center');
+ text(v.mc.name||'VYStats',159,369,21,900,'#fff');
+ text('●',250,369,14,900,'#27a9ff');
+ text(v.mc.handle||'@vystatsyt',159,392,13,800,'#aab8df');
+ text('ROW',29,427,9,900,'#8fa8dc','center');
+ text('SUBSCRIBERS',201,427,10,900,'#c4d4ff','center');
+ text('VIEWS',266,427,10,900,'#c4d4ff','center');
+ text('VIDEOS',313,427,10,900,'#c4d4ff','center');
+ line(53,436,321,436);
+ line(53,463,321,463);
+ for(let i=0;i<2;i++){
+  const y=456+i*27,values=i?v.mineApi:v.mineEst;
+  text(i?'API':'EST.',21,y,10,900,'#8fa8dc');
+  text(fmt(values[0]),201,y,14,900,i?'#c4d1ff':'#f5f7ff','center');
+  text(fmt(values[1]),266,y,14,900,i?'#c4d1ff':'#f5f7ff','center');
+  text(fmt(values[2]),313,y,14,900,i?'#c4d1ff':'#f5f7ff','center');
+ }
 }
 function drawMainCard(v,s){
  text("▥",380,112,31,900,"#27a9ff");text("LUCAN · LIVE SUBSCRIBERS",516,105,16,900,"#e2ebff","center");text("(LINEAR ESTIMATE)",516,129,14,900,"#d7e3ff","center");glowText(fmt(v.main),516,205,59,900,gradient(0,145,0,60,[[0,"#fff"],[1,"#b8caff"]]),"#8ebaff20","center",316);
