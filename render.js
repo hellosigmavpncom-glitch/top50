@@ -32,8 +32,7 @@ function benchmarkReport(a){if(!a?.length)return{samples:0,average:0,p50:0,p95:0
 function histogramReport(h){if(!h)return null;const cv=n=>Number.isFinite(n)?round(n/1e6):0;return{resolutionMs:10,minMs:cv(h.min),meanMs:cv(h.mean),p50Ms:cv(h.percentile(50)),p95Ms:cv(h.percentile(95)),p99Ms:cv(h.percentile(99)),maxMs:cv(h.max)};}
 function makeBenchmarkData(data,step){const root=data&&typeof data==="object"?data:{},lucan=root.lucan&&typeof root.lucan==="object"?root.lucan:{},st=lucan.sctools&&typeof lucan.sctools==="object"?lucan.sctools:{},seed=num(sourceData(root).main)??0;return{...root,lucan:{...lucan,sctools:{...st,linearSubscribers:seed+step}}};}
 async function renderInternal(data={},options={}){
-if(closed)throw Error("Renderer is closing");
-activeRenders++;
+if(closed)throw Error("Renderer is closing");activeRenders++;
 const started=performance.now(),cpuStarted=process.cpuUsage(),stages={},benchmarkMode=options.benchmark===true;
 try{
 measure(stages,"init",init);
@@ -44,8 +43,7 @@ const cacheKey=benchmarkMode?null:frameCacheKey(v);
 if(!benchmarkMode&&cacheKey&&lastFrameBuffer&&cacheKey===lastFrameCacheKey){
 const totalMs=elapsed(started),cpu=process.cpuUsage(cpuStarted),renderCpuMs=round((cpu.user+cpu.system)/1000),renderCpuPercentOfOneCore=totalMs?round(renderCpuMs/totalMs*100):0,rss=process.memoryUsage().rss,worst=STAGES.reduce((a,k)=>stages[k]>stages[a]?k:a,STAGES[0]);
 const meta={...lastFrameCacheMeta,renderMs:totalMs,preExportMs:totalMs,rendererCallMs:totalMs,renderCpuMs,renderCpuPercentOfOneCore,renderCpuPercentOfAllocatedCPU:round(renderCpuPercentOfOneCore/CPU_QUOTA_CORES),drawMs:0,canvasDrawMs:0,exportMs:0,rawExportMs:0,rawExportCpuMs:0,rawExportCpuPercentOfOneCore:0,totalMs,stageTimings:{...stages,baseComposite:0,drawProfiles:0,drawMainCard:0,drawSources:0,drawFooter:0,rawExport:0,frameValidation:0},worstStage:worst,worstStageMs:round(stages[worst]),slowFrame:false,reusedFrame:true,rawExportSkipped:true,targetFPS:FPS,targetCPUPercent:TARGET_CPU,targetCPUPercentOfOneCore:TARGET_CPU_PERCENT_OF_ONE_CORE,renderCpuTargetMsPerFrame:round(1000/FPS*CPU_QUOTA_CORES*TARGET_CPU/100),rssBeforeMiB:mib(rssBefore),rssMiB:mib(rss),engine:canvas.engine};
-lastData=data;lastRender=Date.now();lastTimings=meta;recordStages(meta.stageTimings,meta);
-return{buffer:lastFrameBuffer,meta};
+lastData=data;lastRender=Date.now();lastTimings=meta;recordStages(meta.stageTimings,meta);return{buffer:lastFrameBuffer,meta};
 }
 measure(stages,"baseComposite",()=>ctx.drawImage(baseCanvas,0,0,W,H));
 measure(stages,"drawProfiles",()=>drawProfiles(v));
@@ -53,14 +51,14 @@ measure(stages,"drawMainCard",()=>drawMainCard(v,state));
 measure(stages,"drawSources",()=>drawSources(v));
 measure(stages,"drawFooter",()=>drawFooter(v));
 const drawMs=round(DRAW_STAGES.reduce((n,k)=>n+(stages[k]||0),0)),preExportMs=elapsed(started),exportStarted=performance.now(),exportCpuBefore=process.cpuUsage();
-const buffer=await canvas.toBuffer("raw",{colorType:"rgba",premultiplied:true});
+const buffer=canvas.toBufferSync("raw",{colorType:"rgba",premultiplied:false});
 const rawExportMs=elapsed(exportStarted),exportCpu=process.cpuUsage(exportCpuBefore),rawExportCpuMs=round((exportCpu.user+exportCpu.system)/1000);
 stages.rawExport=rawExportMs;
 measure(stages,"frameValidation",()=>{if(!Buffer.isBuffer(buffer)||buffer.length!==FRAME_BYTES)throw Error("Skia returned invalid raw RGBA frame: "+(buffer?.length||0)+" bytes; expected "+FRAME_BYTES);});
 const frame=benchmarkMode?++benchmarkFrameCount:++frameCount;
 if(!benchmarkMode){lastData=data;lastRender=Date.now();}
 const totalMs=elapsed(started),cpu=process.cpuUsage(cpuStarted),renderCpuMs=round((cpu.user+cpu.system)/1000),renderCpuPercentOfOneCore=totalMs?round(renderCpuMs/totalMs*100):0,rss=process.memoryUsage().rss,worst=STAGES.reduce((a,k)=>stages[k]>stages[a]?k:a,STAGES[0]);
-const meta={renderer:"skia-canvas",resolution:`${W}x${H}`,format:"raw-rgba",pixelFormat:"rgba",frameBytes:buffer.length,expectedFrameBytes:FRAME_BYTES,frame,renderMs:totalMs,preExportMs,rendererCallMs:totalMs,renderCpuMs,renderCpuPercentOfOneCore,renderCpuPercentOfAllocatedCPU:round(renderCpuPercentOfOneCore/CPU_QUOTA_CORES),renderCpuTargetMsPerFrame:round(1000/FPS*CPU_QUOTA_CORES*TARGET_CPU/100),drawMs,canvasDrawMs:drawMs,exportMs:rawExportMs,rawExportMs,rawExportCpuMs,rawExportCpuPercentOfOneCore:rawExportMs?round(rawExportCpuMs/rawExportMs*100):0,totalMs,stageTimings:{...stages},worstStage:worst,worstStageMs:round(stages[worst]),slowFrame:drawMs>=SLOW_FRAME_MS||totalMs>=SLOW_FRAME_MS,reusedFrame:false,rawExportSkipped:false,targetFPS:FPS,targetCPUPercent:TARGET_CPU,targetCPUPercentOfOneCore:TARGET_CPU_PERCENT_OF_ONE_CORE,cpuQuotaCores:CPU_QUOTA_CORES,canvasUsed:true,rawPixelMethod:"Canvas.toBuffer(raw)",staticCache:true,avatarLoading:"non-blocking",queueMode:"latest-frame-only",browserUsed:false,playwrightUsed:false,cdpUsed:false,rssBeforeMiB:mib(rssBefore),rssMiB:mib(rss),engine:canvas.engine};
+const meta={renderer:"skia-canvas",resolution:`${W}x${H}`,format:"raw-rgba",pixelFormat:"rgba",frameBytes:buffer.length,expectedFrameBytes:FRAME_BYTES,frame,renderMs:totalMs,preExportMs,rendererCallMs:totalMs,renderCpuMs,renderCpuPercentOfOneCore,renderCpuPercentOfAllocatedCPU:round(renderCpuPercentOfOneCore/CPU_QUOTA_CORES),renderCpuTargetMsPerFrame:round(1000/FPS*CPU_QUOTA_CORES*TARGET_CPU/100),drawMs,canvasDrawMs:drawMs,exportMs:rawExportMs,rawExportMs,rawExportCpuMs,rawExportCpuPercentOfOneCore:rawExportMs?round(rawExportCpuMs/rawExportMs*100):0,totalMs,stageTimings:{...stages},worstStage:worst,worstStageMs:round(stages[worst]),slowFrame:drawMs>=SLOW_FRAME_MS||totalMs>=SLOW_FRAME_MS,reusedFrame:false,rawExportSkipped:false,targetFPS:FPS,targetCPUPercent:TARGET_CPU,targetCPUPercentOfOneCore:TARGET_CPU_PERCENT_OF_ONE_CORE,cpuQuotaCores:CPU_QUOTA_CORES,canvasUsed:true,rawPixelMethod:"Canvas.toBufferSync(raw)",staticCache:true,avatarLoading:"non-blocking",queueMode:"latest-frame-only",browserUsed:false,playwrightUsed:false,cdpUsed:false,rssBeforeMiB:mib(rssBefore),rssMiB:mib(rss),engine:canvas.engine};
 if(!benchmarkMode){lastTimings=meta;lastFrameBuffer=buffer;lastFrameCacheKey=cacheKey;lastFrameCacheMeta=meta;recordStages(stages,meta);if(frameCount===1||frameCount%10===0||meta.slowFrame)log("FRAME_TIMING",meta);}
 return{buffer,meta};
 }finally{activeRenders--;}
@@ -78,8 +76,7 @@ async function encoderFrame(data={},options={}){if(closed)throw Error("Renderer 
 async function encoderSyntheticFrame(){return encoderFrame(lastData||{});}
 async function encoderStop(options={}){if(!encoder)return{encoderStopped:true,encoderWrites};const child=encoder;try{child.stdin.end();}catch{}const timeout=Math.max(1000,Number(options.timeoutMs)||10000);let timer;try{const result=await Promise.race([encoderExit,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("FFmpeg shutdown timed out")),timeout);})]);encoder=null;if(result.code!==0)throw Error("FFmpeg exited with code "+result.code+" signal "+result.signal+" "+result.stderr);return{encoderStopped:true,encoderExitCode:result.code,encoderWrites,stderr:result.stderr};}finally{clearTimeout(timer);}}
 async function benchmark(options={}){
-if(benchmarkRunning)throw Error("A renderer benchmark is already running");
-benchmarkRunning=true;benchmarkCompletion=new Promise(resolve=>{benchmarkCompletionResolve=resolve;});
+if(benchmarkRunning)throw Error("A renderer benchmark is already running");benchmarkRunning=true;benchmarkCompletion=new Promise(resolve=>{benchmarkCompletionResolve=resolve;});
 const mode=String(options.mode||"isolated").toLowerCase()==="load"?"load":"isolated",iterations=Math.max(5,Math.min(300,Number(options.iterations)||200)),warmup=Math.max(1,Math.min(30,Number(options.warmup)||20)),times=[],draws=[],exports=[],exportCpu=[],renderCpu=[],calls=[],queueWaits=[],samples=Object.fromEntries(STAGES.map(k=>[k,[]])),worstCounts={},benchmarkSlowFrames=[],uniqueFrames=new Set(),seenFrames=new Set(),data=lastData||{};
 let duration=0,processCpuPercentOfOneCore=0,processCpuMs=0,requestedFrames=0,completedFrames=0,coalescedRequests=0,reusedFrames=0,lastBenchmarkFrame=null,heapBefore=0,heapAfter=0,rssBefore=0,rssAfter=0,eventLoop=null;
 try{
@@ -88,19 +85,12 @@ for(let i=0;i<warmup;i++){const input=mode==="load"?makeBenchmarkData(data,-warm
 const cpuBefore=process.cpuUsage(),memoryBefore=process.memoryUsage(),start=performance.now(),loop=monitorEventLoopDelay({resolution:10});loop.enable();
 try{
 for(let i=0;i<iterations;i++){
-requestedFrames++;
-const input=mode==="load"?makeBenchmarkData(data,i+1):data,r=mode==="isolated"?await renderInternal(input,{benchmark:true}):await queued(input),m=r.meta;
-completedFrames++;
-if(m.reusedFrame){reusedFrames++;r.buffer=null;continue;}
-if(seenFrames.has(m.frame)){coalescedRequests++;r.buffer=null;continue;}
-seenFrames.add(m.frame);uniqueFrames.add(m.frame);
-times.push(m.totalMs);calls.push(m.rendererCallMs);draws.push(m.drawMs);exports.push(m.rawExportMs);exportCpu.push(m.rawExportCpuMs||0);renderCpu.push(m.renderCpuMs||0);
-if(mode==="load")queueWaits.push(m.queueWaitMs||0);
-for(const k of STAGES)samples[k].push(round(m.stageTimings[k]||0));
-worstCounts[m.worstStage]=(worstCounts[m.worstStage]||0)+1;
+requestedFrames++;const input=mode==="load"?makeBenchmarkData(data,i+1):data,r=mode==="isolated"?await renderInternal(input,{benchmark:true}):await queued(input),m=r.meta;completedFrames++;
+if(m.reusedFrame){reusedFrames++;r.buffer=null;continue;}if(seenFrames.has(m.frame)){coalescedRequests++;r.buffer=null;continue;}
+seenFrames.add(m.frame);uniqueFrames.add(m.frame);times.push(m.totalMs);calls.push(m.rendererCallMs);draws.push(m.drawMs);exports.push(m.rawExportMs);exportCpu.push(m.rawExportCpuMs||0);renderCpu.push(m.renderCpuMs||0);if(mode==="load")queueWaits.push(m.queueWaitMs||0);
+for(const k of STAGES)samples[k].push(round(m.stageTimings[k]||0));worstCounts[m.worstStage]=(worstCounts[m.worstStage]||0)+1;
 lastBenchmarkFrame={frame:m.frame,renderMs:m.renderMs,rendererCallMs:m.rendererCallMs,renderCpuMs:m.renderCpuMs,renderCpuPercentOfOneCore:m.renderCpuPercentOfOneCore,renderCpuPercentOfAllocatedCPU:m.renderCpuPercentOfAllocatedCPU,drawMs:m.drawMs,rawExportMs:m.rawExportMs,rawExportCpuMs:m.rawExportCpuMs,worstStage:m.worstStage,worstStageMs:m.worstStageMs};
-if(m.slowFrame||m.renderMs>=SLOW_FRAME_MS){benchmarkSlowFrames.push({iteration:i+1,...lastBenchmarkFrame,stageTimings:m.stageTimings});if(benchmarkSlowFrames.length>30)benchmarkSlowFrames.shift();}
-r.buffer=null;
+if(m.slowFrame||m.renderMs>=SLOW_FRAME_MS){benchmarkSlowFrames.push({iteration:i+1,...lastBenchmarkFrame,stageTimings:m.stageTimings});if(benchmarkSlowFrames.length>30)benchmarkSlowFrames.shift();}r.buffer=null;
 }
 }finally{
 duration=elapsed(start);const cpu=process.cpuUsage(cpuBefore);processCpuMs=round((cpu.user+cpu.system)/1000);processCpuPercentOfOneCore=round(processCpuMs/Math.max(1,duration)*100);loop.disable();eventLoop=histogramReport(loop);
@@ -110,8 +100,7 @@ const stageTimings={};for(const k of STAGES)stageTimings[k]=benchmarkReport(samp
 const cpuPerFrame=benchmarkReport(renderCpu),cpuBudgetMsPerFrame=1000/FPS*CPU_QUOTA_CORES,targetCpuMsPerFrame=cpuBudgetMsPerFrame*TARGET_CPU/100,renderedFrames=uniqueFrames.size,actualFPS=round(renderedFrames/Math.max(.001,duration/1000)),requestFPS=round(completedFrames/Math.max(.001,duration/1000));
 return{ok:true,renderer:"skia-canvas",mode,measurement:mode==="isolated"?"exclusive-canvas-fresh-frame-rendering":"production-queue-with-forced-fresh-changing-frames",benchmarkInput:"subscriber count changes on every measured frame to force a redraw and raw export",resolution:`${W}x${H}`,format:"raw-rgba",frameBytes:FRAME_BYTES,warmup,iterations,requestedFrames,completedFrames,renderedFrames,uniqueFrames:renderedFrames,coalescedRequests,reusedFrames,durationMs:duration,measuredFPS:actualFPS,actualFPS,renderedFPS:actualFPS,requestFPS,targetFPS:FPS,renderMs:benchmarkReport(times),rendererCallMs:benchmarkReport(calls),drawMs:benchmarkReport(draws),canvasDrawMs:benchmarkReport(draws),rawExportMs:benchmarkReport(exports),rawExportCpuMs:benchmarkReport(exportCpu),rawExportWaitMs:benchmarkReport(exports.map((v,i)=>Math.max(0,v-(exportCpu[i]||0)))),renderCpuPerFrameMs:cpuPerFrame,renderCpuPercentOfOneCore:processCpuPercentOfOneCore,renderCpuPercentOfAllocatedCPU:round(processCpuPercentOfOneCore/CPU_QUOTA_CORES),queueWaitMs:mode==="load"?benchmarkReport(queueWaits):null,stageTimings,worstStageDistribution:worstCounts,slowFrameThresholdMs:SLOW_FRAME_MS,slowFrames:benchmarkSlowFrames,recentProductionSlowFrames:slowFrames.slice(-10),eventLoopDelay:eventLoop,cpu:{processCpuPercentOfOneCore,processCpuPercentOfAllocatedCPU:round(processCpuPercentOfOneCore/CPU_QUOTA_CORES),processCpuMs,cpuQuotaCores:CPU_QUOTA_CORES,targetAllocatedCPUPercent:TARGET_CPU,targetPercentOfOneCore:TARGET_CPU_PERCENT_OF_ONE_CORE,cpuBudgetMsPerFrame:round(cpuBudgetMsPerFrame),targetCpuMsPerFrame:round(targetCpuMsPerFrame),measurement:"process.cpuUsage per rendered frame and over the exact timed benchmark window; one fully used CPU core equals 100%"},lastFrame:lastBenchmarkFrame,engine:canvas.engine,staticCache:true,avatarLoading:"non-blocking",queueMode:"latest-frame-only",memory:{heapBeforeMiB:heapBefore,heapAfterMiB:heapAfter,heapDeltaMiB:round(heapAfter-heapBefore),rssBeforeMiB:rssBefore,rssAfterMiB:rssAfter,rssDeltaMiB:round(rssAfter-rssBefore),rssMiB:rssAfter,maxRssMiB:mib(MAX_RSS)}};
 }finally{
-if(mode==="isolated"){benchmarkActive=false;startPending();}
-benchmarkRunning=false;if(benchmarkCompletionResolve){benchmarkCompletionResolve();benchmarkCompletionResolve=null;}
+if(mode==="isolated"){benchmarkActive=false;startPending();}benchmarkRunning=false;if(benchmarkCompletionResolve){benchmarkCompletionResolve();benchmarkCompletionResolve=null;}
 }
 }
 function attach(app,getData){app.get("/api/renderer/benchmark",async(req,res)=>{try{const result=await benchmark({iterations:req.query.iterations,warmup:req.query.warmup,mode:req.query.mode});res.set("Cache-Control","no-store").json(result);}catch(e){log("BENCHMARK_FAILED",safeError(e));if(!res.headersSent)res.status(/already running/i.test(String(e))?409:500).json({ok:false,error:safeError(e)});}});}
