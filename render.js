@@ -47,8 +47,7 @@ function drawStaticPanels(){
 }
 function drawProfiles(v){
  text("♛",19,320,23,900,"#ffc76b");text("MY CHANNEL",45,319,17,900,"#e5edff");
- ctx.fillStyle=gradient(195,314,145,2,[[0,"#a34aff"],[1,"#342078]],false);ctx.fillRect(195,314,145,2);
- const a1=getAvatar(v.lc.avatar),a2=getAvatar(v.mc.avatar);
+ctx.fillStyle=gradient(195,314,145,2,[[0,"#a34aff"],[1,"#342078]],false);ctx.fillRect(195,314,145,2); const a1=getAvatar(v.lc.avatar),a2=getAvatar(v.mc.avatar);
  circle(93,182,81,"#182544","#27a9ff",2);if(a1)drawImageCover(a1,15,104,156,156,78);
  circle(109,371,36,"#101a35","#27a9ff",2);if(a2)drawImageCover(a2,75,337,68,68,34);
  text(v.lc.name||"Lucan Pevidor",186,139,24,900,"#fff");text("●",310,139,17,900,"#27a9ff");text(v.lc.handle||"@lucanpevidor",186,190,13,800,"#c4d2f3");
