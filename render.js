@@ -47,7 +47,7 @@ function drawStaticPanels(){
 function drawProfiles(v){
  text('♛',19,320,23,900,'#ffc76b');
  text('MY CHANNEL',45,319,17,900,'#e5edff');
- ctx.fillStyle=gradient(195,314,145,2,[[0,'#a34aff'],[1,'#342078]],false);
+ ctx.fillStyle=gradient(195,314,145,2,[[0,'#a34aff'],[1,'#342078']],false);
  ctx.fillRect(195,314,145,2);
  const a1=getAvatar(v.lc.avatar),a2=getAvatar(v.mc.avatar);
  circle(93,182,81,'#182544','#27a9ff',2);
