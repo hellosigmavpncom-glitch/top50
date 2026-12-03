@@ -1,4 +1,3 @@
-
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),{spawn}=require("node:child_process"),{Canvas,FontLibrary,loadImage}=require("skia-canvas"),{performance,monitorEventLoopDelay}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,MAX_RSS=440*1048576,TARGET_CPU=65,GOAL=60000000,FRAME_BYTES=W*H*4,SLOW_FRAME_MS=250,numberFormat=new Intl.NumberFormat("en-US",{maximumFractionDigits:0});
@@ -34,7 +33,7 @@ function getAvatar(url){
 function sourceData(d){
  const l=d?.lucan||{},m=d?.mine||{},st=l.sctools||{},fw=l.freewebtools||{},mst=m.sctools||{},mfw=m.freewebtools||{},lc=l.channel||{},mc=m.channel||{};
  const main=pick(st.linearSubscribers,st.estSubscribers,fw.estimatedSubscribers,st.apiSubscribers,fw.apiSubscribers),mainN=num(main),remaining=mainN===null?null:Math.max(0,GOAL-mainN),progress=mainN===null?0:Math.min(100,mainN/GOAL*100),hourly=pick(st.hourly,fw.hourly,fw.estimation?.growth_rate_per_hour),daily=pick(st.daily,fw.daily,fw.estimation?.growth_rate_per_day);
- const mineEst=[pick(mst.estSubscribers,mst.linearSubscribers,mst.estimatedSubscribers,mfw.estimatedSubscribers,mst.apiSubscribers,mfw.apiSubscribers),pick(mst.estViews,mst.estimatedViews,mfw.estimatedViews,mfw.viewCount,mst.apiViews,mfw.apiViews),pick(mst.estVideos,mst.estimatedVideos,mfw.estimatedVideos)],mineApi=[pick(mst.apiSubscribers,mfw.apiSubscribers,mst.estSubscribers,mst.linearSubscribers,mfw.estimatedSubscribers),pick(mst.apiViews,mfw.apiViews,mfw.viewCount,mst.estViews,mfw.estimatedViews),pick(mst.apiVideos,mfw.apiVideos,mfw.videoCount,mst.estVideos,mfw.estimatedVideos)];
+ const mineEst=[pick(mst.estSubscribers,mst.linearSubscribers,mst.estimatedSubscribers,mfw.estimatedSubscribers,mst.apiSubscribers,mfw.apiSubscribers),pick(mst.estViews,mst.estimatedViews,mfw.estimatedViews,mfw.viewCount,mst.apiViews,mfw.apiViews),pick(mst.estVideos,mst.estimatedVideos,mfw.estimatedVideos,mst.apiVideos,mfw.apiVideos)],mineApi=[pick(mst.apiSubscribers,mfw.apiSubscribers,mst.estSubscribers,mst.linearSubscribers,mfw.estimatedSubscribers),pick(mst.apiViews,mfw.apiViews,mfw.viewCount,mst.estViews,mfw.estimatedViews),pick(mst.apiVideos,mfw.apiVideos,mfw.videoCount,mst.estVideos,mfw.estimatedVideos)];
  const rows=[[st.estSubscribers??st.linearSubscribers,st.apiSubscribers,fw.estimatedSubscribers,fw.apiSubscribers],[st.estViews,st.apiViews,fw.estimatedViews,fw.viewCount],[st.estVideos,st.apiVideos,fw.estimatedVideos,fw.videoCount],[st.hourly,null,fw.hourly,null],[st.daily,null,fw.daily,null]];
  return{l,m,st,fw,mst,mfw,lc,mc,main,mainN,remaining,progress,hourly,daily,mineEst,mineApi,rows};
 }
@@ -47,13 +46,13 @@ function drawStaticPanels(){
 }
 function drawProfiles(v){
  text("♛",19,320,23,900,"#ffc76b");text("MY CHANNEL",45,319,17,900,"#e5edff");
-ctx.fillStyle=gradient(195,314,145,2,[[0,"#a34aff"],[1,"#342078]],false);ctx.fillRect(195,314,145,2); const a1=getAvatar(v.lc.avatar),a2=getAvatar(v.mc.avatar);
+ ctx.fillStyle=gradient(195,314,145,2,[[0,'#a34aff'],[1,'#342078']],false);ctx.fillRect(195,314,145,2);const a1=getAvatar(v.lc.avatar),a2=getAvatar(v.mc.avatar);
  circle(93,182,81,"#182544","#27a9ff",2);if(a1)drawImageCover(a1,15,104,156,156,78);
  circle(109,371,36,"#101a35","#27a9ff",2);if(a2)drawImageCover(a2,75,337,68,68,34);
  text(v.lc.name||"Lucan Pevidor",186,139,24,900,"#fff");text("●",310,139,17,900,"#27a9ff");text(v.lc.handle||"@lucanpevidor",186,190,13,800,"#c4d2f3");
  const desc=v.lc.descriptionEnglish||v.lc.englishDescription||v.lc.descriptionEn||"Jesus loves you! I hope to make you happy with every video!";
  ctx.save();ctx.beginPath();ctx.rect(186,202,135,43);ctx.clip();text(desc,186,215,11,700,"#e4ebff","left",135);ctx.restore();
- rounded(186,258,135,24,8,gradient(186,258,135,24,[[0,"#812eff"],[1,"#304ce0]],false));text("ROAD TO 60M",253,275,11,900,"#fff","center");
+ rounded(186,258,135,24,8,gradient(186,258,135,24,[[0,"#812eff"],[1,"#304ce0"]],false));text("ROAD TO 60M",253,275,11,900,"#fff","center");
  text(v.mc.name||"VYStats",159,369,21,900,"#fff");text("●",250,369,14,900,"#27a9ff");text(v.mc.handle||"@vystatsyt",159,392,13,800,"#aab8df");
  text("ROW",29,427,9,900,"#8fa8dc","center");text("SUBSCRIBERS",201,427,10,900,"#c4d4ff","center");text("VIEWS",266,427,10,900,"#c4d4ff","center");text("VIDEOS",313,427,10,900,"#c4d4ff","center");
  line(53,436,321,436);line(53,463,321,463);
@@ -86,7 +85,8 @@ async function renderInternal(data={},options={}){
  try{
   measure(stages,"init",init);measure(stages,"memoryCheck",()=>{const rss=process.memoryUsage().rss;if(rss>MAX_RSS)throw Error("Render paused: Node RSS "+mib(rss)+" MiB exceeds "+mib(MAX_RSS)+" MiB");});
   const rssBefore=process.memoryUsage().rss,v=measure(stages,"sourceData",()=>sourceData(data));
-  measure(stages,"history",()=>updateHistory(v.main));measure(stages,"baseComposite",()=>ctx.drawImage(baseCanvas,0,0,W,H));measure(stages,"drawProfiles",()=>drawProfiles(v));measure(stages,"drawMainCard",()=>drawMainCard(v,state));measure(stages,"drawSources",()=>drawSources(v));measure(stages,"drawFooter",()=>drawFooter(v));
+  if(!benchmarkMode)measure(stages,"history",()=>updateHistory(v.main));
+  measure(stages,"baseComposite",()=>ctx.drawImage(baseCanvas,0,0,W,H));measure(stages,"drawProfiles",()=>drawProfiles(v));measure(stages,"drawMainCard",()=>drawMainCard(v,state));measure(stages,"drawSources",()=>drawSources(v));measure(stages,"drawFooter",()=>drawFooter(v));
   const drawMs=round(DRAW_STAGES.reduce((n,k)=>n+(stages[k]||0),0)),preExportMs=elapsed(started),exportStarted=performance.now(),exportCpuBefore=process.cpuUsage();
   const buffer=await canvas.toBuffer("raw",{colorType:"rgba",premultiplied:false});
   const rawExportMs=elapsed(exportStarted),exportCpu=process.cpuUsage(exportCpuBefore),rawExportCpuMs=round((exportCpu.user+exportCpu.system)/1000);
@@ -118,22 +118,22 @@ async function renderDashboard(data={}){return renderRawFrame(data);}
 async function encoderStart(ffmpegPath,args,output,options={}){
  if(closed)throw Error("Renderer is closing");if(encoder)throw Error("FFmpeg encoder is already running");if(!Array.isArray(args))throw Error("FFmpeg arguments must be an array");
  const joined=args.join(" ");if(!joined.includes("rawvideo")||!joined.includes("rgba"))throw Error("FFmpeg input must be configured for raw RGBA: -pixel_format rgba -video_size 1280x720 -framerate 10 -f rawvideo -i pipe:0");
- const child=spawn(ffmpegPath,args,{stdio:["pipe","ignore","pipe"]});encoder=child;encoderError=null;encoderWrites=0;let stderr="";child.stderr.on("data",b=>{stderr=(stderr+String(b)).slice(-4000);});child.stdin.on("error",e=>{encoderError=e;});encoderExit=new Promise(resolve=>child.once("close",(code,signal)=>resolve({code,signal,stderr:stderr.slice(-2000)})));
- await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("FFmpeg did not start within 8 seconds")),8000);child.once("spawn",()=>{clearTimeout(timer);resolve();});child.once("error",e=>{clearTimeout(timer);reject(e);});});
+ const child=spawn(ffmpegPath,args,{stdio:["pipe","ignore","pipe"]});encoder=child;encoderError=null;encoderWrites=0;let stderr="";child.stderr.on("data",b=>{stderr=(stderr+String(b)).slice(-4000);});child.stdin.on("error",e=>{encoderError=e;});
+ encoderExit=new Promise(resolve=>child.once("close",(code,signal)=>resolve({code,signal,stderr:stderr.slice(-2000)})));
+ try{await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{try{child.kill("SIGKILL");}catch{}reject(Error("FFmpeg did not start within 8 seconds"));},8000);child.once("spawn",()=>{clearTimeout(timer);resolve();});child.once("error",e=>{clearTimeout(timer);reject(e);});});}
+ catch(e){if(encoder===child)encoder=null;throw e;}
  return{encoderStarted:true,encoderPid:child.pid,encoderOutput:output||null,inputFormat:"rawvideo",pixelFormat:"rgba",resolution:`${W}x${H}`,fps:FPS,frameBytes:FRAME_BYTES};
 }
 async function encoderFrame(data={},options={}){if(closed)throw Error("Renderer is closing");if(!encoder?.stdin||encoder.stdin.destroyed)throw Error("Raw RGBA FFmpeg encoder is not running");const started=performance.now(),r=await queued(data);if(encoderError)throw Error("FFmpeg stdin error: "+safeError(encoderError));await new Promise((resolve,reject)=>{const input=encoder.stdin,t=setTimeout(()=>reject(Error("FFmpeg raw frame write timed out")),8000),done=e=>{clearTimeout(t);e?reject(e):resolve();};try{if(r.buffer.length!==FRAME_BYTES)return done(Error("Invalid raw frame size"));input.write(r.buffer,done);}catch(e){done(e);}});encoderWrites++;return{...r.meta,encoderWrites,encoderWriteMs:elapsed(started),encoderBytesWritten:r.buffer.length};}
 async function encoderSyntheticFrame(){return encoderFrame(lastData||{});}
-async function encoderStop(options={}){if(!encoder)return{encoderStopped:true,encoderWrites};const child=encoder;try{child.stdin.end();}catch{}const timeout=Math.max(1000,Number(options.timeoutMs)||10000),result=await Promise.race([encoderExit,new Promise((_,reject)=>setTimeout(()=>reject(Error("FFmpeg shutdown timed out")),timeout))]);encoder=null;if(result.code!==0)throw Error("FFmpeg exited with code "+result.code+" signal "+result.signal+" "+result.stderr);return{encoderStopped:true,encoderExitCode:result.code,encoderWrites,stderr:result.stderr};}
+async function encoderStop(options={}){if(!encoder)return{encoderStopped:true,encoderWrites};const child=encoder;try{child.stdin.end();}catch{}const timeout=Math.max(1000,Number(options.timeoutMs)||10000);let timer;try{const result=await Promise.race([encoderExit,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("FFmpeg shutdown timed out")),timeout);})]);encoder=null;if(result.code!==0)throw Error("FFmpeg exited with code "+result.code+" signal "+result.signal+" "+result.stderr);return{encoderStopped:true,encoderExitCode:result.code,encoderWrites,stderr:result.stderr};}finally{clearTimeout(timer);}}
 async function benchmark(options={}){
  if(benchmarkRunning)throw Error("A renderer benchmark is already running");
  benchmarkRunning=true;benchmarkCompletion=new Promise(resolve=>{benchmarkCompletionResolve=resolve;});
  const mode=String(options.mode||"isolated").toLowerCase()==="load"?"load":"isolated",iterations=Math.max(5,Math.min(300,Number(options.iterations)||200)),warmup=Math.max(1,Math.min(30,Number(options.warmup)||20)),times=[],draws=[],exports=[],exportCpu=[],calls=[],queueWaits=[],samples=Object.fromEntries(STAGES.map(k=>[k,[]])),worstCounts={},benchmarkSlowFrames=[],uniqueFrames=new Set(),data=lastData||{};
  let duration=0,processCpuPercentOfOneCore=0,processCpuMs=0,requestedFrames=0,completedFrames=0,coalescedRequests=0,lastBenchmarkFrame=null,heapBefore=0,heapAfter=0,rssBefore=0,rssAfter=0,eventLoop=null;
  try{
-  if(mode==="isolated"){
-   benchmarkActive=true;await renderIdle;if(renderBusy)await renderIdle;
-  }
+  if(mode==="isolated"){benchmarkActive=true;await renderIdle;if(renderBusy)await renderIdle;}
   for(let i=0;i<warmup;i++){const warm=mode==="isolated"?await renderInternal(data,{benchmark:true}):await queued(data);warm.buffer=null;}
   const cpuBefore=process.cpuUsage(),memoryBefore=process.memoryUsage(),start=performance.now(),loop=monitorEventLoopDelay({resolution:10});loop.enable();
   try{
@@ -150,7 +150,7 @@ async function benchmark(options={}){
   }finally{duration=elapsed(start);const cpu=process.cpuUsage(cpuBefore);processCpuMs=round((cpu.user+cpu.system)/1000);processCpuPercentOfOneCore=round(processCpuMs/Math.max(1,duration)*100);loop.disable();eventLoop=histogramReport(loop);}
   const memoryAfter=process.memoryUsage();heapBefore=mib(memoryBefore.heapUsed);heapAfter=mib(memoryAfter.heapUsed);rssBefore=mib(memoryBefore.rss);rssAfter=mib(memoryAfter.rss);
   const stageTimings={};for(const k of STAGES)stageTimings[k]=benchmarkReport(samples[k]);
-  return{ok:true,renderer:"skia-canvas",mode,measurement:mode==="isolated"?"exclusive-canvas-no-production-renders-during-measurement":"normal-production-queue-and-live-server-load",resolution:`${W}x${H}`,format:"raw-rgba",frameBytes:FRAME_BYTES,warmup,iterations,requestedFrames,completedFrames,uniqueFrames:uniqueFrames.size,coalescedRequests,durationMs:duration,measuredFPS:round(completedFrames/Math.max(.001,duration/1000)),targetFPS:FPS,renderMs:benchmarkReport(times),rendererCallMs:benchmarkReport(calls),drawMs:benchmarkReport(draws),canvasDrawMs:benchmarkReport(draws),rawExportMs:benchmarkReport(exports),rawExportCpuMs:benchmarkReport(exportCpu),rawExportWaitMs:benchmarkReport(exports.map((v,i)=>Math.max(0,v-(exportCpu[i]||0)))),queueWaitMs:mode==="load"?benchmarkReport(queueWaits):null,stageTimings,worstStageDistribution:worstCounts,slowFrameThresholdMs:SLOW_FRAME_MS,slowFrames:benchmarkSlowFrames,recentProductionSlowFrames:slowFrames.slice(-10),eventLoopDelay:eventLoop,cpu:{processCpuPercentOfOneCore,processCpuMs,targetPercentOfOneCore:TARGET_CPU,measurement:"process.cpuUsage over the exact timed benchmark window; one fully used CPU core equals 100%"},lastFrame:lastBenchmarkFrame,engine:canvas.engine,staticCache:true,avatarLoading:"non-blocking",queueMode:"latest-frame-only",memory:{heapBeforeMiB:heapBefore,heapAfterMiB:heapAfter,heapDeltaMiB:round(heapAfter-heapBefore),rssBeforeMiB:rssBefore,rssAfterMiB:rssAfter,rssMiB:rssAfter,maxRssMiB:mib(MAX_RSS)}};
+  return{ok:true,renderer:"skia-canvas",mode,measurement:mode==="isolated"?"exclusive-canvas-no-production-renders-during-measurement":"normal-production-queue-and-live-server-load",resolution:`${W}x${H}`,format:"raw-rgba",frameBytes:FRAME_BYTES,warmup,iterations,requestedFrames,completedFrames,uniqueFrames:uniqueFrames.size,coalescedRequests,durationMs:duration,measuredFPS:round(completedFrames/Math.max(.001,duration/1000)),targetFPS:FPS,renderMs:benchmarkReport(times),rendererCallMs:benchmarkReport(calls),drawMs:benchmarkReport(draws),canvasDrawMs:benchmarkReport(draws),rawExportMs:benchmarkReport(exports),rawExportCpuMs:benchmarkReport(exportCpu),rawExportWaitMs:benchmarkReport(exports.map((v,i)=>Math.max(0,v-(exportCpu[i]||0)))),queueWaitMs:mode==="load"?benchmarkReport(queueWaits):null,stageTimings,worstStageDistribution:worstCounts,slowFrameThresholdMs:SLOW_FRAME_MS,slowFrames:benchmarkSlowFrames,recentProductionSlowFrames:slowFrames.slice(-10),eventLoopDelay:eventLoop,cpu:{processCpuPercentOfOneCore,processCpuMs,targetPercentOfOneCore:TARGET_CPU,measurement:"process.cpuUsage over the exact timed benchmark window; one fully used CPU core equals 100%"},lastFrame:lastBenchmarkFrame,engine:canvas.engine,staticCache:true,avatarLoading:"non-blocking",queueMode:"latest-frame-only",memory:{heapBeforeMiB:heapBefore,heapAfterMiB:heapAfter,heapDeltaMiB:round(heapAfter-heapBefore),rssBeforeMiB:rssBefore,rssAfterMiB:rssAfter,rssDeltaMiB:round(rssAfter-rssBefore),rssMiB:rssAfter,maxRssMiB:mib(MAX_RSS)}};
  }finally{
   if(mode==="isolated"){benchmarkActive=false;startPending();}
   benchmarkRunning=false;if(benchmarkCompletionResolve){benchmarkCompletionResolve();benchmarkCompletionResolve=null;}
