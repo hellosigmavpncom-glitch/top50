@@ -53,7 +53,7 @@ measure(stages,"drawMainCard",()=>drawMainCard(v,state));
 measure(stages,"drawSources",()=>drawSources(v));
 measure(stages,"drawFooter",()=>drawFooter(v));
 const drawMs=round(DRAW_STAGES.reduce((n,k)=>n+(stages[k]||0),0)),preExportMs=elapsed(started),exportStarted=performance.now(),exportCpuBefore=process.cpuUsage();
-const buffer=await canvas.toBuffer("raw",{colorType:"rgba",premultiplied:false});
+const buffer=await canvas.toBuffer("raw",{colorType:"rgba",premultiplied:true});
 const rawExportMs=elapsed(exportStarted),exportCpu=process.cpuUsage(exportCpuBefore),rawExportCpuMs=round((exportCpu.user+exportCpu.system)/1000);
 stages.rawExport=rawExportMs;
 measure(stages,"frameValidation",()=>{if(!Buffer.isBuffer(buffer)||buffer.length!==FRAME_BYTES)throw Error("Skia returned invalid raw RGBA frame: "+(buffer?.length||0)+" bytes; expected "+FRAME_BYTES);});
