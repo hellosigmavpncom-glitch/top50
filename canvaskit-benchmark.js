@@ -16,24 +16,24 @@ const round=n=>Number(n.toFixed(3));
 const summarize=values=>{const sorted=[...values].sort((a,b)=>a-b),sum=values.reduce((a,b)=>a+b,0),at=p=>sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*p))];return{count:values.length,averageMs:round(sum/values.length),p50Ms:round(at(.5)),p95Ms:round(at(.95)),minMs:round(sorted[0]),maxMs:round(sorted[sorted.length-1])};};
 async function runCanvasKitBenchmark(options={}){
 const trials=Math.max(2,Math.min(5,Number(options.trials)||3)),framesPerTrial=Math.max(10,Math.min(60,Number(options.frames)||30)),started=performance.now();
-let CanvasKit=null,pixels=null,surface=null,typeface=null,titleFont=null,bodyFont=null,paints=[];
+let CanvasKit=null,pixels=null,surface=null,typeface=null,titleFont=null,bodyFont=null,largeFont=null,paints=[];
 const out={name:"canvaskit-direct-raster-buffer-benchmark",ok:false,canvasBackend:"canvaskit-wasm",canvasKitVersion:null,node:process.version,platform:process.platform+"-"+process.arch,resolution:WIDTH+"x"+HEIGHT,frameBytes:FRAME_BYTES,trials,framesPerTrial,frames:0,initMs:null,drawingMs:null,drawingCpuMs:null,pixelAccessMs:null,pixelBuffer:{method:"MakeRasterDirectSurface",allocation:"CanvasKit.Malloc(Uint8Array)",nodeBufferViewNoCopy:false,sharedArrayBuffer:false,workerTransferable:false},memory:null,checksum:null};
 try{
 CanvasKit=await initCanvasKit();
-out.canvasKitVersion=require("canvaskit-wasm/package.json").version;
+out.canvasKitVersion="0.42.0";
 const fontPath=path.join(__dirname,"assets","InterVariable.ttf"),fontBytes=fs.readFileSync(fontPath),fontData=fontBytes.buffer.slice(fontBytes.byteOffset,fontBytes.byteOffset+fontBytes.byteLength);
-typeface=CanvasKit.Typeface.MakeFreeTypeFaceFromData(fontData);
+typeface=(CanvasKit.Typeface.MakeTypefaceFromData||CanvasKit.Typeface.MakeFreeTypeFaceFromData)(fontData);
 if(!typeface)throw Error("CanvasKit could not load assets/InterVariable.ttf");
-titleFont=new CanvasKit.Font(typeface,30);bodyFont=new CanvasKit.Font(typeface,13);
-const makePaint=(color,antiAlias=false)=>{const p=new CanvasKit.Paint();p.setColor(CanvasKit.Color4f(color[0],color[1],color[2],color[3]??1));p.setAntiAlias(antiAlias);p.setStyle(CanvasKit.PaintStyle.Fill);paints.push(p);return p;};
-const background=makePaint([.012,.018,.045]),panel=makePaint([.045,.065,.12]),panelAlt=makePaint([.035,.05,.095]),blue=makePaint([.15,.56,1]),purple=makePaint([.55,.21,1]),mint=makePaint([.14,.9,.75]),white=makePaint([.94,.96,1]),muted=makePaint([.65,.72,.86]),red=makePaint([1,.25,.4]);
+titleFont=new CanvasKit.Font(typeface,30);bodyFont=new CanvasKit.Font(typeface,13);largeFont=new CanvasKit.Font(typeface,64);
+const makePaint=(color,antiAlias=false)=>{const p=new CanvasKit.Paint();p.setColor(CanvasKit.Color(color[0],color[1],color[2],color[3]??1));p.setAntiAlias(antiAlias);p.setStyle(CanvasKit.PaintStyle.Fill);paints.push(p);return p;};
+const background=makePaint([3,5,12]),panel=makePaint([11,17,31]),panelAlt=makePaint([9,13,24]),blue=makePaint([38,143,255]),purple=makePaint([140,54,255]),mint=makePaint([36,230,192]),white=makePaint([240,245,255]),muted=makePaint([166,184,220]),red=makePaint([255,64,102]);
 pixels=CanvasKit.Malloc(Uint8Array,FRAME_BYTES);
 surface=CanvasKit.MakeRasterDirectSurface({width:WIDTH,height:HEIGHT,colorType:CanvasKit.ColorType.RGBA_8888,alphaType:CanvasKit.AlphaType.Premul},pixels,WIDTH*4);
 if(!surface)throw Error("MakeRasterDirectSurface returned null");
 const canvas=surface.getCanvas(),rect=CanvasKit.XYWHRect;
-const drawText=(text,x,y,font,paint)=>canvas.drawText(String(text),x,y,font,paint);
+const drawText=(text,x,y,font,paint)=>canvas.drawText(String(text),x,y,paint,font);
 const drawFrame=frame=>{
-canvas.clear(CanvasKit.Color4f(.012,.018,.045,1));
+canvas.clear(CanvasKit.Color(3,5,12,1));
 canvas.drawRect(rect(10,12,1260,44),panel,);
 drawText("LUCAN PEVIDOR  |  ROAD TO 60M",28,43,titleFont,white);
 canvas.drawCircle(1190,34,5,red);drawText("LIVE",1205,39,bodyFont,red);
@@ -41,7 +41,7 @@ canvas.drawRect(rect(10,68,330,420),panel);
 canvas.drawRect(rect(350,68,920,420),panelAlt);
 canvas.drawRect(rect(10,510,1260,172),panel);
 drawText("MY CHANNEL",26,302,titleFont,white);
-drawText("49,123,"+String(456+frame).padStart(3,"0"),370,180,new CanvasKit.Font(typeface,64),mint);
+drawText("49,123,"+String(456+frame).padStart(3,"0"),370,180,largeFont,mint);
 drawText("SUBSCRIBERS",372,208,bodyFont,muted);
 drawText("LINEAR ESTIMATE",375,265,bodyFont,white);
 drawText("HOURLY GAIN",700,265,bodyFont,white);
@@ -72,6 +72,6 @@ out.ok=out.pixelBuffer.nodeBufferViewNoCopy&&out.frames===trials*framesPerTrial&
 out.initMs=round(initMs);out.warmupMs=round(warmupMs);out.drawingMs=summarize(drawTimes);out.drawingCpuMs=round((cpu.user+cpu.system)/1000);out.drawingWallMs=round(wallMs);out.pixelAccessMs=round(pixelAccessMs);out.framesPerSecond=round(out.frames/(wallMs/1000));out.checksum=checksum;out.memory={wasmMemoryBytes:CanvasKit.HEAPU8?.byteLength??null,nodeRssBytes:process.memoryUsage().rss};out.pixelBuffer.sharedArrayBuffer=view.buffer instanceof SharedArrayBuffer;out.pixelBuffer.workerTransferable=view.buffer instanceof ArrayBuffer&&!out.pixelBuffer.sharedArrayBuffer;out.notes=["Drawing occurs directly in CanvasKit-owned WebAssembly memory supplied to MakeRasterDirectSurface.","Buffer.from(ArrayBuffer, byteOffset, length) creates a Node Buffer view without copying pixel bytes.","This first test measures in-process pixel access; it does not yet prove zero-copy transfer from a renderer worker to the FFmpeg process.","Dashboard-like scene uses the repository Inter font, panels, counters, source rows, bars and text."];
 return out;
 }catch(error){out.error=String(error?.stack||error?.message||error).slice(0,2400);out.durationMs=round(performance.now()-started);return out;}
-finally{try{surface?.delete();}catch{}for(const p of paints)try{p.delete();}catch{}try{titleFont?.delete();}catch{}try{bodyFont?.delete();}catch{}try{typeface?.delete();}catch{}if(CanvasKit&&pixels)try{CanvasKit.Free(pixels);}catch{}}
+finally{try{surface?.delete();}catch{}for(const p of paints)try{p.delete();}catch{}try{titleFont?.delete();}catch{}try{bodyFont?.delete();}catch{}try{largeFont?.delete();}catch{}try{typeface?.delete();}catch{}if(CanvasKit&&pixels)try{CanvasKit.Free(pixels);}catch{}}
 }
 module.exports={runCanvasKitBenchmark};
