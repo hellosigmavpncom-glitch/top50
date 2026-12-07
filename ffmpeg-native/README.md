@@ -88,3 +88,7 @@ The data file is reread periodically. Text inputs are atomically replaced only w
 6. Integrate RTMPS only after the sustained benchmark meets the acceptance criteria.
 
 **The goal is direct FFmpeg frame generation.** The other capture/rendering approaches are no longer the direction for this project.
+
+### Reference-image recreation update
+
+The FFmpeg composition now uses the supplied 16:9 reference geometry: compact profile column, three tall metric panels, and a full-width source table. Neon panel strokes, chart decorations, source-table dividers, and the remaining-progress capsule are rasterized into the versioned static background cache. Long live values use width-based font sizing; the filtergraph string is cached until data changes, and unchanged text files are not rewritten. The current pass recreates the layout and visual treatment with FFmpeg primitives; it does not yet include the reference's photographic Lucan portrait or exact VYStats logo artwork.
