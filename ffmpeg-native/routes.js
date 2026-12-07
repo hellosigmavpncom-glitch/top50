@@ -51,7 +51,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
    if(avatar2){args.push("-i",avatar2);chain.push("["+(avatar1?2:1)+":v]scale=74:74:force_original_aspect_ratio=increase,crop=74:74[a2]");}
    if(avatar1){chain.push("[0:v][a1]overlay=35:118[tmp1]");}
    if(avatar2){chain.push((avatar1?"[tmp1]":"[0:v]")+"[a2]overlay=123:351[vout]");}
-   if(chain.length){args.push("-filter_complex",chain.join(";"),"-map",avatar2?"[vout]":"[tmp1]","-vf",filter);}
+   if(chain.length){chain.push("[ "+(avatar2?"vout":"tmp1")+" ]");chain.pop();chain.push((avatar2?"[vout]":"[tmp1]")+filter+"[vout]");args.push("-filter_complex",chain.join(";"),"-map","[vout]");}
    else args.push("-vf",filter);
    args.push("-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1");
    child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
