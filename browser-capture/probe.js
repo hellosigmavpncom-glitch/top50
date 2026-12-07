@@ -8,7 +8,7 @@ const canvasKitDir=path.dirname(canvasKitEntry);
 const canvasKitJs=fs.existsSync(path.join(canvasKitDir,"canvaskit.js"))?path.join(canvasKitDir,"canvaskit.js"):canvasKitEntry;
 const canvasKitWasm=path.join(canvasKitDir,"canvaskit.wasm");
 const HTML=`<!doctype html><html><head><meta charset="utf-8"><title>Browser canvas capture probe</title></head><body><canvas id="dashboard" width="1280" height="720"></canvas><script>
-(async()=>{
+window.startCaptureProbe=async()=>{
  const result={ok:false,canvasKitVersion:null,captureStreamSupported:typeof HTMLCanvasElement.prototype.captureStream==="function",mediaRecorderSupported:typeof MediaRecorder!=="undefined",width:1280,height:720,targetFps:10,chunkCount:0,totalBytes:0,mimeType:null,error:null};
  try{
   if(!result.captureStreamSupported)throw Error("HTMLCanvasElement.captureStream is unavailable");
@@ -25,17 +25,14 @@ const HTML=`<!doctype html><html><head><meta charset="utf-8"><title>Browser canv
   result.mimeType=["video/webm;codecs=vp8","video/webm"].find(type=>MediaRecorder.isTypeSupported(type))||"";
   if(!result.mimeType)throw Error("No supported WebM MediaRecorder MIME type");
   const recorder=new MediaRecorder(stream,{mimeType:result.mimeType,videoBitsPerSecond:800000});
-  const chunks=[];
-  recorder.ondataavailable=event=>{if(event.data&&event.data.size){chunks.push(event.data);result.chunkCount++;result.totalBytes+=event.data.size;}};
   const started=performance.now();
+  recorder.ondataavailable=event=>{if(event.data&&event.data.size){result.chunkCount++;result.totalBytes+=event.data.size;}};
   const draw=()=>{canvas.clear(kit.Color4f(0.012,0.02,0.055,1));const t=performance.now()/1000;paint.setColor(kit.Color4f(.15+.1*Math.sin(t),.55,.95,1));canvas.drawRect(kit.LTRBRect(60,60,1220,660),paint);paint.setColor(kit.WHITE);canvas.drawCircle(640+Math.sin(t)*300,360,55,paint);surface.flush();};
   draw();
   const timer=setInterval(draw,100);
   recorder.start(250);
   await new Promise(resolve=>setTimeout(resolve,2500));
-  const stopped=new Promise(resolve=>{recorder.addEventListener("stop",resolve,{once:true});});
-  recorder.stop();
-  await stopped;
+  await new Promise(resolve=>{recorder.addEventListener("stop",resolve,{once:true});recorder.stop();});
   clearInterval(timer);
   result.durationMs=Math.round(performance.now()-started);
   result.trackState=track?.readyState||null;
@@ -47,7 +44,8 @@ const HTML=`<!doctype html><html><head><meta charset="utf-8"><title>Browser canv
   surface.delete();
  }catch(error){result.error=String(error?.stack||error?.message||error);}
  window.__captureProbeResult=result;
-})();
+ return result;
+};
 </script></body></html>`;
 async function runBrowserCaptureProbe(){
  if(!fs.existsSync(canvasKitWasm))throw Error("CanvasKit WASM file not found: "+canvasKitWasm);
@@ -65,10 +63,10 @@ async function runBrowserCaptureProbe(){
   const page=await browser.newPage();
   const errors=[];
   page.on("pageerror",error=>errors.push(String(error.message||error)));
-  await page.goto("http://127.0.0.1:"+server.address().port+"/",{waitUntil:"load",timeout:15000});
-  await page.addScriptTag({url:"http://127.0.0.1:"+server.address().port+"/canvaskit.js"});
-  await page.waitForFunction(()=>!!window.__captureProbeResult,{timeout:12000});
-  const result=await page.evaluate(()=>window.__captureProbeResult);
+  const origin="http://127.0.0.1:"+server.address().port;
+  await page.goto(origin+"/",{waitUntil:"load",timeout:15000});
+  await page.addScriptTag({url:origin+"/canvaskit.js"});
+  const result=await page.evaluate(()=>window.startCaptureProbe());
   if(errors.length)result.pageErrors=errors;
   return result;
  }finally{
