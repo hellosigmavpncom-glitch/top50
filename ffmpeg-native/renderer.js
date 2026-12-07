@@ -4,7 +4,7 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
-const BG_VERSION="dashboard-background-reference-v5";
+const BG_VERSION="dashboard-background-reference-v6";
 const BG_FILE=path.join(os.tmpdir(),"ffmpeg-native-"+crypto.createHash("sha1").update(BG_VERSION).digest("hex").slice(0,12)+".png");
 const font=process.env.FFMPEG_FONT||"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
 const boldFont=process.env.FFMPEG_BOLD_FONT||"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
@@ -39,6 +39,10 @@ function backgroundFilter(){
  for(let i=0;i<bars.length;i++){const x=692+i*17,h=bars[i];f.push(box(x,360-h,12,h,"0x8a20ff@0.95"),box(x,360-h,12,2,"0xe34cff@0.95"));}
  // Remaining-to-go progress capsule.
  f.push(box(987,397,246,13,"0x142b64",13),box(989,399,190,9,"0x8b20ff",9),box(989,399,120,9,"0x00bfff@0.9",9));
+ // Rounded-button-inspired neon controls and profile badge.
+ f.push(box(192,235,132,31,"0x3c087c",15),box(194,237,128,27,"0x9a24ff@0.9",13),box(197,240,122,21,"0x26045a",10));
+ f.push(box(704,407,238,49,"0x27006f",22),box(706,409,234,45,"0xa72bff@0.95",20),box(710,413,226,37,"0x100b3a",17));
+ f.push(box(988,426,246,43,"0x27006f",20),box(990,428,242,39,"0xa72bff@0.95",18),box(994,432,234,31,"0x100b3a",14));
  // Source table header strip, rows and column dividers.
  f.push(box(20,524,1222,1,"0x3c55a0@0.75"),box(20,560,1222,1,"0x26386c@0.65"),box(20,596,1222,1,"0x26386c@0.65"),box(20,632,1222,1,"0x26386c@0.65"));
  f.push(box(338,526,1,116,"0x30427d@0.55"),box(594,526,1,116,"0x30427d@0.55"),box(908,526,1,116,"0x30427d@0.55"));
