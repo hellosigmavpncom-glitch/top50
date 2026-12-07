@@ -4,7 +4,7 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
-const BG_VERSION="dashboard-background-reference-v6";
+const BG_VERSION="dashboard-background-reference-v7";
 const BG_FILE=path.join(os.tmpdir(),"ffmpeg-native-"+crypto.createHash("sha1").update(BG_VERSION).digest("hex").slice(0,12)+".png");
 const font=process.env.FFMPEG_FONT||"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
 const boldFont=process.env.FFMPEG_BOLD_FONT||"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
@@ -36,7 +36,7 @@ function backgroundFilter(){
  // Subscriber history line chart with vertical glow columns.
  const line=[ [365,290],[390,278],[415,268],[440,259],[465,255],[490,246],[515,238],[540,230],[565,221],[590,213],[615,205],[640,196] ];
  for(let i=0;i<line.length-1;i++){const [x1,y1]=line[i],[x2,y2]=line[i+1],steps=Math.max(1,x2-x1);for(let j=0;j<steps;j+=3){const y=Math.round(y1+(y2-y1)*j/steps);f.push(box(x1+j,y,3,3,"0x00e8ff@0.95"));}}
- const bars=[34,52,68,86,102,126,78,94,112,140,158,116,132,168];
+ const bars=[22,34,46,58,70,88,52,64,78,96,104,82,90,108];
  for(let i=0;i<bars.length;i++){const x=692+i*17,h=bars[i];f.push(box(x,360-h,12,h,"0x8a20ff@0.95"),box(x,360-h,12,2,"0xe34cff@0.95"));}
  // Remaining-to-go progress capsule.
  f.push(box(987,397,246,13,"0x142b64",13));
@@ -60,7 +60,7 @@ function buildFilter(){
  if(progressWidth>0)f.push(box(989,399,progressWidth,9,"0x8b20ff",9),box(989,399,Math.round(progressWidth*.62),9,"0x00bfff@0.95",9));
  f.push(text("heading",82,13,36,"#f5f7ff",850));
  f.push(text("live",1155,17,27,"#ff4267",110));
- f.push(text("profileName",198,119,fitSize(live("profileName",sample.profileName),132,25,16),"#f5f7ff",132),text("profileHandle",198,153,15,"#d4dcff",132,false),text("descriptionLine1",198,183,12,"#e4ebff",132,false),text("descriptionLine2",198,201,12,"#e4ebff",132,false),text("roadBadge",198,244,14,"#ffffff",132));
+ f.push(text("crown",246,105,27,"#35c8ff",40),text("profileName",198,119,fitSize(live("profileName",sample.profileName),132,25,16),"#f5f7ff",132),text("profileHandle",198,153,15,"#d4dcff",132,false),text("descriptionLine1",198,181,12,"#e4ebff",132,false),text("descriptionLine2",198,198,12,"#e4ebff",132,false),text("roadBadge",198,244,14,"#ffffff",132));
  f.push(text("channelTitle",30,305,22,"#f5f7ff",260));
  f.push(text("mineName",207,354,24,"#f5f7ff",125),text("mineHandle",207,384,15,"#d4dcff",125,false));
  f.push(text("mainLabel",365,96,16,"#dce7ff",285,false));
@@ -68,19 +68,19 @@ function buildFilter(){
  f.push(text("estimate",365,402,19,"#20f3cf",120),text("hourlyLabel",493,430,13,"#dce7ff",70,false),text("hourly",493,452,20,"#20f3cf",70),text("dailyLabel",572,430,13,"#dce7ff",78,false),text("daily",572,452,20,"#20f3cf",78));
  f.push(text("gainLabel",696,96,16,"#e4e9ff",250,false));
  f.push(text("gainPerSecond",696,185,fitSize(gain,245,62,30),"#ffffff",245));
- f.push(text("liveAverageLabel",716,418,20,"#d9c1ff",215),text("gainPerMinute",716,444,16,"#f5f7ff",215,false));
+ f.push(text("liveAverageLabel",716,419,20,"#d9c1ff",215),text("gainPerMinute",716,445,16,"#f5f7ff",215,false));
  f.push(text("remainingLabel",984,96,16,"#e4e9ff",260,false));
- f.push(text("remaining",984,185,fitSize(remain,260,58,30),"#ffffff",260),text("progressPercent",1190,399,20,"#ffffff",58),text("progressLabel",1000,449,20,"#d9c1ff",220));
- f.push(text("channelSubscribersLabel",28,414,12,"#d4dcff",90,false),text("channelViewsLabel",118,414,10,"#d4dcff",75,false),text("channelVideosLabel",250,414,10,"#d4dcff",75,false));
+ f.push(text("remaining",984,185,fitSize(remain,260,58,30),"#ffffff",260),text("progressPercent",1190,399,20,"#ffffff",58),text("progressLabel",1000,443,20,"#d9c1ff",220));
+ f.push(text("channelSubscribersLabel",28,414,12,"#d4dcff",90),text("channelViewsLabel",118,414,12,"#d4dcff",75),text("channelVideosLabel",250,414,12,"#d4dcff",75));
  f.push(text("channelEstLabel",25,443,11,"#d4dcff",45,false),text("channelApiLabel",25,469,11,"#d4dcff",45,false));
  f.push(text("mineSubscribers",82,440,15,"#ffffff",40),text("mineViews",174,440,15,"#ffffff",40),text("mineVideos",274,440,15,"#ffffff",35));
  f.push(text("mineApiSubscribers",82,466,15,"#ffffff",40),text("mineApiViews",174,466,15,"#ffffff",40),text("mineApiVideos",274,466,15,"#ffffff",35));
- f.push(text("sourceTitle",28,499,22,"#ffffff",250));
- f.push(text("sourceEstHeader",148,526,15,"#e4e9ff",180,false),text("sourceApiHeader",368,526,13,"#e4e9ff",180,false),text("freeEstHeader",625,526,13,"#e4e9ff",190,false),text("freeApiHeader",935,526,13,"#e4e9ff",200,false));
- f.push(text("rowSubscribers",22,550,13,"#d4dcff",120,false),text("rowViews",22,586,11,"#d4dcff",120,false),text("rowVideos",22,622,11,"#d4dcff",120,false));
+ f.push(text("sourceTitle",28,499,24,"#ffffff",250));
+ f.push(text("sourceEstHeader",148,526,16,"#e4e9ff",180),text("sourceApiHeader",368,526,16,"#e4e9ff",180),text("freeEstHeader",625,526,16,"#e4e9ff",190),text("freeApiHeader",935,526,16,"#e4e9ff",200));
+ f.push(text("rowSubscribers",22,550,14,"#d4dcff",120),text("rowViews",22,586,14,"#d4dcff",120),text("rowVideos",22,622,14,"#d4dcff",120));
  const keys=["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"];
  const xs=[148,368,625,935],ys=[550,586,622];
- for(let row=0;row<3;row++)for(let col=0;col<4;col++)f.push(text(keys[row*4+col],xs[col],ys[row],19,col%2===0?"#20f3cf":"#f5f7ff",col===3?285:230));
+ for(let row=0;row<3;row++)for(let col=0;col<4;col++)f.push(text(keys[row*4+col],xs[col],ys[row],21,col%2===0?"#20f3cf":"#f5f7ff",col===3?285:230));
  f.push(text("updated",20,681,15,"#f5f7ff",260),text("growth",350,681,14,"#bd64ff",420),text("connected",1100,681,14,"#20f3cf",160));
  filterCache=f.join(",");
  return filterCache;
@@ -94,7 +94,7 @@ function ensureBackground(){
 }
 function writeData(data){
  fs.mkdirSync(DATA_DIR,{recursive:true});
- for(const key of fields){let raw=data[key]??sample[key]??"";if(key==="gainPerSecond"&&Number.isFinite(Number(raw)))raw=Number(raw).toFixed(3);const value=String(raw).replace(/[\r\n]/g," ").slice(0,160),file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file)&&fs.statSync(file).size>0)continue;const tmp=file+"."+process.pid+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value);fs.renameSync(tmp,file);lastValues.set(key,value);filterCache=null;}
+ for(const key of fields){let raw=data[key]??sample[key]??"";if(key==="gainPerSecond"&&Number.isFinite(Number(raw)))raw=Number(raw).toFixed(3);const value=String(raw).replace(/[\r\n]/g," ").slice(0,160),file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file)&&fs.statSync(file).size>0)continue;const tmp=file+"."+process.pid+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value);fs.renameSync(tmp,file);lastValues.set(key,value);}
 }
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";}return out;}
 async function run(){
