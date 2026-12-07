@@ -4,11 +4,11 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
-const BG_VERSION="dashboard-background-reference-v7";
+const BG_VERSION="dashboard-background-full-reference-v8";
 const BG_FILE=path.join(os.tmpdir(),"ffmpeg-native-"+crypto.createHash("sha1").update(BG_VERSION).digest("hex").slice(0,12)+".png");
 const font=process.env.FFMPEG_FONT||"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
 const boldFont=process.env.FFMPEG_BOLD_FONT||"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
-const sample={heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"● LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS (LINEAR ESTIMATE)",descriptionLine1:"Jesus loves you! I hope to make you happy",descriptionLine2:"with every video!",roadBadge:"ROAD TO 60M",hourlyLabel:"HOURLY GAIN",dailyLabel:"DAILY GAIN",liveAverageLabel:"LIVE AVERAGE",progressLabel:"SUBSCRIBERS LEFT",gainLabel:"SUBSCRIBERS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING TO 60M",sourceTitle:"DATA SOURCES",connected:"● CONNECTED",sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",profileName:"Lucan Pevidor",profileHandle:"@LucanPevidor",channelTitle:"MY CHANNEL",mineName:"VYStats",mineHandle:"@vystatsyt",lucanSubscribers:"51,999,092,776",gainPerSecond:"0.493",remaining:"8,000,907,224",estimate:"51,999,092,776",hourly:"2,990",daily:"90,880",hourlyFwt:"2,990",dailyFwt:"90,880",progressPercent:"85.1%",gainPerMinute:"75/min",mineSubscribers:"217",mineViews:"99",mineVideos:"1",mineApiSubscribers:"217",mineApiViews:"99",mineApiVideos:"1",sourceEstSubscribers:"51,999,092",sourceApiSubscribers:"51,900,000",freeEstSubscribers:"51,937,442",freeApiSubscribers:"51,900,000",sourceEstViews:"18,695,771,928",sourceApiViews:"0",freeEstViews:"0",freeApiViews:"18,695,771,928",sourceEstVideos:"0",sourceApiVideos:"2,555",freeEstVideos:"0",freeApiVideos:"2,555",updated:"UPDATED 10:40:23 PM",growth:"0.493 / sec",connected:"● CONNECTED"};
+const sample={heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"● LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS (LINEAR ESTIMATE)",descriptionLine1:"Jesus loves you! I hope to make you happy",descriptionLine2:"with every video!",roadBadge:"ROAD TO 60M",hourlyLabel:"HOURLY GAIN",dailyLabel:"DAILY GAIN",liveAverageLabel:"LIVE AVERAGE",progressLabel:"SUBSCRIBERS LEFT",gainLabel:"SUBSCRIBERS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING TO 60M",sourceTitle:"DATA SOURCES",connected:"● CONNECTED",sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",profileName:"Lucan Pevidor",profileHandle:"@LucanPevidor",channelTitle:"MY CHANNEL",mineName:"VYStats",mineHandle:"@vystatsyt",lucanSubscribers:"51,999,092,776",gainPerSecond:"0.493",remaining:"8,000,907,224",estimate:"51,999,092,776",hourly:"2,990",daily:"90,880",hourlyFwt:"2,990",dailyFwt:"90,880",progressPercent:"85.1%",gainPerMinute:"75/min",mineSubscribers:"217",mineViews:"99",mineVideos:"1",mineApiSubscribers:"217",mineApiViews:"99",mineApiVideos:"1",sourceEstSubscribers:"51,999,092",sourceApiSubscribers:"51,900,000",freeEstSubscribers:"51,937,442",freeApiSubscribers:"51,900,000",sourceEstViews:"18,695,771,928",sourceApiViews:"0",freeEstViews:"0",freeApiViews:"18,695,771,928",sourceEstVideos:"0",sourceApiVideos:"2,555",freeEstVideos:"0",freeApiVideos:"2,555",updated:"UPDATED 10:40:23 PM",growth:"0.493 / sec",connected:"● CONNECTED",youtubeMark:"▶",verifiedLucan:"✓",verifiedMine:"✓",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"◴",providerStatus:"● LIVE · BOTH PROVIDERS",estimateLabel:"LINEAR ESTIMATE",perMinute:"75/min",perHour:"4,486/hour",perDay:"107,662/day"};
 const fields=Object.keys(sample),lastValues=new Map();
 let filterCache=null,backgroundReady=false;
 const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/g,"\\'").replace(/,/g,"\\,").replace(/%/g,"\\%");
@@ -21,67 +21,52 @@ function panelGlow(f,x,y,w,h,accent){
  f.push(box(x,y,w,h,"0x070b20",2),box(x+2,y+2,w-4,h-4,accent+"@0.78",1));
 }
 function backgroundFilter(){
- const f=[box(0,0,W,H,"0x030616"),box(0,0,W,69,"0x05091c"),box(0,67,W,2,"0x243a79@0.8")];
- // Reference geometry: compact profile column, three tall neon metric cards, full-width source table.
- panelGlow(f,10,72,328,216,"0x9b28ff");
- panelGlow(f,10,296,328,184,"0x168dff");
- panelGlow(f,345,72,327,410,"0x16a9ff");
- panelGlow(f,680,72,278,410,"0x168dff");
- panelGlow(f,968,72,284,410,"0xa020ff");
- panelGlow(f,10,492,1242,162,"0x6c27ff");
- // Neon accents and inner card separators.
+ const f=[box(0,0,W,H,"0x020513"),box(0,0,W,69,"0x05091c"),box(0,67,W,2,"0x253c82@0.9")];
+ panelGlow(f,10,72,328,216,"0x9b28ff");panelGlow(f,10,296,328,184,"0x168dff");panelGlow(f,345,72,327,410,"0x168dff");panelGlow(f,680,72,278,410,"0x168dff");panelGlow(f,968,72,284,410,"0xa020ff");panelGlow(f,10,492,1242,162,"0x6c27ff");
  f.push(box(25,90,300,2,"0x9b28ff@0.65"),box(359,92,299,2,"0x00cfff@0.85"),box(694,92,250,2,"0x00cfff@0.75"),box(982,92,256,2,"0xa020ff@0.85"));
- f.push(box(362,367,292,2,"0x00cfff@0.55"),box(694,370,250,2,"0x9b28ff@0.7"),box(982,370,256,2,"0x9b28ff@0.7"));
- f.push(box(485,407,1,57,"0x30427d@0.7"),box(565,407,1,57,"0x30427d@0.7"));
- // Subscriber history line chart with vertical glow columns.
- const line=[ [365,290],[390,278],[415,268],[440,259],[465,255],[490,246],[515,238],[540,230],[565,221],[590,213],[615,205],[640,196] ];
- for(let i=0;i<line.length-1;i++){const [x1,y1]=line[i],[x2,y2]=line[i+1],steps=Math.max(1,x2-x1);for(let j=0;j<steps;j+=3){const y=Math.round(y1+(y2-y1)*j/steps);f.push(box(x1+j,y,3,3,"0x00e8ff@0.95"));}}
- const bars=[22,34,46,58,70,88,52,64,78,96,104,82,90,108];
- for(let i=0;i<bars.length;i++){const x=692+i*17,h=bars[i];f.push(box(x,360-h,12,h,"0x8a20ff@0.95"),box(x,360-h,12,2,"0xe34cff@0.95"));}
- // Remaining-to-go progress capsule.
- f.push(box(987,397,246,13,"0x142b64",13));
- // Rounded-button-inspired neon controls and profile badge.
- f.push(box(192,235,132,31,"0x3c087c",15),box(194,237,128,27,"0x9a24ff@0.9",13),box(197,240,122,21,"0x26045a",10));
- f.push(box(704,407,238,49,"0x27006f",22),box(706,409,234,45,"0xa72bff@0.95",20),box(710,413,226,37,"0x100b3a",17));
- f.push(box(988,426,246,43,"0x27006f",20),box(990,428,242,39,"0xa72bff@0.95",18),box(994,432,234,31,"0x100b3a",14));
- // Source table header strip, rows and column dividers.
- f.push(box(20,524,1222,1,"0x3c55a0@0.75"),box(20,560,1222,1,"0x26386c@0.65"),box(20,596,1222,1,"0x26386c@0.65"),box(20,632,1222,1,"0x26386c@0.65"));
- f.push(box(338,526,1,116,"0x30427d@0.55"),box(594,526,1,116,"0x30427d@0.55"),box(908,526,1,116,"0x30427d@0.55"));
- // Decorative profile medallions; real channel names and live counts remain text-driven.
- f.push(box(22,98,164,164,"0x06142d",2),box(24,100,160,160,"0x00cfff@0.9",3),box(27,103,154,154,"0x8c22ff@0.8",2));
- f.push(box(110,345,84,84,"0x06142d",2),box(112,347,80,80,"0x00cfff@0.85",3),box(115,350,74,74,"0x8c22ff@0.85",2));
+ // Profile framing and MY CHANNEL title divider.
+ f.push(box(29,112,152,152,"0x00dfff@0.95",3),box(33,116,144,144,"0x9b28ff@0.95",3),box(224,309,191,2,"0x9b28ff@0.95"),box(115,345,84,84,"0x00cfff@0.9",3),box(119,349,76,76,"0x8b22ff@0.95",2));
+ // Detailed cyan subscriber trend with glow points and vertical guides.
+ const pts=[[365,291],[410,272],[455,258],[500,250],[545,237],[590,224],[635,210],[654,203]];
+ for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1];for(let j=0;j<xx-x;j+=2)f.push(box(x+j,Math.round(y+(yy-y)*j/(xx-x)),2,3,"0x00eaff@0.95"));}
+ for(const [x,y] of pts.slice(1)){f.push(box(x-3,y-3,7,7,"0x00f5ff",7),box(x-1,y-1,3,3,"0xffffff",3));}
+ const bars=[34,52,68,86,102,126,78,94,112,140,158,116,132,168];for(let i=0;i<bars.length;i++){const x=692+i*17,h=bars[i];f.push(box(x,360-h,12,h,"0x8a20ff@0.95"),box(x,360-h,12,2,"0xe34cff@0.95"));}
+ f.push(box(362,472,292,2,"0x4057a8@0.85"),box(694,472,250,2,"0x9b28ff@0.8"),box(982,472,256,2,"0x9b28ff@0.8"));
+ // Three aligned estimate/hourly/daily columns.
+ f.push(box(619,495,1,87,"0x30427d@0.8"),box(751,495,1,87,"0x30427d@0.8"));
+ // Capsule progress track and rounded neon action buttons.
+ f.push(box(987,397,246,16,"0x142b64",8),box(704,407,238,49,"0x27006f",22),box(706,409,234,45,"0xa72bff@0.95",20),box(710,413,226,37,"0x100b3a",17),box(988,426,246,43,"0x27006f",20),box(990,428,242,39,"0xa72bff@0.95",18),box(994,432,234,31,"0x100b3a",14),box(192,235,132,31,"0x3c087c",15),box(194,237,128,27,"0x9a24ff@0.9",13),box(197,240,122,21,"0x26045a",10));
+ // Source table rules and column divisions.
+ f.push(box(145,526,278,30,"0x081b48",10),box(465,526,278,30,"0x081b48",10),box(725,526,278,30,"0x081b48",10),box(1035,526,205,30,"0x081b48",10),box(20,524,1222,1,"0x3c55a0@0.75"),box(20,560,1222,1,"0x26386c@0.65"),box(20,596,1222,1,"0x26386c@0.65"),box(20,632,1222,1,"0x26386c@0.65"),box(450,526,1,116,"0x30427d@0.55"),box(710,526,1,116,"0x30427d@0.55"),box(1020,526,1,116,"0x30427d@0.55"));
  return f.join(",");
 }
 function buildFilter(){
  if(filterCache)return filterCache;
- const f=[];
- const live=(key,fallback)=>lastValues.get(key)||fallback;
- const sub=live("lucanSubscribers",sample.lucanSubscribers),gain=live("gainPerSecond",sample.gainPerSecond),remain=live("remaining",sample.remaining),progress=Math.max(0,Math.min(100,Number(String(live("progressPercent",sample.progressPercent)).replace("%",""))||0)),progressWidth=Math.round(242*progress/100);
- if(progressWidth>0)f.push(box(989,399,progressWidth,9,"0x8b20ff",9),box(989,399,Math.round(progressWidth*.62),9,"0x00bfff@0.95",9));
- f.push(text("heading",82,13,36,"#f5f7ff",850));
- f.push(text("live",1155,17,27,"#ff4267",110));
- f.push(text("crown",246,105,27,"#35c8ff",40),text("profileName",198,119,fitSize(live("profileName",sample.profileName),132,25,16),"#f5f7ff",132),text("profileHandle",198,153,15,"#d4dcff",132,false),text("descriptionLine1",198,181,12,"#e4ebff",132,false),text("descriptionLine2",198,198,12,"#e4ebff",132,false),text("roadBadge",198,244,14,"#ffffff",132));
- f.push(text("channelTitle",30,305,22,"#f5f7ff",260));
- f.push(text("mineName",207,354,24,"#f5f7ff",125),text("mineHandle",207,384,15,"#d4dcff",125,false));
- f.push(text("mainLabel",365,96,16,"#dce7ff",285,false));
- f.push(text("lucanSubscribers",365,185,fitSize(sub,290,58,30),"#ffffff",290));
- f.push(text("estimate",365,402,19,"#20f3cf",120),text("hourlyLabel",493,430,13,"#dce7ff",70,false),text("hourly",493,452,20,"#20f3cf",70),text("dailyLabel",572,430,13,"#dce7ff",78,false),text("daily",572,452,20,"#20f3cf",78));
- f.push(text("gainLabel",696,96,16,"#e4e9ff",250,false));
- f.push(text("gainPerSecond",696,185,fitSize(gain,245,62,30),"#ffffff",245));
- f.push(text("liveAverageLabel",716,419,20,"#d9c1ff",215),text("gainPerMinute",716,445,16,"#f5f7ff",215,false));
- f.push(text("remainingLabel",984,96,16,"#e4e9ff",260,false));
- f.push(text("remaining",984,185,fitSize(remain,260,58,30),"#ffffff",260),text("progressPercent",1190,399,20,"#ffffff",58),text("progressLabel",1000,443,20,"#d9c1ff",220));
- f.push(text("channelSubscribersLabel",28,414,12,"#d4dcff",90),text("channelViewsLabel",118,414,12,"#d4dcff",75),text("channelVideosLabel",250,414,12,"#d4dcff",75));
- f.push(text("channelEstLabel",25,443,11,"#d4dcff",45,false),text("channelApiLabel",25,469,11,"#d4dcff",45,false));
- f.push(text("mineSubscribers",82,440,15,"#ffffff",40),text("mineViews",174,440,15,"#ffffff",40),text("mineVideos",274,440,15,"#ffffff",35));
- f.push(text("mineApiSubscribers",82,466,15,"#ffffff",40),text("mineApiViews",174,466,15,"#ffffff",40),text("mineApiVideos",274,466,15,"#ffffff",35));
- f.push(text("sourceTitle",28,499,24,"#ffffff",250));
- f.push(text("sourceEstHeader",148,526,16,"#e4e9ff",180),text("sourceApiHeader",368,526,16,"#e4e9ff",180),text("freeEstHeader",625,526,16,"#e4e9ff",190),text("freeApiHeader",935,526,16,"#e4e9ff",200));
- f.push(text("rowSubscribers",22,550,14,"#d4dcff",120),text("rowViews",22,586,14,"#d4dcff",120),text("rowVideos",22,622,14,"#d4dcff",120));
- const keys=["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"];
- const xs=[148,368,625,935],ys=[550,586,622];
- for(let row=0;row<3;row++)for(let col=0;col<4;col++)f.push(text(keys[row*4+col],xs[col],ys[row],21,col%2===0?"#20f3cf":"#f5f7ff",col===3?285:230));
- f.push(text("updated",20,681,15,"#f5f7ff",260),text("growth",350,681,14,"#bd64ff",420),text("connected",1100,681,14,"#20f3cf",160));
+ const f=[],live=(key,fallback)=>lastValues.get(key)||fallback,sub=live("lucanSubscribers",sample.lucanSubscribers),gain=live("gainPerSecond",sample.gainPerSecond),remain=live("remaining",sample.remaining);
+ const progress=Math.max(0,Math.min(100,Number(String(live("progressPercent",sample.progressPercent)).replace("%",""))||0)),pw=Math.round(242*progress/100);
+ if(pw)f.push(box(989,400,pw,10,"0x8b20ff",8),box(989,400,Math.round(pw*.58),10,"0x00bfff@0.98",8));
+ // Top bar and Lucan identity.
+ f.push(text("youtubeMark",20,19,25,"#ffffff",52),text("heading",82,13,36,"#f5f7ff",850),text("live",1155,17,27,"#ff4267",110));
+ f.push(text("crown",246,105,27,"#35c8ff",40),text("profileName",198,119,fitSize(live("profileName",sample.profileName),132,25,16),"#f5f7ff",132),text("verifiedLucan",354,121,16,"#00bfff",24),text("profileHandle",198,153,15,"#d4dcff",132,false),text("descriptionLine1",198,181,12,"#e4ebff",132,false),text("descriptionLine2",198,198,12,"#e4ebff",132,false),text("roadBadge",198,244,14,"#ffffff",132));
+ // My channel crown and divider, identity, verified mark.
+ f.push(text("channelCrown",22,301,25,"#ffcf32",34),text("channelTitle",58,305,22,"#f5f7ff",180),text("mineName",207,354,24,"#f5f7ff",125),text("verifiedMine",333,355,16,"#00bfff",24),text("mineHandle",207,384,15,"#d4dcff",125,false));
+ // Main subscriber estimate panel and full three-stat footer.
+ f.push(text("trendIcon",365,116,27,"#00eaff",40),text("mainLabel",410,96,16,"#eaf0ff",245,false),text("lucanSubscribers",365,185,fitSize(sub,290,58,30),"#ffffff",290));
+ f.push(text("estimateLabel",365,506,14,"#e4e9ff",125,false),text("estimate",365,536,22,"#20f3cf",125),text("hourlyLabel",635,506,14,"#e4e9ff",112,false),text("hourly",635,536,22,"#20f3cf",112),text("dailyLabel",770,506,14,"#e4e9ff",115,false),text("daily",770,536,22,"#20f3cf",115));
+ // Growth panel: bolt, rate, chart, pulse/live average button.
+ f.push(text("bolt",695,116,30,"#00dfff",38),text("gainLabel",742,96,16,"#eaf0ff",200,false),text("gainPerSecond",696,185,fitSize(gain,245,62,30),"#ffffff",245),text("pulseIcon",724,418,26,"#c77bff",42),text("liveAverageLabel",770,419,20,"#d9c1ff",160),text("gainPerMinute",770,445,16,"#f5f7ff",160,false));
+ // Remaining card: flag, large count, progress percentage and target button.
+ f.push(text("flagIcon",982,113,28,"#e4e9ff",42),text("remainingLabel",1028,96,16,"#eaf0ff",200,false),text("remaining",984,185,fitSize(remain,260,58,30),"#ffffff",260),text("progressPercent",1190,399,20,"#ffffff",58),text("targetIcon",1008,437,23,"#d9c1ff",38),text("progressLabel",1048,443,20,"#d9c1ff",180));
+ // Channel comparison rows.
+ f.push(text("channelSubscribersLabel",28,414,12,"#d4dcff",90,false),text("channelViewsLabel",156,414,12,"#d4dcff",75,false),text("channelVideosLabel",278,414,12,"#d4dcff",75,false),text("channelEstLabel",25,443,12,"#d4dcff",45,false),text("channelApiLabel",25,469,12,"#d4dcff",45,false),text("mineSubscribers",82,440,16,"#ffffff",52),text("mineViews",174,440,16,"#ffffff",52),text("mineVideos",274,440,16,"#ffffff",42),text("mineApiSubscribers",82,466,16,"#ffffff",52),text("mineApiViews",174,466,16,"#ffffff",52),text("mineApiVideos",274,466,16,"#ffffff",42));
+ // Data sources heading, live status, icons, full-size provider values.
+ f.push(text("databaseIcon",22,499,23,"#54dfff",34),text("sourceTitle",60,499,24,"#ffffff",250),text("providerStatus",1050,500,16,"#20f3cf",185));
+ f.push(text("sourceEstHeader",148,535,17,"#ffffff",180),text("sourceApiHeader",470,535,17,"#ffffff",180),text("freeEstHeader",730,535,17,"#ffffff",190),text("freeApiHeader",1040,535,17,"#ffffff",200));
+ f.push(text("youtubeIcon",22,566,18,"#ff4267",28),text("eyeIcon",22,602,18,"#a68aff",28),text("videoIcon",22,638,18,"#4aa8ff",28),text("rowSubscribers",58,566,14,"#d4dcff",160),text("rowViews",58,602,14,"#d4dcff",160),text("rowVideos",58,638,14,"#d4dcff",160));
+ const keys=["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"],xs=[148,470,730,1040],ys=[566,602,638];
+ for(let row=0;row<3;row++)for(let col=0;col<4;col++)f.push(text(keys[row*4+col],xs[col],ys[row],21,col%2===0?"#20f3cf":"#f5f7ff",col===3?200:230));
+ // Footer: updated time and all growth rates.
+ f.push(text("updatedIcon",20,681,18,"#dce7ff",28),text("updated",52,681,15,"#f5f7ff",260),text("growth",350,681,16,"#bd64ff",140),text("perMinute",500,681,16,"#bd64ff",100),text("perHour",625,681,16,"#bd64ff",145),text("perDay",800,681,16,"#bd64ff",145),text("connected",1100,681,14,"#20f3cf",160));
  filterCache=f.join(",");
  return filterCache;
 }
