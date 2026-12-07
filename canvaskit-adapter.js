@@ -50,8 +50,11 @@ class Canvas{
     if(!CanvasKit)throw Error("CanvasKit is not initialized");
     this.width=Math.max(1,Math.trunc(width));this.height=Math.max(1,Math.trunc(height));this.stride=this.width*4;
     this._canvas=CanvasKit.MakeCanvas(this.width,this.height);
-    if(!this._canvas||!this._canvas._surface)throw Error("CanvasKit failed to create a CPU raster Canvas2D surface");
-    this._surface=this._canvas._surface;this._context=this._canvas.getContext("2d");
+    if(!this._canvas){const heapBytes=CanvasKit.HEAPU8?.buffer?.byteLength??null;throw Error("CanvasKit.MakeCanvas returned null for "+this.width+"x"+this.height+"; MakeSurface="+typeof CanvasKit.MakeSurface+", heapBytes="+heapBytes+". CanvasKit could not allocate the CPU raster surface.");}
+    const canvasKeys=Object.getOwnPropertyNames(this._canvas);
+    this._surface=this._canvas._surface||this._canvas.surface||null;
+    if(!this._surface)throw Error("CanvasKit.MakeCanvas returned an object without an accessible Surface for "+this.width+"x"+this.height+"; keys="+canvasKeys.join(",")+"; getContext="+typeof this._canvas.getContext+"; toDataURL="+typeof this._canvas.toDataURL+"; MakeSurface="+typeof CanvasKit.MakeSurface+"; heapBytes="+(CanvasKit.HEAPU8?.buffer?.byteLength??"unknown")+". Cannot export Canvas2D pixels directly.");
+    this._context=this._canvas.getContext("2d");
     patchContext(this._context,this);this.engine={renderer:"CanvasKit WASM / Skia raster",api:"CanvasKit Canvas2D",device:"WASM CPU raster",threads:1};
     this._frameSlots=null;this._frameSlot=-1;this._heapBuffer=null;this._released=false;liveCanvases.add(this);
   }
