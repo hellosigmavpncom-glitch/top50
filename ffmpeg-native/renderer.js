@@ -48,6 +48,7 @@ function backgroundFilter(){
  return f.join(",");
 }
 function buildFilter(){
+ if(filterCache)return filterCache;
  const f=[];
  const live=(key,fallback)=>lastValues.get(key)||fallback;
  const sub=live("lucanSubscribers",sample.lucanSubscribers),gain=live("gainPerSecond",sample.gainPerSecond),remain=live("remaining",sample.remaining);
@@ -87,7 +88,7 @@ function ensureBackground(){
 }
 function writeData(data){
  fs.mkdirSync(DATA_DIR,{recursive:true});
- for(const key of fields){const value=String(data[key]??sample[key]??"").replace(/[\r\n]/g," ").slice(0,160),file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file)&&fs.statSync(file).size>0)continue;const tmp=file+"."+process.pid+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value);fs.renameSync(tmp,file);lastValues.set(key,value);if(["lucanSubscribers","gainPerSecond","remaining"].includes(key))filterCache=null;}
+ for(const key of fields){const value=String(data[key]??sample[key]??"").replace(/[\r\n]/g," ").slice(0,160),file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file)&&fs.statSync(file).size>0)continue;const tmp=file+"."+process.pid+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value);fs.renameSync(tmp,file);lastValues.set(key,value);filterCache=null;}
 }
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";}return out;}
 async function run(){
