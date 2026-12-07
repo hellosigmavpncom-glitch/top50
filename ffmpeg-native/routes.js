@@ -25,7 +25,7 @@ function dashboardData(snapshot){
  const l=snapshot?.lucan||{},m=snapshot?.mine||{},ls=l.sctools||{},lf=l.freewebtools||{},ms=m.sctools||{},mf=m.freewebtools||{};
  const fmt=v=>v===null||v===undefined||v===""?"0":Number.isFinite(Number(v))?Math.round(Number(v)).toLocaleString("en-US"):String(v),description=wrapDescription(englishDescription(l.channel));
  return {
-  heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"● LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS (LINEAR ESTIMATE)",gainLabel:"SUBSCRIBERS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING TO 60M",sourceTitle:"DATA SOURCES",connected:"● CONNECTED",sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",
+  heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"● LIVE",crown:"♛",channelCrown:"♛",mainLabel:"LUCAN · LIVE SUBSCRIBERS (LINEAR ESTIMATE)",gainLabel:"SUBSCRIBERS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING TO 60M",sourceTitle:"DATA SOURCES",connected:"● CONNECTED",sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",
   profileName:l.channel?.name||"Lucan Pevidor",profileHandle:l.channel?.handle||"@LucanPevidor",descriptionLine1:description[0],descriptionLine2:description[1],roadBadge:"ROAD TO 60M",profileAvatarUrl:l.channel?.avatar||"",channelTitle:"MY CHANNEL",
   mineName:m.channel?.name||"VYStats",mineHandle:m.channel?.handle||"@vystatsyt",mineAvatarUrl:m.channel?.avatar||"",
   lucanSubscribers:fmt(ls.linearSubscribers??ls.estSubscribers??ls.apiSubscribers),
@@ -80,7 +80,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
   benchmarkBusy=true;
   let child,timer;
   try{
-   child=spawn(process.execPath,[rendererPath,"--seconds",String(seconds)],{cwd:path.resolve(__dirname,".."),env:process.env,stdio:["ignore","pipe","pipe"]});
+   const snapshot=getData(),data=dashboardData(snapshot),dataFile=path.join(os.tmpdir(),"ffmpeg-native-benchmark-"+process.pid+"-"+Date.now()+".json");fs.writeFileSync(dataFile,JSON.stringify(data));const [lucanAvatar,mineAvatar]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);const cli=[rendererPath,"--seconds",String(seconds),"--data-file",dataFile];if(lucanAvatar)cli.push("--lucan-avatar",lucanAvatar);if(mineAvatar)cli.push("--mine-avatar",mineAvatar);child=spawn(process.execPath,cli,{cwd:path.resolve(__dirname,".."),env:process.env,stdio:["ignore","pipe","pipe"]});
    let stdout="",stderr="";
    child.stdout.setEncoding("utf8");child.stdout.on("data",s=>{stdout=(stdout+s).slice(-30000);});
    child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-10000);});
