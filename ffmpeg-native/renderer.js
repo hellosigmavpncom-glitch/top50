@@ -4,7 +4,7 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
-const BG_VERSION="dashboard-background-reference-v4";
+const BG_VERSION="dashboard-background-reference-v5";
 const BG_FILE=path.join(os.tmpdir(),"ffmpeg-native-"+crypto.createHash("sha1").update(BG_VERSION).digest("hex").slice(0,12)+".png");
 const font=process.env.FFMPEG_FONT||"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
 const boldFont=process.env.FFMPEG_BOLD_FONT||"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
@@ -13,7 +13,7 @@ const fields=Object.keys(sample),lastValues=new Map();
 let filterCache=null,backgroundReady=false;
 const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/g,"\\'").replace(/,/g,"\\,").replace(/%/g,"\\%");
 const box=(x,y,w,h,color,t=0)=>"drawbox=x="+x+":y="+y+":w="+w+":h="+h+":color="+color+":t="+(t||"fill");
-function fitSize(value,maxWidth,preferred,min=15){const len=Math.max(1,String(value??"").length);return Math.max(min,Math.min(preferred,Math.floor(maxWidth/(len*.64))));}
+function fitSize(value,maxWidth,preferred,min=15){const len=Math.max(1,String(value??"").length);return Math.max(min,Math.min(preferred,Math.floor(maxWidth/(len*.76))));}
 function text(key,x,y,size,color="#f5f7ff",width=280,bold=true){const file=path.join(DATA_DIR,key+".txt"),fontfile=bold?boldFont:font;return "drawtext=fontfile='"+esc(fontfile)+"':textfile='"+esc(file)+"':reload=1:expansion=none:x="+x+":y="+y+":fontsize="+size+":fontcolor="+color+":fix_bounds=1";}
 function panelGlow(f,x,y,w,h,accent){
  // Layered translucent strokes approximate the reference's neon bloom without per-frame raster work.
@@ -43,8 +43,8 @@ function backgroundFilter(){
  f.push(box(20,524,1222,1,"0x3c55a0@0.75"),box(20,560,1222,1,"0x26386c@0.65"),box(20,596,1222,1,"0x26386c@0.65"),box(20,632,1222,1,"0x26386c@0.65"));
  f.push(box(338,526,1,116,"0x30427d@0.55"),box(594,526,1,116,"0x30427d@0.55"),box(908,526,1,116,"0x30427d@0.55"));
  // Decorative profile medallions; real channel names and live counts remain text-driven.
- f.push(box(28,111,154,154,"0x06142d",2),box(31,114,148,148,"0x00cfff@0.9",3),box(35,118,140,140,"0x8c22ff@0.8",2));
- f.push(box(116,344,88,88,"0x06142d",2),box(119,347,82,82,"0x00cfff@0.85",3),box(123,351,74,74,"0x8c22ff@0.85",2));
+ f.push(box(28,111,154,154,"0x06142d",2),box(30,113,150,150,"0x00cfff@0.9",3),box(33,116,144,144,"0x8c22ff@0.8",2));
+ f.push(box(126,349,68,68,"0x06142d",2),box(128,351,64,64,"0x00cfff@0.85",3),box(131,354,58,58,"0x8c22ff@0.85",2));
  return f.join(",");
 }
 function buildFilter(){
@@ -56,15 +56,15 @@ function buildFilter(){
  f.push(text("live",1155,17,27,"#ff4267",110));
  f.push(text("profileName",195,119,fitSize(live("profileName",sample.profileName),130,23,14),"#f5f7ff",130),text("profileHandle",195,151,13,"#d4dcff",130,false),text("descriptionLine1",195,180,11,"#e4ebff",130,false),text("descriptionLine2",195,196,11,"#e4ebff",130,false),text("roadBadge",195,244,12,"#ffffff",130));
  f.push(text("channelTitle",30,305,22,"#f5f7ff",260));
- f.push(text("mineName",170,354,22,"#f5f7ff",150),text("mineHandle",170,383,14,"#d4dcff",150,false));
- f.push(text("mainLabel",365,96,11,"#dce7ff",285,false));
+ f.push(text("mineName",205,354,22,"#f5f7ff",125),text("mineHandle",205,383,14,"#d4dcff",125,false));
+ f.push(text("mainLabel",365,96,13,"#dce7ff",285,false));
  f.push(text("lucanSubscribers",365,185,fitSize(sub,290,58,30),"#ffffff",290));
  f.push(text("estimate",365,402,19,"#20f3cf",150),text("hourlyLabel",365,438,11,"#dce7ff",110,false),text("hourly",365,456,18,"#20f3cf",110),text("dailyLabel",510,438,11,"#dce7ff",110,false),text("daily",510,456,18,"#20f3cf",120));
- f.push(text("gainLabel",696,96,12,"#e4e9ff",250,false));
- f.push(text("gainPerSecond",696,185,fitSize(gain,245,65,32),"#ffffff",245));
- f.push(text("liveAverageLabel",735,418,17,"#d9c1ff",180),text("gainPerMinute",735,444,13,"#f5f7ff",180,false));
- f.push(text("remainingLabel",984,96,12,"#e4e9ff",260,false));
- f.push(text("remaining",984,185,fitSize(remain,260,55,28),"#ffffff",260),text("progressPercent",1200,401,16,"#ffffff",50),text("progressLabel",1010,449,16,"#d9c1ff",200));
+ f.push(text("gainLabel",696,96,14,"#e4e9ff",250,false));
+ f.push(text("gainPerSecond",696,185,fitSize(gain,245,62,30),"#ffffff",245));
+ f.push(text("liveAverageLabel",720,418,18,"#d9c1ff",205),text("gainPerMinute",720,444,15,"#f5f7ff",205,false));
+ f.push(text("remainingLabel",984,96,14,"#e4e9ff",260,false));
+ f.push(text("remaining",984,185,fitSize(remain,260,58,27),"#ffffff",260),text("progressPercent",1190,399,18,"#ffffff",58),text("progressLabel",1000,449,18,"#d9c1ff",220));
  f.push(text("channelSubscribersLabel",28,414,10,"#d4dcff",90,false),text("channelViewsLabel",118,414,10,"#d4dcff",75,false),text("channelVideosLabel",250,414,10,"#d4dcff",75,false));
  f.push(text("channelEstLabel",25,443,11,"#d4dcff",45,false),text("channelApiLabel",25,469,11,"#d4dcff",45,false));
  f.push(text("mineSubscribers",82,440,15,"#ffffff",40),text("mineViews",174,440,15,"#ffffff",40),text("mineVideos",274,440,15,"#ffffff",35));
