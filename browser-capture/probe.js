@@ -6,7 +6,7 @@ const canvasKitEntry=require.resolve("canvaskit-wasm");
 const canvasKitDir=path.dirname(canvasKitEntry);
 const canvasKitJs=fs.existsSync(path.join(canvasKitDir,"canvaskit.js"))?path.join(canvasKitDir,"canvaskit.js"):canvasKitEntry;
 const canvasKitWasm=path.join(canvasKitDir,"canvaskit.wasm");
-const HTML=\`<!doctype html><html><head><meta charset="utf-8"><title>Browser canvas capture probe</title></head><body><canvas id="dashboard" width="1280" height="720"></canvas><script>
+const HTML=`<!doctype html><html><head><meta charset="utf-8"><title>Browser canvas capture probe</title></head><body><canvas id="dashboard" width="1280" height="720"></canvas><script>
 window.startCaptureProbe=async()=>{
  const result={ok:false,canvasKitVersion:null,captureStreamSupported:typeof HTMLCanvasElement.prototype.captureStream==="function",mediaRecorderSupported:typeof MediaRecorder!=="undefined",width:1280,height:720,targetFps:10,chunkCount:0,totalBytes:0,requestedFrameCount:0,mimeType:null,error:null};
  let surface=null,paint=null,stream=null;
@@ -63,7 +63,7 @@ window.startCaptureProbe=async()=>{
  window.__captureProbeResult=result;
  return result;
 };
-</script></body></html>\`;
+</script></body></html>`;
 async function runBrowserCaptureProbe(){
  let chromium;
  try{({chromium}=require("playwright"));}catch(error){if(error?.code==="MODULE_NOT_FOUND"&&String(error.message).includes("playwright"))throw Error("Browser capture probe unavailable: Playwright was removed by the Render build command. The production service does not require Playwright.");throw error;}
