@@ -39,7 +39,7 @@ The existing renderer remains available as a baseline and fallback during develo
 
 ## Current implementation status
 
-The initial implementation in renderer.js is only a filtergraph throughput/layout skeleton. It represents the direct-FFmpeg direction, but it is **not** the completed dashboard recreation and has not yet been validated on Render.
+The first layout was rejected because it did not match the accepted dashboard: text overflowed its cards, the panel geometry was wrong, and chart/table hierarchy was too simplified. The current implementation moves to the 1280×720 reference geometry, fits long numeric values to their card widths, rasterizes static panel artwork and chart decoration once into a reusable PNG background, and only redraws dynamic text overlays. It remains a visual implementation in progress and must be checked against the supplied screenshot before it can be called pixel-matched.
 
 It currently has:
 - 1280×720 output at 10 FPS.
@@ -76,7 +76,7 @@ To supply dynamic values from JSON:
 
     node ffmpeg-native/renderer.js --seconds 60 --data-file ./ffmpeg-native/live-data.json
 
-The data file is reread periodically and its values are atomically written to the text inputs used by FFmpeg.
+The data file is reread periodically. Text inputs are atomically replaced only when their values change, avoiding repeated disk writes. The static dashboard background is cached in the OS temporary directory and reused across preview and benchmark runs.
 
 ## Next implementation milestones
 
