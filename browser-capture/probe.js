@@ -6,64 +6,7 @@ const canvasKitEntry=require.resolve("canvaskit-wasm");
 const canvasKitDir=path.dirname(canvasKitEntry);
 const canvasKitJs=fs.existsSync(path.join(canvasKitDir,"canvaskit.js"))?path.join(canvasKitDir,"canvaskit.js"):canvasKitEntry;
 const canvasKitWasm=path.join(canvasKitDir,"canvaskit.wasm");
-const HTML=`<!doctype html><html><head><meta charset="utf-8"><title>Browser canvas capture probe</title></head><body><canvas id="dashboard" width="1280" height="720"></canvas><script>
-window.startCaptureProbe=async()=>{
- const result={ok:false,canvasKitVersion:null,captureStreamSupported:typeof HTMLCanvasElement.prototype.captureStream==="function",mediaRecorderSupported:typeof MediaRecorder!=="undefined",width:1280,height:720,targetFps:10,chunkCount:0,totalBytes:0,requestedFrameCount:0,mimeType:null,error:null};
- let surface=null,paint=null,stream=null;
- try{
-  if(!result.captureStreamSupported)throw Error("HTMLCanvasElement.captureStream is unavailable");
-  if(!result.mediaRecorderSupported)throw Error("MediaRecorder is unavailable");
-  const kit=await CanvasKitInit({locateFile:file=>"/"+file});
-  result.canvasKitVersion=kit.version||"unknown";
-  const originalElement=document.getElementById("dashboard");
-  surface=kit.MakeCanvasSurface(originalElement);
-  if(!surface)throw Error("CanvasKit.MakeCanvasSurface could not create a surface for the HTML canvas");
-  const captureElement=document.getElementById("dashboard");
-  result.canvasElementReplaced=captureElement!==originalElement;
-  result.originalCanvasConnected=originalElement.isConnected;
-  result.captureCanvasConnected=!!captureElement&&captureElement.isConnected;
-  result.captureCanvasIsOriginal=captureElement===originalElement;
-  result.captureCanvasClass=captureElement?.className||null;
-  result.captureCanvasWidth=captureElement?.width??null;
-  result.captureCanvasHeight=captureElement?.height??null;
-  if(!captureElement||!captureElement.isConnected)throw Error("CanvasKit capture canvas is missing or detached after surface creation");
-  const canvas=surface.getCanvas();
-  paint=new kit.Paint();
-  paint.setAntiAlias(true);
-  stream=captureElement.captureStream(0);
-  const track=stream.getVideoTracks()[0];
-  if(!track||typeof track.requestFrame!=="function")throw Error("Manual canvas frame capture via CanvasCaptureMediaStreamTrack.requestFrame is unavailable");
-  result.trackSettings=track.getSettings?.()||null;
-  result.mimeType=["video/webm;codecs=vp8","video/webm"].find(type=>MediaRecorder.isTypeSupported(type))||"";
-  if(!result.mimeType)throw Error("No supported WebM MediaRecorder MIME type");
-  const recorder=new MediaRecorder(stream,{mimeType:result.mimeType,videoBitsPerSecond:800000});
-  const started=performance.now();
-  recorder.ondataavailable=event=>{if(event.data&&event.data.size){result.chunkCount++;result.totalBytes+=event.data.size;}};
-  recorder.onerror=event=>{result.recorderError=String(event.error?.message||event.message||"MediaRecorder error");};
-  const draw=()=>{canvas.clear(kit.Color4f(0.012,0.02,0.055,1));const t=performance.now()/1000;paint.setColor(kit.Color4f(.15+.1*Math.sin(t),.55,.95,1));canvas.drawRect(kit.LTRBRect(60,60,1220,660),paint);paint.setColor(kit.WHITE);canvas.drawCircle(640+Math.sin(t)*300,360,55,paint);surface.flush();track.requestFrame();result.requestedFrameCount++;};
-  recorder.start(250);
-  result.recorderStateAfterStart=recorder.state;
-  draw();
-  const timer=setInterval(draw,100);
-  await new Promise(resolve=>setTimeout(resolve,2500));
-  clearInterval(timer);
-  await new Promise(resolve=>{recorder.addEventListener("stop",resolve,{once:true});recorder.stop();});
-  result.durationMs=Math.round(performance.now()-started);
-  result.trackState=track.readyState;
-  result.recorderStateAfterStop=recorder.state;
-  result.ok=result.chunkCount>0&&result.totalBytes>0;
-  if(!result.ok)result.error="MediaRecorder completed but produced no video data after explicit requestFrame calls";
-  track.stop();
- }catch(error){result.error=String(error?.stack||error?.message||error);}
- finally{
-  if(stream)stream.getTracks().forEach(item=>item.stop());
-  if(paint)paint.delete();
-  if(surface)surface.delete();
- }
- window.__captureProbeResult=result;
- return result;
-};
-</script></body></html>`;
+const HTML="<!doctype html><html><head><meta charset=\"utf-8\"><title>Browser canvas capture probe</title></head><body><canvas id=\"dashboard\" width=\"1280\" height=\"720\"></canvas><script>\nwindow.startCaptureProbe=async()=>{\n const result={ok:false,canvasKitVersion:null,captureStreamSupported:typeof HTMLCanvasElement.prototype.captureStream===\"function\",mediaRecorderSupported:typeof MediaRecorder!==\"undefined\",width:1280,height:720,targetFps:10,chunkCount:0,totalBytes:0,requestedFrameCount:0,mimeType:null,error:null};\n let surface=null,paint=null,stream=null;\n try{\n  if(!result.captureStreamSupported)throw Error(\"HTMLCanvasElement.captureStream is unavailable\");\n  if(!result.mediaRecorderSupported)throw Error(\"MediaRecorder is unavailable\");\n  const kit=await CanvasKitInit({locateFile:file=>\"/\"+file});\n  result.canvasKitVersion=kit.version||\"unknown\";\n  const originalElement=document.getElementById(\"dashboard\");\n  surface=kit.MakeCanvasSurface(originalElement);\n  if(!surface)throw Error(\"CanvasKit.MakeCanvasSurface could not create a surface for the HTML canvas\");\n  const captureElement=document.getElementById(\"dashboard\");\n  result.canvasElementReplaced=captureElement!==originalElement;\n  result.originalCanvasConnected=originalElement.isConnected;\n  result.captureCanvasConnected=!!captureElement&&captureElement.isConnected;\n  result.captureCanvasIsOriginal=captureElement===originalElement;\n  result.captureCanvasClass=captureElement?.className||null;\n  result.captureCanvasWidth=captureElement?.width??null;\n  result.captureCanvasHeight=captureElement?.height??null;\n  if(!captureElement||!captureElement.isConnected)throw Error(\"CanvasKit capture canvas is missing or detached after surface creation\");\n  const canvas=surface.getCanvas();\n  paint=new kit.Paint();\n  paint.setAntiAlias(true);\n  stream=captureElement.captureStream(0);\n  const track=stream.getVideoTracks()[0];\n  if(!track||typeof track.requestFrame!==\"function\")throw Error(\"Manual canvas frame capture via CanvasCaptureMediaStreamTrack.requestFrame is unavailable\");\n  result.trackSettings=track.getSettings?.()||null;\n  result.mimeType=[\"video/webm;codecs=vp8\",\"video/webm\"].find(type=>MediaRecorder.isTypeSupported(type))||\"\";\n  if(!result.mimeType)throw Error(\"No supported WebM MediaRecorder MIME type\");\n  const recorder=new MediaRecorder(stream,{mimeType:result.mimeType,videoBitsPerSecond:800000});\n  const started=performance.now();\n  recorder.ondataavailable=event=>{if(event.data&&event.data.size){result.chunkCount++;result.totalBytes+=event.data.size;}};\n  recorder.onerror=event=>{result.recorderError=String(event.error?.message||event.message||\"MediaRecorder error\");};\n  const draw=()=>{canvas.clear(kit.Color4f(0.012,0.02,0.055,1));const t=performance.now()/1000;paint.setColor(kit.Color4f(.15+.1*Math.sin(t),.55,.95,1));canvas.drawRect(kit.LTRBRect(60,60,1220,660),paint);paint.setColor(kit.WHITE);canvas.drawCircle(640+Math.sin(t)*300,360,55,paint);surface.flush();track.requestFrame();result.requestedFrameCount++;};\n  recorder.start(250);\n  result.recorderStateAfterStart=recorder.state;\n  draw();\n  const timer=setInterval(draw,100);\n  await new Promise(resolve=>setTimeout(resolve,2500));\n  clearInterval(timer);\n  await new Promise(resolve=>{recorder.addEventListener(\"stop\",resolve,{once:true});recorder.stop();});\n  result.durationMs=Math.round(performance.now()-started);\n  result.trackState=track.readyState;\n  result.recorderStateAfterStop=recorder.state;\n  result.ok=result.chunkCount>0&&result.totalBytes>0;\n  if(!result.ok)result.error=\"MediaRecorder completed but produced no video data after explicit requestFrame calls\";\n  track.stop();\n }catch(error){result.error=String(error?.stack||error?.message||error);}\n finally{\n  if(stream)stream.getTracks().forEach(item=>item.stop());\n  if(paint)paint.delete();\n  if(surface)surface.delete();\n }\n window.__captureProbeResult=result;\n return result;\n};\n</script></body></html>";
 async function runBrowserCaptureProbe(){
  let chromium;
  try{({chromium}=require("playwright"));}catch(error){if(error?.code==="MODULE_NOT_FOUND"&&String(error.message).includes("playwright"))throw Error("Browser capture probe unavailable: Playwright was removed by the Render build command. The production service does not require Playwright.");throw error;}
