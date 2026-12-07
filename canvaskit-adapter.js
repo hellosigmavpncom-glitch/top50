@@ -6,6 +6,7 @@ const wasmDirectory=path.dirname(loaderPath);
 const FRAME_SLOT_COUNT=2;
 let CanvasKit=null,initialization=null,fontCanvas=null,imageCanvas=null;
 const liveCanvases=new Set();
+const surfaceOwners=new WeakMap();
 function roundRadius(value,width,height){const n=Number(value);return Math.max(0,Math.min(Number.isFinite(n)?n:0,width/2,height/2));}
 function getSurface(canvas){
   if(!canvas||typeof canvas!=="object")return null;
@@ -21,6 +22,8 @@ function patchContext(ctx,owner){
   const nativeFillText=ctx.fillText.bind(ctx);
   const nativeStrokeText=ctx.strokeText.bind(ctx);
   const nativeMeasureText=ctx.measureText.bind(ctx);
+  const invalidate=()=>owner.invalidateSnapshot();
+  for(const name of ["clearRect","fillRect","strokeRect","fill","stroke","fillText","strokeText","putImageData"]){const native=ctx[name];if(typeof native==="function")ctx[name]=(...args)=>{invalidate();return native.apply(ctx,args);};}
   let textAlign="left",textBaseline="alphabetic";
   Object.defineProperty(ctx,"textAlign",{configurable:true,enumerable:true,get(){return textAlign;},set(value){textAlign=["left","center","right"].includes(value)?value:"left";}});
   Object.defineProperty(ctx,"textBaseline",{configurable:true,enumerable:true,get(){return textBaseline;},set(value){textBaseline=String(value||"alphabetic");}});
@@ -36,14 +39,11 @@ function patchContext(ctx,owner){
   ctx.fillText=(text,x,y,maxWidth)=>drawAligned(nativeFillText,text,x,y,maxWidth);
   ctx.strokeText=(text,x,y,maxWidth)=>drawAligned(nativeStrokeText,text,x,y,maxWidth);
   ctx.drawImage=(source,...args)=>{
-    const sourceSurface=getSurface(source);
-    if(sourceSurface){
-      sourceSurface.flush();
-      const snapshot=sourceSurface.makeImageSnapshot();
-      if(!snapshot)throw Error("CanvasKit could not snapshot a Canvas2D source");
-      try{return nativeDrawImage(snapshot,...args);}finally{snapshot.delete();}
-    }
-    return nativeDrawImage(source,...args);
+    const sourceSurface=getSurface(source),sourceOwner=sourceSurface?surfaceOwners.get(sourceSurface):null;
+    let image=source;
+    if(sourceOwner)image=sourceOwner.getSnapshot();
+    invalidate();
+    return nativeDrawImage(image,...args);
   };
   if(typeof ctx.roundRect!=="function")ctx.roundRect=(x,y,width,height,radius=0)=>{
     const r=roundRadius(Array.isArray(radius)?radius[0]:radius,width,height),right=x+width,bottom=y+height;
@@ -66,11 +66,13 @@ class Canvas{
     this._context=this._canvas.getContext("2d");
     if(!this._context)throw Error("CanvasKit MakeCanvas returned no 2D context for "+this.width+"x"+this.height);
     patchContext(this._context,this);this.engine={renderer:"CanvasKit WASM / Skia raster",api:"CanvasKit Canvas2D",device:"WASM CPU raster",threads:1};
-    this._frameSlots=null;this._frameSlot=-1;this._heapBuffer=null;this._released=false;liveCanvases.add(this);
+    this._frameSlots=null;this._frameSlot=-1;this._heapBuffer=null;this._snapshot=null;this._released=false;surfaceOwners.set(this._surface,this);liveCanvases.add(this);
   }
   getContext(type){if(this._released)throw Error("CanvasKit canvas is released");return this._canvas.getContext(type);}
   decodeImage(data){if(this._released)throw Error("CanvasKit canvas is released");return this._canvas.decodeImage(data);}
-  release(){if(this._released)return;this._released=true;for(const slot of this._frameSlots||[])try{CanvasKit.Free(slot);}catch{}this._frameSlots=null;this._heapBuffer=null;try{this._canvas.dispose();}finally{liveCanvases.delete(this);}}
+  invalidateSnapshot(){if(this._snapshot){try{this._snapshot.delete();}catch{}this._snapshot=null;}}
+  getSnapshot(){if(this._released)throw Error("CanvasKit source canvas is released");if(!this._snapshot){this._surface.flush();this._snapshot=this._surface.makeImageSnapshot();if(!this._snapshot)throw Error("CanvasKit could not snapshot a Canvas2D source");}return this._snapshot;}
+  release(){if(this._released)return;this._released=true;this.invalidateSnapshot();for(const slot of this._frameSlots||[])try{CanvasKit.Free(slot);}catch{}this._frameSlots=null;this._heapBuffer=null;surfaceOwners.delete(this._surface);try{this._canvas.dispose();}finally{liveCanvases.delete(this);}}
   dispose(){this.release();}
   prepareRawExport(){
     if(this._released)throw Error("CanvasKit canvas is released");
