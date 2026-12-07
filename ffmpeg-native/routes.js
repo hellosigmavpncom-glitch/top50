@@ -1,0 +1,100 @@
+"use strict";
+const fs=require("node:fs"),os=require("node:os"),crypto=require("node:crypto");
+const path=require("node:path");
+const {spawn}=require("node:child_process");
+const renderer=require("./renderer");
+const rendererPath=path.join(__dirname,"renderer.js");
+const ffmpeg=process.env.FFMPEG_PATH||"ffmpeg";
+let benchmarkBusy=false;
+const n=v=>v===null||v===undefined||v===""?"":String(v);
+async function cacheAvatar(url,key){
+ if(!url)return null;
+ let u;try{u=new URL(url);}catch{return null;}
+ if(u.protocol!=="https:"||!["yt3.ggpht.com","yt3.googleusercontent.com"].includes(u.hostname))return null;
+ const ext=/\.png(?:$|\?)/i.test(u.pathname)?"png":"jpg",file=path.join(os.tmpdir(),"ffmpeg-native-avatar-"+key+"-"+crypto.createHash("sha1").update(url).digest("hex").slice(0,12)+"."+ext);
+ if(fs.existsSync(file)&&fs.statSync(file).size>0)return file;
+ try{const response=await fetch(u,{headers:{"User-Agent":"Mozilla/5.0","Accept":"image/avif,image/webp,image/apng,image/*,*/*;q=0.8"},signal:AbortSignal.timeout(10000)});if(!response.ok)return null;const type=response.headers.get("content-type")||"";if(!type.startsWith("image/"))return null;const buffer=Buffer.from(await response.arrayBuffer());if(!buffer.length||buffer.length>8*1024*1024)return null;fs.writeFileSync(file,buffer);return file;}catch{return null;}
+}
+function englishDescription(channel){const candidate=String(channel?.descriptionEnglish||channel?.description||channel?.englishDescription||channel?.descriptionEn||"").trim(),original=String(channel?.descriptionOriginal||"").trim(),language=String(channel?.language||"").toLowerCase();if(!candidate)return "English description unavailable";if(language&&language!=="en"&&original&&candidate===original)return "English translation unavailable";return candidate;}
+function wrapDescription(value){
+ const words=String(value||"").trim().split(/\s+/),lines=["",""];let row=0;
+ for(const word of words){const next=(lines[row]+" "+word).trim();if(next.length>19&&row===0)row=1;if(row===1&&next.length>19){lines[row]=lines[row].slice(0,18).trimEnd()+"…";break;}lines[row]=next;}
+ return lines;
+}
+function dashboardData(snapshot){
+ const l=snapshot?.lucan||{},m=snapshot?.mine||{},ls=l.sctools||{},lf=l.freewebtools||{},ms=m.sctools||{},mf=m.freewebtools||{};
+ const fmt=v=>v===null||v===undefined||v===""?"0":Number.isFinite(Number(v))?Math.round(Number(v)).toLocaleString("en-US"):String(v);
+ return {
+  heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"● LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS (LINEAR ESTIMATE)",gainLabel:"SUBSCRIBERS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING TO 60M",sourceTitle:"DATA SOURCES",connected:"● CONNECTED",sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",
+  profileName:l.channel?.name||"Lucan Pevidor",profileHandle:l.channel?.handle||"@LucanPevidor",descriptionLine1:wrapDescription(englishDescription(l.channel))[0],descriptionLine2:wrapDescription(englishDescription(l.channel))[1],roadBadge:"ROAD TO 60M",profileAvatarUrl:l.channel?.avatar||"",channelTitle:"MY CHANNEL",
+  mineName:m.channel?.name||"VYStats",mineHandle:m.channel?.handle||"@vystatsyt",mineAvatarUrl:m.channel?.avatar||"",
+  lucanSubscribers:fmt(ls.linearSubscribers??ls.estSubscribers??ls.apiSubscribers),
+  estimate:fmt(ls.linearSubscribers??ls.estSubscribers),hourly:fmt(ls.hourly),daily:fmt(ls.daily),hourlyLabel:"HOURLY GAIN",dailyLabel:"DAILY GAIN",liveAverageLabel:"LIVE AVERAGE",progressLabel:"SUBSCRIBERS LEFT",gainPerMinute:fmt(ls.hourly?Number(ls.hourly)/60:75)+"/min",progressPercent:(Number(ls.linearSubscribers??ls.estSubscribers??0)/60000000*100).toFixed(1)+"%",
+  remaining:fmt(Math.max(0,60000000-Number(ls.linearSubscribers??ls.estSubscribers??0))),
+  gainPerSecond:(Number.isFinite(Number(ls.hourly))?Number(ls.hourly)/3600:1.25).toFixed(3),
+  mineSubscribers:fmt(ms.estSubscribers??mf.estimatedSubscribers??ms.apiSubscribers??mf.apiSubscribers),
+  mineViews:fmt(ms.estViews??mf.viewCount),mineVideos:fmt(ms.estVideos??mf.videoCount),
+  mineApiSubscribers:fmt(ms.apiSubscribers??mf.apiSubscribers),mineApiViews:fmt(ms.apiViews??mf.viewCount),mineApiVideos:fmt(ms.apiVideos??mf.videoCount),
+  sourceEstSubscribers:fmt(ls.estSubscribers),sourceApiSubscribers:fmt(ls.apiSubscribers),
+  freeEstSubscribers:fmt(lf.estimatedSubscribers),freeApiSubscribers:fmt(lf.apiSubscribers),
+  sourceEstViews:fmt(ls.estViews),sourceApiViews:fmt(ls.apiViews),
+  freeEstViews:fmt(lf.estimatedViews),freeApiViews:fmt(lf.viewCount),
+  sourceEstVideos:fmt(ls.estVideos),sourceApiVideos:fmt(ls.apiVideos),
+  freeEstVideos:fmt(lf.estimatedVideos),freeApiVideos:fmt(lf.videoCount),
+  updated:"UPDATED "+new Date().toLocaleTimeString("en-US"),growth:(Number.isFinite(Number(ls.hourly))?Number(ls.hourly)/3600:1.25).toFixed(3)+" / sec",
+  connected:"● CONNECTED"
+ };
+}
+function attach(app,controlAuth,getData,getStreamStatus){
+ app.get("/api/ffmpeg-native/preview.png",async(q,r)=>{
+  let child;
+  try{
+   const data=dashboardData(getData());renderer.writeData(data);
+   const filter=renderer.buildFilter(),background=renderer.ensureBackground();
+   const [avatar1,avatar2]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);
+   const args=["-hide_banner","-loglevel","error","-i",background],chain=[];
+   if(avatar1){args.push("-i",avatar1);chain.push("[1:v]scale=160:160:force_original_aspect_ratio=increase,crop=160:160[a1]");}
+   if(avatar2){args.push("-i",avatar2);chain.push("["+(avatar1?2:1)+":v]scale=80:80:force_original_aspect_ratio=increase,crop=80:80[a2]");}
+   if(avatar1){chain.push("[0:v][a1]overlay=24:100[tmp1]");}
+   if(avatar2){chain.push((avatar1?"[tmp1]":"[0:v]")+"[a2]overlay=112:347[base]");}
+   if(chain.length){chain.push((avatar2?"[base]":"[tmp1]")+filter+"[vout]");args.push("-filter_complex",chain.join(";"),"-map","[vout]");}
+   else args.push("-vf",filter);
+   args.push("-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1");
+   child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
+   const chunks=[];let stderr="";
+   child.stdout.on("data",b=>chunks.push(b));
+   child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-5000);});
+   const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});
+   if(code!==0)throw Error(stderr.trim()||"FFmpeg preview exited with code "+code);
+   const png=Buffer.concat(chunks);
+   if(png.length<100)throw Error("FFmpeg returned an empty preview image");
+   r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg filtergraph"});
+   r.send(png);
+  }catch(e){if(child&&!child.killed)child.kill("SIGKILL");if(!r.headersSent)r.status(500).json({ok:false,error:e.message});}
+ });
+ app.get("/api/ffmpeg-native/benchmark",controlAuth,async(q,r)=>{
+  if(benchmarkBusy)return r.status(409).json({ok:false,error:"An FFmpeg-native benchmark is already running."});
+  const stream=getStreamStatus?.();
+  if(stream?.active||stream?.starting)return r.status(409).json({ok:false,error:"Stop the live stream before running the FFmpeg-native CPU benchmark."});
+  const seconds=Math.max(5,Math.min(600,Number(q.query.seconds)||60));
+  benchmarkBusy=true;
+  let child,timer;
+  try{
+   child=spawn(process.execPath,[rendererPath,"--seconds",String(seconds)],{cwd:path.resolve(__dirname,".."),env:process.env,stdio:["ignore","pipe","pipe"]});
+   let stdout="",stderr="";
+   child.stdout.setEncoding("utf8");child.stdout.on("data",s=>{stdout=(stdout+s).slice(-30000);});
+   child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-10000);});
+   const code=await new Promise((resolve,reject)=>{
+    timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("Benchmark timed out"));},(seconds+45)*1000);
+    child.once("error",reject);child.once("close",resolve);
+   });
+   clearTimeout(timer);
+   const start=stdout.lastIndexOf("\n{");
+   const jsonText=start>=0?stdout.slice(start+1).trim():stdout.trim();
+   let result;try{result=JSON.parse(jsonText);}catch{throw Error("Could not parse benchmark output. "+(stderr||stdout).slice(-2500));}
+   r.set("Cache-Control","no-store");r.status(code===0&&result.ok?200:500).json({ok:code===0&&result.ok,result,stderr:stderr||null});
+  }catch(e){if(timer)clearTimeout(timer);if(child&&!child.killed)child.kill("SIGKILL");if(!r.headersSent)r.status(500).json({ok:false,error:e.message});}
+  finally{benchmarkBusy=false;}
+ });
+}
+module.exports={attach,dashboardData};
