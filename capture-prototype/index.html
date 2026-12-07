@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chromium Capture Prototype</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#050713;color:#f5f7ff;font-family:Inter,Arial,sans-serif}canvas{display:block;width:1280px;height:720px}
+</style>
+</head>
+<body>
+<canvas id="dashboard" width="1280" height="720"></canvas>
+<script>
+"use strict";
+(()=>{
+const canvas=document.getElementById("dashboard"),ctx=canvas.getContext("2d",{alpha:false,desynchronized:true}),W=1280,H=720;
+const C={bg:"#050713",panel:"#0b1024",panel2:"#101832",border:"#273a68",blue:"#27a9ff",purple:"#8b36ff",mint:"#25e5c0",white:"#f5f7ff",muted:"#aab8df",red:"#ff4267"};
+let frame=0,drawTotalMs=0,drawMaxMs=0,startedAt=0;
+const fmt=n=>Math.round(n).toLocaleString("en-US");
+function rounded(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}}
+function text(s,x,y,size=18,color=C.white,weight=700,align="left"){ctx.font=weight+" "+size+"px Inter,Arial,sans-serif";ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(String(s),x,y);}
+function line(x1,y1,x2,y2,color=C.border,width=1){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();}
+function chart(x,y,w,h,phase,color,label){rounded(x,y,w,h,16,C.panel2,C.border);text(label,x+18,y+22,14,C.muted,800);for(let i=1;i<4;i++)line(x+16,y+38+i*(h-58)/4,x+w-16,y+38+i*(h-58)/4,"#273a684f");ctx.beginPath();for(let i=0;i<64;i++){const px=x+18+i*(w-36)/63,trend=.45+.23*Math.sin(i*.13+phase)+.09*Math.sin(i*.51+phase*.7)+i/64*.12,py=y+42+(h-62)*(1-Math.max(.08,Math.min(.92,trend)));if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.strokeStyle=color;ctx.lineWidth=3;ctx.shadowColor=color;ctx.shadowBlur=9;ctx.stroke();ctx.shadowBlur=0;}
+function draw(){const t=performance.now(),phase=frame*.055,subs=1842000+Math.floor(frame*1.7),views=98300000+frame*37;
+ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+text("LUCAN PEVIDOR | ROAD TO 60M",32,35,22,C.white,900);text("VYStats",1248,35,18,C.muted,800,"right");
+rounded(24,64,320,620,18,C.panel,C.border);text("LIVE CHANNEL",48,94,14,C.muted,800);text(fmt(subs),48,154,48,C.white,900);text("SUBSCRIBERS",48,191,14,C.mint,800);text("Remaining to 60M",48,244,15,C.muted,700);text(fmt(60000000-subs),48,278,30,C.white,900);rounded(48,309,270,10,5,"#273a68");rounded(48,309,270*subs/60000000,10,5,C.purple);
+const metrics=[["TOTAL VIEWS",fmt(views)],["VIDEOS","1,284"],["HOURLY GAIN","+248"],["DAILY GAIN","+5,952"]];
+metrics.forEach((m,i)=>{const yy=360+i*70;line(48,yy-18,320,yy-18);text(m[0],48,yy,12,C.muted,800);text(m[1],320,yy,23,i>1?C.mint:C.white,900,"right");});
+rounded(366,64,890,620,18,C.panel,C.border);text("CHANNEL PERFORMANCE",392,95,16,C.white,900);text("LIVE • "+(10+(frame%5))+" FPS",1230,95,13,C.mint,800,"right");
+chart(390,124,842,245,phase,C.blue,"SUBSCRIBER TREND");chart(390,390,405,250,phase*.7,C.mint,"HOURLY GROWTH");chart(812,390,420,250,phase*1.2,C.purple,"DAILY GROWTH");
+rounded(24,650,1232,34,10,"#101832",C.border);text("SCTOOLS  •  FREEWEBTOOLS  •  LIVE DATA",42,667,12,C.muted,700);text("FRAME "+frame,1235,667,12,C.mint,800,"right");
+frame++;const elapsed=performance.now()-t;drawTotalMs+=elapsed;drawMaxMs=Math.max(drawMaxMs,elapsed);
+}
+let timer=null;
+function tick(){draw();}
+draw();timer=setInterval(tick,100);
+window.__capturePrototype={canvas,stats:()=>({framesDrawn:frame,drawAverageMs:frame?drawTotalMs/frame:0,drawMaxMs,elapsedMs:performance.now()-startedAt}),startClock:()=>{startedAt=performance.now();}};
+})();
+</script>
+</body>
+</html>
