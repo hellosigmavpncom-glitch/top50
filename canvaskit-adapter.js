@@ -7,6 +7,15 @@ const FRAME_SLOT_COUNT=2;
 let CanvasKit=null,initialization=null,fontCanvas=null,imageCanvas=null;
 const liveCanvases=new Set();
 function roundRadius(value,width,height){const n=Number(value);return Math.max(0,Math.min(Number.isFinite(n)?n:0,width/2,height/2));}
+function getSurface(canvas){
+  if(!canvas||typeof canvas!=="object")return null;
+  for(const key of Object.getOwnPropertyNames(canvas)){
+    let value;
+    try{value=canvas[key];}catch{continue;}
+    if(value&&typeof value.flush==="function"&&typeof value.readPixels==="function"&&typeof value.makeImageSnapshot==="function")return value;
+  }
+  return null;
+}
 function patchContext(ctx,owner){
   const nativeDrawImage=ctx.drawImage.bind(ctx);
   const nativeFillText=ctx.fillText.bind(ctx);
@@ -27,9 +36,10 @@ function patchContext(ctx,owner){
   ctx.fillText=(text,x,y,maxWidth)=>drawAligned(nativeFillText,text,x,y,maxWidth);
   ctx.strokeText=(text,x,y,maxWidth)=>drawAligned(nativeStrokeText,text,x,y,maxWidth);
   ctx.drawImage=(source,...args)=>{
-    if(source&&source._surface&&typeof source._surface.makeImageSnapshot==="function"){
-      source._surface.flush();
-      const snapshot=source._surface.makeImageSnapshot();
+    const sourceSurface=getSurface(source);
+    if(sourceSurface){
+      sourceSurface.flush();
+      const snapshot=sourceSurface.makeImageSnapshot();
       if(!snapshot)throw Error("CanvasKit could not snapshot a Canvas2D source");
       try{return nativeDrawImage(snapshot,...args);}finally{snapshot.delete();}
     }
@@ -51,10 +61,10 @@ class Canvas{
     this.width=Math.max(1,Math.trunc(width));this.height=Math.max(1,Math.trunc(height));this.stride=this.width*4;
     this._canvas=CanvasKit.MakeCanvas(this.width,this.height);
     if(!this._canvas){const heapBytes=CanvasKit.HEAPU8?.buffer?.byteLength??null;throw Error("CanvasKit.MakeCanvas returned null for "+this.width+"x"+this.height+"; MakeSurface="+typeof CanvasKit.MakeSurface+", heapBytes="+heapBytes+". CanvasKit could not allocate the CPU raster surface.");}
-    const canvasKeys=Object.getOwnPropertyNames(this._canvas);
-    this._surface=this._canvas._surface||this._canvas.surface||null;
-    if(!this._surface)throw Error("CanvasKit.MakeCanvas returned an object without an accessible Surface for "+this.width+"x"+this.height+"; keys="+canvasKeys.join(",")+"; getContext="+typeof this._canvas.getContext+"; toDataURL="+typeof this._canvas.toDataURL+"; MakeSurface="+typeof CanvasKit.MakeSurface+"; heapBytes="+(CanvasKit.HEAPU8?.buffer?.byteLength??"unknown")+". Cannot export Canvas2D pixels directly.");
+    this._surface=getSurface(this._canvas);
+    if(!this._surface)throw Error("CanvasKit.MakeCanvas returned a Canvas2D wrapper but its minified internal Surface could not be identified for "+this.width+"x"+this.height+"; keys="+Object.getOwnPropertyNames(this._canvas).join(",")+"; MakeSurface="+typeof CanvasKit.MakeSurface+"; heapBytes="+(CanvasKit.HEAPU8?.buffer?.byteLength??"unknown")+".");
     this._context=this._canvas.getContext("2d");
+    if(!this._context)throw Error("CanvasKit MakeCanvas returned no 2D context for "+this.width+"x"+this.height);
     patchContext(this._context,this);this.engine={renderer:"CanvasKit WASM / Skia raster",api:"CanvasKit Canvas2D",device:"WASM CPU raster",threads:1};
     this._frameSlots=null;this._frameSlot=-1;this._heapBuffer=null;this._released=false;liveCanvases.add(this);
   }
