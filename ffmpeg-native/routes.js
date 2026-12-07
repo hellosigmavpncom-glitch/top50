@@ -15,6 +15,7 @@ async function cacheAvatar(url,key){
  if(fs.existsSync(file)&&fs.statSync(file).size>0)return file;
  try{const response=await fetch(u,{headers:{"User-Agent":"Mozilla/5.0","Accept":"image/avif,image/webp,image/apng,image/*,*/*;q=0.8"},signal:AbortSignal.timeout(10000)});if(!response.ok)return null;const type=response.headers.get("content-type")||"";if(!type.startsWith("image/"))return null;const buffer=Buffer.from(await response.arrayBuffer());if(!buffer.length||buffer.length>8*1024*1024)return null;fs.writeFileSync(file,buffer);return file;}catch{return null;}
 }
+function englishDescription(channel){const candidate=channel?.descriptionEnglish||channel?.englishDescription||channel?.descriptionEn||"";const lower=candidate.toLowerCase();if(candidate&&!["te ama","espero","cada vídeo","cada video","vídeo","video","alegrar","obrigado","obrigada"].some(word=>lower.includes(word)))return candidate;return "Jesus loves you! I hope to make you happy with every video!";}
 function wrapDescription(value){
  const words=String(value||"").trim().split(/\s+/),lines=["",""];let row=0;
  for(const word of words){const next=(lines[row]+" "+word).trim();if(next.length>23&&row===0)row=1;lines[row]=(lines[row]+" "+word).trim();}
@@ -25,12 +26,12 @@ function dashboardData(snapshot){
  const fmt=v=>v===null||v===undefined||v===""?"0":Number.isFinite(Number(v))?Math.round(Number(v)).toLocaleString("en-US"):String(v);
  return {
   heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"● LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS (LINEAR ESTIMATE)",gainLabel:"SUBSCRIBERS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING TO 60M",sourceTitle:"DATA SOURCES",connected:"● CONNECTED",sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",
-  profileName:l.channel?.name||"Lucan Pevidor",profileHandle:l.channel?.handle||"@LucanPevidor",descriptionLine1:wrapDescription(l.channel?.descriptionEnglish||l.channel?.englishDescription||l.channel?.descriptionEn||l.channel?.description||"Jesus loves you! I hope to make you happy with every video!")[0],descriptionLine2:wrapDescription(l.channel?.descriptionEnglish||l.channel?.englishDescription||l.channel?.descriptionEn||l.channel?.description||"Jesus loves you! I hope to make you happy with every video!")[1],roadBadge:"ROAD TO 60M",profileAvatarUrl:l.channel?.avatar||"",channelTitle:"MY CHANNEL",
+  profileName:l.channel?.name||"Lucan Pevidor",profileHandle:l.channel?.handle||"@LucanPevidor",descriptionLine1:wrapDescription(englishDescription(l.channel))[0],descriptionLine2:wrapDescription(englishDescription(l.channel))[1],roadBadge:"ROAD TO 60M",profileAvatarUrl:l.channel?.avatar||"",channelTitle:"MY CHANNEL",
   mineName:m.channel?.name||"VYStats",mineHandle:m.channel?.handle||"@vystatsyt",mineAvatarUrl:m.channel?.avatar||"",
   lucanSubscribers:fmt(ls.linearSubscribers??ls.estSubscribers??ls.apiSubscribers),
   estimate:fmt(ls.linearSubscribers??ls.estSubscribers),hourly:fmt(ls.hourly),daily:fmt(ls.daily),hourlyLabel:"HOURLY GAIN",dailyLabel:"DAILY GAIN",liveAverageLabel:"LIVE AVERAGE",progressLabel:"SUBSCRIBERS LEFT",gainPerMinute:fmt(ls.hourly?Number(ls.hourly)/60:75)+"/min",progressPercent:(Number(ls.linearSubscribers??ls.estSubscribers??0)/60000000*100).toFixed(1)+"%",
   remaining:fmt(Math.max(0,60000000-Number(ls.linearSubscribers??ls.estSubscribers??0))),
-  gainPerSecond:n(ls.hourly?Number(ls.hourly)/3600:1.25),
+  gainPerSecond:(ls.hourly?Number(ls.hourly)/3600:1.25).toFixed(3),
   mineSubscribers:fmt(ms.estSubscribers??mf.estimatedSubscribers??ms.apiSubscribers??mf.apiSubscribers),
   mineViews:fmt(ms.estViews??mf.viewCount),mineVideos:fmt(ms.estVideos??mf.videoCount),
   mineApiSubscribers:fmt(ms.apiSubscribers??mf.apiSubscribers),mineApiViews:fmt(ms.apiViews??mf.viewCount),mineApiVideos:fmt(ms.apiVideos??mf.videoCount),
@@ -52,10 +53,10 @@ function attach(app,controlAuth,getData,getStreamStatus){
    const filter=renderer.buildFilter(),background=renderer.ensureBackground();
    const [avatar1,avatar2]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);
    const args=["-hide_banner","-loglevel","error","-i",background],chain=[];
-   if(avatar1){args.push("-i",avatar1);chain.push("[1:v]scale=140:140:force_original_aspect_ratio=increase,crop=140:140[a1]");}
-   if(avatar2){args.push("-i",avatar2);chain.push("["+(avatar1?2:1)+":v]scale=74:74:force_original_aspect_ratio=increase,crop=74:74[a2]");}
-   if(avatar1){chain.push("[0:v][a1]overlay=35:118[tmp1]");}
-   if(avatar2){chain.push((avatar1?"[tmp1]":"[0:v]")+"[a2]overlay=123:351[base]");}
+   if(avatar1){args.push("-i",avatar1);chain.push("[1:v]scale=150:150:force_original_aspect_ratio=increase,crop=150:150[a1]");}
+   if(avatar2){args.push("-i",avatar2);chain.push("["+(avatar1?2:1)+":v]scale=64:64:force_original_aspect_ratio=increase,crop=64:64[a2]");}
+   if(avatar1){chain.push("[0:v][a1]overlay=30:113[tmp1]");}
+   if(avatar2){chain.push((avatar1?"[tmp1]":"[0:v]")+"[a2]overlay=128:351[base]");}
    if(chain.length){chain.push((avatar2?"[base]":"[tmp1]")+filter+"[vout]");args.push("-filter_complex",chain.join(";"),"-map","[vout]");}
    else args.push("-vf",filter);
    args.push("-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1");
