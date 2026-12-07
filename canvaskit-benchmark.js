@@ -22,13 +22,13 @@ try{
 CanvasKit=await initCanvasKit();
 out.canvasKitVersion="0.42.0";
 const fontPath=path.join(__dirname,"assets","InterVariable.ttf"),fontBytes=fs.readFileSync(fontPath),fontData=fontBytes.buffer.slice(fontBytes.byteOffset,fontBytes.byteOffset+fontBytes.byteLength);
-typeface=(CanvasKit.Typeface.MakeTypefaceFromData||CanvasKit.Typeface.MakeFreeTypeFaceFromData)(fontData);
+typeface=CanvasKit.Typeface.MakeTypefaceFromData?CanvasKit.Typeface.MakeTypefaceFromData(fontData):CanvasKit.Typeface.MakeFreeTypeFaceFromData(fontData);
 if(!typeface)throw Error("CanvasKit could not load assets/InterVariable.ttf");
 titleFont=new CanvasKit.Font(typeface,30);bodyFont=new CanvasKit.Font(typeface,13);largeFont=new CanvasKit.Font(typeface,64);
 const makePaint=(color,antiAlias=false)=>{const p=new CanvasKit.Paint();p.setColor(CanvasKit.Color(color[0],color[1],color[2],color[3]??1));p.setAntiAlias(antiAlias);p.setStyle(CanvasKit.PaintStyle.Fill);paints.push(p);return p;};
 const background=makePaint([3,5,12]),panel=makePaint([11,17,31]),panelAlt=makePaint([9,13,24]),blue=makePaint([38,143,255]),purple=makePaint([140,54,255]),mint=makePaint([36,230,192]),white=makePaint([240,245,255]),muted=makePaint([166,184,220]),red=makePaint([255,64,102]);
 pixels=CanvasKit.Malloc(Uint8Array,FRAME_BYTES);
-surface=CanvasKit.MakeRasterDirectSurface({width:WIDTH,height:HEIGHT,colorType:CanvasKit.ColorType.RGBA_8888,alphaType:CanvasKit.AlphaType.Premul},pixels,WIDTH*4);
+surface=CanvasKit.MakeRasterDirectSurface({width:WIDTH,height:HEIGHT,colorType:CanvasKit.ColorType.RGBA_8888,alphaType:CanvasKit.AlphaType.Premul,colorSpace:CanvasKit.ColorSpace.SRGB},pixels,WIDTH*4);
 if(!surface)throw Error("MakeRasterDirectSurface returned null");
 const canvas=surface.getCanvas(),rect=CanvasKit.XYWHRect;
 const drawText=(text,x,y,font,paint)=>canvas.drawText(String(text),x,y,paint,font);
@@ -69,7 +69,7 @@ for(let t=0;t<trials;t++)for(let i=0;i<framesPerTrial;i++){const start=performan
 const cpu=process.cpuUsage(cpuStart),wallMs=performance.now()-wallStart;
 const checksum=(nodeBuffer[0]+nodeBuffer[1]+nodeBuffer[2]+nodeBuffer[3]+nodeBuffer[FRAME_BYTES>>1]+nodeBuffer[FRAME_BYTES-1])>>>0;
 out.ok=out.pixelBuffer.nodeBufferViewNoCopy&&out.frames===trials*framesPerTrial&&checksum!==0;
-out.initMs=round(initMs);out.warmupMs=round(warmupMs);out.drawingMs=summarize(drawTimes);out.drawingCpuMs=round((cpu.user+cpu.system)/1000);out.drawingWallMs=round(wallMs);out.pixelAccessMs=round(pixelAccessMs);out.framesPerSecond=round(out.frames/(wallMs/1000));out.checksum=checksum;out.memory={wasmMemoryBytes:CanvasKit.HEAPU8?.byteLength??null,nodeRssBytes:process.memoryUsage().rss};out.pixelBuffer.sharedArrayBuffer=view.buffer instanceof SharedArrayBuffer;out.pixelBuffer.workerTransferable=view.buffer instanceof ArrayBuffer&&!out.pixelBuffer.sharedArrayBuffer;out.notes=["Drawing occurs directly in CanvasKit-owned WebAssembly memory supplied to MakeRasterDirectSurface.","Buffer.from(ArrayBuffer, byteOffset, length) creates a Node Buffer view without copying pixel bytes.","This first test measures in-process pixel access; it does not yet prove zero-copy transfer from a renderer worker to the FFmpeg process.","Dashboard-like scene uses the repository Inter font, panels, counters, source rows, bars and text."];
+out.initMs=round(initMs);out.warmupMs=round(warmupMs);out.drawingMs=summarize(drawTimes);out.drawingCpuMs=round((cpu.user+cpu.system)/1000);out.drawingWallMs=round(wallMs);out.pixelAccessMs=round(pixelAccessMs);out.framesPerSecond=round(out.frames/(wallMs/1000));out.checksum=checksum;out.memory={wasmMemoryBytes:CanvasKit.HEAPU8?.byteLength??null,nodeRssBytes:process.memoryUsage().rss};out.pixelBuffer.sharedArrayBuffer=view.buffer instanceof SharedArrayBuffer;out.pixelBuffer.workerTransferable=false;out.pixelBuffer.workerTransferNote="Do not transfer the WebAssembly heap ArrayBuffer; it belongs to the live CanvasKit instance.";out.notes=["Drawing occurs directly in CanvasKit-owned WebAssembly memory supplied to MakeRasterDirectSurface.","Buffer.from(ArrayBuffer, byteOffset, length) creates a Node Buffer view without copying pixel bytes.","This first test measures in-process pixel access; it does not yet prove zero-copy transfer from a renderer worker to the FFmpeg process.","Dashboard-like scene uses the repository Inter font, panels, counters, source rows, bars and text."];
 return out;
 }catch(error){out.error=String(error?.stack||error?.message||error).slice(0,2400);out.durationMs=round(performance.now()-started);return out;}
 finally{try{surface?.delete();}catch{}for(const p of paints)try{p.delete();}catch{}try{titleFont?.delete();}catch{}try{bodyFont?.delete();}catch{}try{largeFont?.delete();}catch{}try{typeface?.delete();}catch{}if(CanvasKit&&pixels)try{CanvasKit.Free(pixels);}catch{}}
