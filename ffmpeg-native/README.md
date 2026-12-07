@@ -1,53 +1,81 @@
-# FFmpeg-native dashboard prototype
+# FFmpeg-native dashboard renderer
 
-This is an isolated renderer experiment. It does **not** replace or modify `render.js`, `stream.js`, or the current production routes.
+## Project direction
 
-## Why this is a different capture architecture
+**The target architecture is a dashboard generated directly by FFmpeg.** This is the primary renderer direction for the Lucan/VYStats live dashboard—not another Canvas backend, browser screenshot pipeline, or CDP capture experiment.
 
-The existing renderer draws a complete 1280×720 frame in CanvasKit and exports raw RGBA pixels for every changed frame. This prototype instead asks FFmpeg's own filtergraph to generate the video frame. Node only updates small text files; FFmpeg's `drawtext` filter reloads those values while the video is running. There is no Canvas, browser, screenshot capture, or Node-side full-frame RGBA export in this path.
+The supplied dashboard screenshot is the visual source of truth. The target output is 1280×720 at a stable 10 FPS, preserving the existing layout, typography, neon styling, charts, profile/channel panels, source table, and footer.
 
-## Run a timed benchmark
+## Architecture goal
 
-From the repository root on a machine with FFmpeg built with `drawtext` and `libx264`:
+- FFmpeg owns video-frame generation and encoding.
+- FFmpeg filtergraphs compose the static background, panels, borders, gradients/glows, text, bars, and other supported visual elements.
+- Static artwork is generated or loaded once and reused; it is not redrawn by Node for every frame.
+- Node fetches provider statistics, maintains chart history and live values, and updates small data inputs consumed by FFmpeg.
+- Dynamic text uses FFmpeg drawtext with reloadable text files where suitable.
+- Changing chart data updates only the chart layer/input when necessary; it must not require a Node-side full-frame Canvas render or RGBA export.
+- FFmpeg output feeds the benchmark and, only after validation, the streaming pipeline.
 
-```sh
-node ffmpeg-native/renderer.js --seconds 60
-```
+## Explicitly out of scope as the target renderer
 
-The benchmark runs at a real-time 10 FPS input cadence and reports frames, achieved FPS, FFmpeg CPU usage (when the existing `pidusage` dependency is available), peak FFmpeg RSS, and FFmpeg-reported dropped/duplicated frames.
+Do not continue treating these as the next production-renderer direction:
+- CDP / Chromium screenshot capture.
+- Browser-based frame capture.
+- CanvasKit / WASM Canvas rendering.
+- Skia Canvas or skia-canvas backend swaps.
+- Repeated micro-optimizations to the existing Canvas renderer as the main path forward.
 
-To write an MP4 instead:
+The existing renderer remains available as a baseline and fallback during development. Do not delete or replace its production files until the FFmpeg-native implementation passes the acceptance tests.
 
-```sh
-node ffmpeg-native/renderer.js --seconds 60 --output /tmp/ffmpeg-native-prototype.mp4
-```
+## Acceptance criteria
 
-## Supply live values
+1. Reproduce the supplied dashboard composition at 1280×720 without redesigning it.
+2. Generate video frames inside FFmpeg; no browser screenshots, Canvas rasterization, or Node-side full-frame RGBA exports in the FFmpeg-native path.
+3. Connect real dashboard data from the existing providers and preserve existing live-value semantics.
+4. Run a sustained benchmark on the same Render CPU and memory limits as the current service.
+5. Report achieved FPS, frame timing, dropped/duplicated frames, FFmpeg CPU, process/container memory, and stability over the full test.
+6. Require stable 10 FPS with measurable CPU and memory headroom before considering live RTMPS.
+7. Keep the current production renderer untouched until the new path passes those checks.
 
-Pass a JSON file with any of the keys below. The file is reread every 250 ms and its values are atomically replaced for FFmpeg's `drawtext=textfile=...:reload=1` filters.
+## Current implementation status
 
-```json
-{
-  "lucanSubscribers": "50,548,463",
-  "gainPerSecond": "+1.25",
-  "remaining": "9,451,537",
-  "estimate": "50,548,463",
-  "hourly": "2,990",
-  "daily": "90,880"
-}
-```
+The initial implementation in renderer.js is only a filtergraph throughput/layout skeleton. It represents the direct-FFmpeg direction, but it is **not** the completed dashboard recreation and has not yet been validated on Render.
 
-```sh
-node ffmpeg-native/renderer.js --seconds 60 --data-file ./ffmpeg-native/live-data.json
-```
+It currently has:
+- 1280×720 output at 10 FPS.
+- FFmpeg-generated background, basic panel geometry, and text fields.
+- Reloadable text-file inputs updated by Node.
+- A command-line benchmark that reports frame count, achieved FPS, FFmpeg CPU (when pidusage is available), peak FFmpeg RSS, and FFmpeg-reported frame drops/duplication.
 
-## Current milestone and limitations
+It does not yet have:
+- Pixel-matched neon styling, full chart visuals/history, profile/avatar artwork, or all screenshot details.
+- Integration with the live statistics providers.
+- A hosted preview/benchmark endpoint.
+- A Render deployment or measured sustained benchmark.
 
-- Output is fixed at 1280×720 and 10 FPS.
-- The frame is composed by FFmpeg filters, not a raster canvas.
-- The screenshot's major dashboard regions are represented as an initial filtergraph layout.
-- This is an architecture/throughput prototype, **not yet a pixel-perfect reproduction** of the supplied dashboard screenshot.
-- The current graph marks are prototype values; live chart-history integration, avatar/logo image layers, exact neon effects, music, and RTMPS are intentionally not connected yet.
-- Do not enable production streaming from this prototype. First run a sustained benchmark on the same Render CPU/memory quota and compare its actual frame timing and CPU/RSS against the existing renderer.
+## Local benchmark
 
-The prototype is intentionally standalone so a failed experiment cannot interrupt the current dashboard.
+From the repository root, with FFmpeg built with drawtext and libx264:
+
+    node ffmpeg-native/renderer.js --seconds 60
+
+To write an MP4:
+
+    node ffmpeg-native/renderer.js --seconds 60 --output /tmp/ffmpeg-native-dashboard.mp4
+
+To supply dynamic values from JSON:
+
+    node ffmpeg-native/renderer.js --seconds 60 --data-file ./ffmpeg-native/live-data.json
+
+The data file is reread periodically and its values are atomically written to the text inputs used by FFmpeg.
+
+## Next implementation milestones
+
+1. Complete the screenshot-matched FFmpeg filtergraph and artwork/layer composition.
+2. Generate a PNG preview from the exact FFmpeg composition so the visual result can be inspected.
+3. Add a dedicated preview route and sustained benchmark route, isolated from production routes.
+4. Connect live provider data and chart history through Node-managed inputs.
+5. Benchmark on the same Render resource limits; tune only from measured FFmpeg filter/encoding bottlenecks.
+6. Integrate RTMPS only after the sustained benchmark meets the acceptance criteria.
+
+**The goal is direct FFmpeg frame generation.** The other capture/rendering approaches are no longer the direction for this project.
