@@ -1,0 +1,84 @@
+"use strict";
+const fs=require("node:fs");
+const http=require("node:http");
+const path=require("node:path");
+const {chromium}=require("playwright");
+const canvasKitEntry=require.resolve("canvaskit-wasm");
+const canvasKitDir=path.dirname(canvasKitEntry);
+const canvasKitJs=fs.existsSync(path.join(canvasKitDir,"canvaskit.js"))?path.join(canvasKitDir,"canvaskit.js"):canvasKitEntry;
+const canvasKitWasm=path.join(canvasKitDir,"canvaskit.wasm");
+const HTML=`<!doctype html><html><head><meta charset="utf-8"><title>Browser canvas capture probe</title></head><body><canvas id="dashboard" width="1280" height="720"></canvas><script>
+window.startCaptureProbe=async()=>{
+ const result={ok:false,canvasKitVersion:null,captureStreamSupported:typeof HTMLCanvasElement.prototype.captureStream==="function",mediaRecorderSupported:typeof MediaRecorder!=="undefined",width:1280,height:720,targetFps:10,chunkCount:0,totalBytes:0,mimeType:null,error:null};
+ try{
+  if(!result.captureStreamSupported)throw Error("HTMLCanvasElement.captureStream is unavailable");
+  if(!result.mediaRecorderSupported)throw Error("MediaRecorder is unavailable");
+  const kit=await CanvasKitInit({locateFile:file=>"/"+file});
+  result.canvasKitVersion=kit.version||"unknown";
+  const element=document.getElementById("dashboard");
+  const surface=kit.MakeCanvasSurface(element);
+  if(!surface)throw Error("CanvasKit.MakeCanvasSurface could not create a surface for the HTML canvas");
+  const canvas=surface.getCanvas(),paint=new kit.Paint();
+  paint.setAntiAlias(true);
+  const stream=element.captureStream(10),track=stream.getVideoTracks()[0];
+  result.trackSettings=track?.getSettings?.()||null;
+  result.mimeType=["video/webm;codecs=vp8","video/webm"].find(type=>MediaRecorder.isTypeSupported(type))||"";
+  if(!result.mimeType)throw Error("No supported WebM MediaRecorder MIME type");
+  const recorder=new MediaRecorder(stream,{mimeType:result.mimeType,videoBitsPerSecond:800000});
+  const started=performance.now();
+  recorder.ondataavailable=event=>{if(event.data&&event.data.size){result.chunkCount++;result.totalBytes+=event.data.size;}};
+  const draw=()=>{canvas.clear(kit.Color4f(0.012,0.02,0.055,1));const t=performance.now()/1000;paint.setColor(kit.Color4f(.15+.1*Math.sin(t),.55,.95,1));canvas.drawRect(kit.LTRBRect(60,60,1220,660),paint);paint.setColor(kit.WHITE);canvas.drawCircle(640+Math.sin(t)*300,360,55,paint);surface.flush();};
+  draw();
+  const timer=setInterval(draw,100);
+  recorder.start(250);
+  await new Promise(resolve=>setTimeout(resolve,2500));
+  await new Promise(resolve=>{recorder.addEventListener("stop",resolve,{once:true});recorder.stop();});
+  clearInterval(timer);
+  result.durationMs=Math.round(performance.now()-started);
+  result.trackState=track?.readyState||null;
+  result.ok=result.chunkCount>0&&result.totalBytes>0;
+  if(!result.ok)result.error="MediaRecorder completed but produced no video data";
+  track?.stop();
+  stream.getTracks().forEach(item=>item.stop());
+  paint.delete();
+  surface.delete();
+ }catch(error){result.error=String(error?.stack||error?.message||error);}
+ window.__captureProbeResult=result;
+ return result;
+};
+</script></body></html>`;
+async function runBrowserCaptureProbe(){
+ if(!fs.existsSync(canvasKitWasm))throw Error("CanvasKit WASM file not found: "+canvasKitWasm);
+ const server=http.createServer((req,res)=>{
+  const file=req.url==="/canvaskit.js"?canvasKitJs:req.url==="/canvaskit.wasm"?canvasKitWasm:null;
+  if(req.url==="/"){res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store"});return res.end(HTML);}
+  if(!file){res.writeHead(404);return res.end("Not found");}
+  res.writeHead(200,{"content-type":req.url.endsWith(".wasm")?"application/wasm":"text/javascript","cache-control":"no-store"});
+  fs.createReadStream(file).pipe(res);
+ });
+ await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve);});
+ let browser=null;
+ try{
+  browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--use-gl=swiftshader","--enable-webgl","--ignore-gpu-blocklist"]});
+  const page=await browser.newPage();
+  const errors=[];
+  page.on("pageerror",error=>errors.push(String(error.message||error)));
+  const origin="http://127.0.0.1:"+server.address().port;
+  await page.goto(origin+"/",{waitUntil:"load",timeout:15000});
+  await page.addScriptTag({url:origin+"/canvaskit.js"});
+  const result=await page.evaluate(()=>window.startCaptureProbe());
+  if(errors.length)result.pageErrors=errors;
+  return result;
+ }finally{
+  if(browser)await browser.close().catch(()=>{});
+  await new Promise(resolve=>server.close(resolve));
+ }
+}
+function attach(app,authorize){
+ app.get("/api/browser-capture/probe",authorize,async(req,res)=>{
+  res.set("Cache-Control","no-store");
+  try{const result=await runBrowserCaptureProbe();console.log("[BROWSER-CAPTURE-PROBE] "+JSON.stringify(result));res.status(result.ok?200:500).json(result);}
+  catch(error){const result={ok:false,error:String(error?.stack||error?.message||error)};console.error("[BROWSER-CAPTURE-PROBE] "+result.error);res.status(500).json(result);}
+ });
+}
+module.exports={attach,runBrowserCaptureProbe};
