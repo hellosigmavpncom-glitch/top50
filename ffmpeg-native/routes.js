@@ -35,8 +35,8 @@ function attach(app,controlAuth,getData,getStreamStatus){
   let child;
   try{
    renderer.writeData(dashboardData(getData()));
-   const filter=renderer.buildFilter();
-   child=spawn(ffmpeg,["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=0x030713:s=1280x720:r=1","-vf",filter,"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"],{stdio:["ignore","pipe","pipe"]});
+   const filter=renderer.buildFilter(),background=renderer.ensureBackground();
+   child=spawn(ffmpeg,["-hide_banner","-loglevel","error","-i",background,"-vf",filter,"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"],{stdio:["ignore","pipe","pipe"]});
    const chunks=[];let stderr="";
    child.stdout.on("data",b=>chunks.push(b));
    child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-5000);});
