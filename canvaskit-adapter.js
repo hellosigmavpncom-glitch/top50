@@ -87,7 +87,9 @@ class Canvas{
     const slot=this._frameSlots[this._frameSlot],bytes=this.width*this.height*4;
     this._surface.flush();
     const info={width:this.width,height:this.height,colorType:CanvasKit.ColorType.RGBA_8888,alphaType:CanvasKit.AlphaType.Unpremul,colorSpace:CanvasKit.ColorSpace.SRGB};
-    const surfaceCanvas=this._surface.getCanvas();\n    if(!surfaceCanvas||typeof surfaceCanvas.readPixels!=="function")throw Error("CanvasKit Surface.getCanvas() did not return a readable SkCanvas");\n    const pixels=surfaceCanvas.readPixels(0,0,info,slot,this.stride);
+    const surfaceCanvas=this._surface.getCanvas();
+    if(!surfaceCanvas||typeof surfaceCanvas.readPixels!=="function")throw Error("CanvasKit Surface.getCanvas() did not return a readable SkCanvas");
+    const pixels=surfaceCanvas.readPixels(0,0,info,slot,this.stride);
     if(!pixels)throw Error("CanvasKit Surface.readPixels failed for the preallocated RGBA frame buffer");
     const view=slot.toTypedArray();
     if(!(view instanceof Uint8Array)||view.byteLength<bytes)throw Error("CanvasKit WASM frame view is invalid");
