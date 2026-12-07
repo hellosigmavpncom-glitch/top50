@@ -2,7 +2,6 @@
 const fs=require("node:fs");
 const http=require("node:http");
 const path=require("node:path");
-const {chromium}=require("playwright");
 const canvasKitEntry=require.resolve("canvaskit-wasm");
 const canvasKitDir=path.dirname(canvasKitEntry);
 const canvasKitJs=fs.existsSync(path.join(canvasKitDir,"canvaskit.js"))?path.join(canvasKitDir,"canvaskit.js"):canvasKitEntry;
@@ -48,6 +47,8 @@ window.startCaptureProbe=async()=>{
 };
 </script></body></html>`;
 async function runBrowserCaptureProbe(){
+ let chromium;
+ try{({chromium}=require("playwright"));}catch(error){if(error?.code==="MODULE_NOT_FOUND"&&String(error.message).includes("playwright"))throw Error("Browser capture probe unavailable: Playwright was removed by the Render build command. The production service does not require Playwright.");throw error;}
  if(!fs.existsSync(canvasKitWasm))throw Error("CanvasKit WASM file not found: "+canvasKitWasm);
  const server=http.createServer((req,res)=>{
   const file=req.url==="/canvaskit.js"?canvasKitJs:req.url==="/canvaskit.wasm"?canvasKitWasm:null;
