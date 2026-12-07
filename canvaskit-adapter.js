@@ -32,9 +32,9 @@ function patchContext(ctx,owner){
     const start=textAlign==="center"?x-measured/2:textAlign==="right"?x-measured:x;
     const limit=Number(maxWidth);
     const scale=Number.isFinite(limit)&&limit>0&&measured>limit&&measured>0?limit/measured:1;
-    if(start===x&&scale===1){native(text,x,y);return;}
+    if(start===x&&scale===1){invalidate();native(text,x,y);return;}
     ctx.save();
-    try{ctx.translate(start,0);if(scale!==1)ctx.scale(scale,1);native(text,0,y);}finally{ctx.restore();}
+    try{ctx.translate(start,0);if(scale!==1)ctx.scale(scale,1);invalidate();native(text,0,y);}finally{ctx.restore();}
   };
   ctx.fillText=(text,x,y,maxWidth)=>drawAligned(nativeFillText,text,x,y,maxWidth);
   ctx.strokeText=(text,x,y,maxWidth)=>drawAligned(nativeStrokeText,text,x,y,maxWidth);
@@ -42,6 +42,7 @@ function patchContext(ctx,owner){
     const sourceSurface=getSurface(source),sourceOwner=sourceSurface?surfaceOwners.get(sourceSurface):null;
     let image=source;
     if(sourceOwner)image=sourceOwner.getSnapshot();
+    if(sourceOwner===owner){try{return nativeDrawImage(image,...args);}finally{invalidate();}}
     invalidate();
     return nativeDrawImage(image,...args);
   };
