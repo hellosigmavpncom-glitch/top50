@@ -81,7 +81,7 @@ function ensureBackground(){
  if(!fs.existsSync(TEMPLATE_FILE))throw Error("Screenshot template missing: "+TEMPLATE_FILE+"; run ffmpeg-native/template/build-template.js during the Render build.");
  if(!fs.existsSync(CLEAN_TEMPLATE_FILE))throw Error("Clean screenshot template missing: "+CLEAN_TEMPLATE_FILE+"; run the updated ffmpeg-native/template/build-template.js during the Render build.");
  if(!fs.existsSync(MASK_FILE))throw Error("Screenshot mask missing: "+MASK_FILE+"; run ffmpeg-native/template/build-template.js during the Render build.");
- backgroundReady=true;return TEMPLATE_FILE;
+ backgroundReady=true;return CLEAN_TEMPLATE_FILE;
 }
 function writeData(data){
  fs.mkdirSync(DATA_DIR,{recursive:true});
