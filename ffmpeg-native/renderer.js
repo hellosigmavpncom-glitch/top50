@@ -41,7 +41,7 @@ function buildFilter(){
  // LUCAN PROFILE CARD
  ico("crown",166,88,29,"#36baff",40);add("profileName",166,116,22,"#ffffff",126,true);ico("verifiedLucan",286,144,25,"#168cff",29);
  add("profileHandle",166,174,13,"#d8e5ff",158,false);
- for(let i=1;i<=5;i++)add("descriptionLine"+i,166,195+(i-1)*14,12,"#ffffff",158,true);
+ for(let i=1;i<=5;i++)add("descriptionLine"+i,166,195+(i-1)*14,13,"#ffffff",158,true);
  add("roadBadge",166,265,12,"#ffffff",158,true,"center");
  // MY CHANNEL HEADER + CARD
  ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
