@@ -36,12 +36,11 @@ function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
  const f=[],add=(k,x,y,s,c,w,b=true,a="left")=>f.push(text(k,x,y,s,c,w,b,a)),ico=(k,x,y,s,c,w=40)=>f.push(glyph(k,x,y,s,c,w));
  // HEADER
- add("headingName",18,17,32,"#f0f3ff",258,true);ico("youtubeMark",276,14,32,"#a000ff",40);add("headingDivider",320,16,32,"#c084fc",26,true);add("headingGoal",354,17,32,"#a000ff",300,true);
- ico("liveDot",1149,14,30,"#ff315c",32);add("live",1181,19,27,"#ff4267",82,true);
+ add("headingName",18,17,32,"#f0f3ff",258,true);add("headingDivider",286,16,32,"#c084fc",26,true);add("headingGoal",320,17,32,"#a000ff",330,true);
  // LUCAN PROFILE CARD
  ico("crown",200,91,24,"#36baff",34);add("profileName",200,103,19,"#ffffff",115,true);ico("verifiedLucan",313,129,21,"#168cff",24);
  add("profileHandle",200,151,12,"#d8e5ff",128,false);
- for(let i=1;i<=5;i++)add("descriptionLine"+i,200,171+(i-1)*13,12,"#ffffff",128,true);
+ for(let i=1;i<=5;i++)add("descriptionLine"+i,200,171+(i-1)*12,10,"#e8e5ff",132,true);
  f.push("drawbox=x=51:y=256:w=245:h=42:color=0x7d2cff@0.22:t=fill","drawbox=x=55:y=259:w=237:h=36:color=0xb45cff@0.98:t=2","drawbox=x=58:y=262:w=231:h=30:color=0x160b27@0.99:t=fill","drawbox=x=61:y=263:w=225:h=2:color=0xe0a0ff@0.95:t=fill","drawbox=x=61:y=289:w=225:h=2:color=0x7d35ff@0.98:t=fill");ico("roadIcon",96,265,20,"#a000ff",26);add("roadBadge",126,267,16,"#ffffff",132,true,"center");
  // MY CHANNEL HEADER + CARD
  f.push("drawbox=x=8:y=272:w=15:h=26:color=0xff174d@0.52:t=fill","drawbox=x=12:y=260:w=12:h=35:color=0xff315c@0.92:t=fill","drawbox=x=14:y=267:w=9:h=27:color=0xff6a1b@0.99:t=fill","drawbox=x=16:y=274:w=6:h=19:color=0xffb52b@0.99:t=fill","drawbox=x=18:y=281:w=4:h=11:color=0xffffc2@0.99:t=fill","drawbox=x=24:y=256:w=17:h=40:color=0xff174d@0.58:t=fill","drawbox=x=28:y=250:w=13:h=44:color=0xff315c@0.94:t=fill","drawbox=x=30:y=258:w=10:h=36:color=0xff6a1b@0.99:t=fill","drawbox=x=32:y=267:w=7:h=26:color=0xffb52b@0.99:t=fill","drawbox=x=34:y=277:w=4:h=15:color=0xffffc2@0.99:t=fill","drawbox=x=41:y=266:w=15:h=30:color=0xff174d@0.52:t=fill","drawbox=x=44:y=260:w=11:h=35:color=0xff315c@0.92:t=fill","drawbox=x=46:y=268:w=8:h=26:color=0xff6a1b@0.99:t=fill","drawbox=x=48:y=277:w=5:h=15:color=0xffffc2@0.99:t=fill");ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
