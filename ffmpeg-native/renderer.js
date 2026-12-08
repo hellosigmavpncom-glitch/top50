@@ -65,7 +65,7 @@ function buildFilter(){
  add("profileName",194,116,25,"#ffffff",130,true);
  add("verifiedLucan",290,140,17,"#38b6ff",22,true);
  add("profileHandle",194,176,15,"#b8c9f0",180,false);
- for(let i=0;i<3;i++)add("descriptionLine"+(i+1),194,201+i*14,13,"#d4def5",132,false);
+ for(let i=0;i<3;i++)add("descriptionLine"+(i+1),194,198+i*16,17,"#ffffff",132,true);
  add("roadBadge",194,250,12,"#ffffff",130,true,"center");
  add("mineName",170,344,22,"#ffffff",115,true);
  add("verifiedMine",286,347,16,"#38b6ff",22,true);
