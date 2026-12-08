@@ -4,17 +4,17 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
-const BG_VERSION="dashboard-background-full-reference-v8";
+const BG_VERSION="dashboard-background-full-reference-v9-geometry-inter";
 const BG_FILE=path.join(os.tmpdir(),"ffmpeg-native-"+crypto.createHash("sha1").update(BG_VERSION).digest("hex").slice(0,12)+".png");
-const font=process.env.FFMPEG_FONT||"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
-const boldFont=process.env.FFMPEG_BOLD_FONT||"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+const font=process.env.FFMPEG_FONT||path.join(ROOT,"..","node_modules","@fontsource","inter","files","inter-latin-400-normal.woff2");
+const boldFont=process.env.FFMPEG_BOLD_FONT||path.join(ROOT,"..","node_modules","@fontsource","inter","files","inter-latin-900-normal.woff2");
 const sample={heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"● LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS (LINEAR ESTIMATE)",descriptionLine1:"Jesus loves you! I hope",descriptionLine2:"to make you happy with",descriptionLine3:"every video!",roadBadge:"ROAD TO 60M",hourlyLabel:"HOURLY GAIN",dailyLabel:"DAILY GAIN",liveAverageLabel:"LIVE AVERAGE",progressLabel:"SUBSCRIBERS LEFT",gainLabel:"SUBSCRIBERS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING TO 60M",sourceTitle:"DATA SOURCES",connected:"● CONNECTED",sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",profileName:"Lucan Pevidor",profileHandle:"@LucanPevidor",channelTitle:"MY CHANNEL",mineName:"VYStats",mineHandle:"@vystatsyt",lucanSubscribers:"51,999,092,776",gainPerSecond:"0.493",remaining:"8,000,907,224",estimate:"51,999,092,776",hourly:"2,990",daily:"90,880",hourlyFwt:"2,990",dailyFwt:"90,880",progressPercent:"85.1%",gainPerMinute:"75/min",mineSubscribers:"217",mineViews:"99",mineVideos:"1",mineApiSubscribers:"217",mineApiViews:"99",mineApiVideos:"1",sourceEstSubscribers:"51,999,092",sourceApiSubscribers:"51,900,000",freeEstSubscribers:"51,937,442",freeApiSubscribers:"51,900,000",sourceEstViews:"18,695,771,928",sourceApiViews:"0",freeEstViews:"0",freeApiViews:"18,695,771,928",sourceEstVideos:"0",sourceApiVideos:"2,555",freeEstVideos:"0",freeApiVideos:"2,555",updated:"UPDATED 10:40:23 PM",growth:"0.493 / sec",connected:"● CONNECTED",youtubeMark:"▶",verifiedLucan:"✓",verifiedMine:"✓",crown:"♛",channelCrown:"♛",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"◴",providerStatus:"● LIVE · BOTH PROVIDERS",estimateLabel:"LINEAR ESTIMATE",perMinute:"75/min",perHour:"4,486/hour",perDay:"107,662/day"};
 const fields=Object.keys(sample),lastValues=new Map();
 let filterCache=null,backgroundReady=false,lastProgressValue=null;
 const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/g,"\\'").replace(/,/g,"\\,").replace(/%/g,"\\%");
 const box=(x,y,w,h,color,t=0)=>"drawbox=x="+x+":y="+y+":w="+w+":h="+h+":color="+color+":t="+(t||"fill");
-function fitSize(value,maxWidth,preferred,min=15){const len=Math.max(1,String(value??"").length);return Math.max(min,Math.min(preferred,Math.floor(maxWidth/(len*.76))));}
-function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){const file=path.join(DATA_DIR,key+".txt"),fontfile=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x);return "drawtext=fontfile='"+esc(fontfile)+"':textfile='"+esc(file)+"':reload=1:expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":line_spacing=3:fix_bounds=1";}
+function fitSize(value,maxWidth,preferred,min=15){const len=Math.max(1,String(value??"").length);return Math.max(min,Math.min(preferred,Math.floor(maxWidth/(len*.66))));}
+function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){const file=path.join(DATA_DIR,key+".txt"),fontfile=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x);return "drawtext=fontfile='"+esc(fontfile)+"':textfile='"+esc(file)+"':reload=1:expansion=none:x="+px+":y="+y+":fontsize="+Math.round(size*1.2)+":fontcolor="+color+":line_spacing=3:fix_bounds=1";}
 function panelGlow(f,x,y,w,h,accent){
  // Layered translucent strokes approximate the reference's neon bloom without per-frame raster work.
  f.push(box(x-5,y-5,w+10,h+10,accent+"@0.035",5),box(x-3,y-3,w+6,h+6,accent+"@0.07",3),box(x-1,y-1,w+2,h+2,accent+"@0.18",2));
@@ -22,20 +22,20 @@ function panelGlow(f,x,y,w,h,accent){
 }
 function backgroundFilter(){
  const f=[box(0,0,W,H,"0x020513"),box(0,0,W,69,"0x05091c"),box(0,67,W,2,"0x253c82@0.9")];
- panelGlow(f,10,72,328,216,"0x9b28ff");panelGlow(f,10,296,328,184,"0x168dff");panelGlow(f,345,72,327,410,"0x168dff");panelGlow(f,680,72,278,410,"0x168dff");panelGlow(f,968,72,284,410,"0xa020ff");panelGlow(f,10,492,1242,162,"0x6c27ff");
- f.push(box(25,90,300,2,"0x9b28ff@0.65"),box(359,92,299,2,"0x00cfff@0.85"),box(694,92,250,2,"0x00cfff@0.75"),box(982,92,256,2,"0xa020ff@0.85"));
+ panelGlow(f,5,65,333,230,"0x9b28ff");panelGlow(f,10,296,328,184,"0x168dff");panelGlow(f,347,70,335,416,"0x168dff");panelGlow(f,687,68,289,421,"0x168dff");panelGlow(f,981,68,296,421,"0xa020ff");panelGlow(f,10,492,1242,162,"0x6c27ff");
+ f.push(box(20,83,300,2,"0x9b28ff@0.65"),box(361,90,299,2,"0x00cfff@0.85"),box(702,88,250,2,"0x00cfff@0.75"),box(995,88,256,2,"0xa020ff@0.85"));
  // Profile framing and MY CHANNEL title divider.
- f.push(box(29,112,152,152,"0x00dfff@0.95",3),box(33,116,144,144,"0x9b28ff@0.95",3),box(224,309,191,2,"0x9b28ff@0.95"),box(115,345,84,84,"0x00cfff@0.9",3),box(119,349,76,76,"0x8b22ff@0.95",2));
+ f.push(box(24,105,152,152,"0x00dfff@0.95",3),box(28,109,144,144,"0x9b28ff@0.95",3),box(224,309,191,2,"0x9b28ff@0.95"),box(115,345,84,84,"0x00cfff@0.9",3),box(119,349,76,76,"0x8b22ff@0.95",2));
  // Detailed cyan subscriber trend with glow points and vertical guides.
- const pts=[[365,291],[410,272],[455,258],[500,250],[545,237],[590,224],[635,210],[654,203]];
+ const pts=[[367,289],[412,270],[457,256],[502,248],[547,235],[592,222],[637,208],[656,201]];
  for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1];for(let j=0;j<xx-x;j+=2)f.push(box(x+j,Math.round(y+(yy-y)*j/(xx-x)),2,3,"0x00eaff@0.95"));}
  for(const [x,y] of pts.slice(1)){f.push(box(x-3,y-3,7,7,"0x00f5ff",7),box(x-1,y-1,3,3,"0xffffff",3));}
- const bars=[24,32,40,48,58,68,44,52,60,70,80,58,66,88];for(let i=0;i<bars.length;i++){const x=692+i*17,h=bars[i];f.push(box(x,360-h,12,h,"0x8a20ff@0.95"),box(x,360-h,12,2,"0xe34cff@0.95"));}
- f.push(box(362,368,292,2,"0x4057a8@0.85"),box(694,370,250,2,"0x9b28ff@0.8"),box(982,370,256,2,"0x9b28ff@0.8"));
+ const bars=[24,32,40,48,58,68,44,52,60,70,80,58,66,88];for(let i=0;i<bars.length;i++){const x=699+i*17,h=bars[i];f.push(box(x,356-h,12,h,"0x8a20ff@0.95"),box(x,360-h,12,2,"0xe34cff@0.95"));}
+ f.push(box(364,366,292,2,"0x4057a8@0.85"),box(701,366,250,2,"0x9b28ff@0.8"),box(995,366,256,2,"0x9b28ff@0.8"));
  // Three aligned estimate/hourly/daily columns.
- f.push(box(617,402,1,67,"0x30427d@0.8"),box(752,402,1,67,"0x30427d@0.8"));
+ f.push(box(619,400,1,67,"0x30427d@0.8"),box(754,400,1,67,"0x30427d@0.8"));
  // Capsule progress track and rounded neon action buttons.
- f.push(box(987,300,246,16,"0x142b64",8),box(704,407,238,49,"0x27006f",22),box(706,409,234,45,"0xa72bff@0.95",20),box(710,413,226,37,"0x100b3a",17),box(988,426,246,43,"0x27006f",20),box(990,428,242,39,"0xa72bff@0.95",18),box(994,432,234,31,"0x100b3a",14),box(192,235,132,31,"0x3c087c",15),box(194,237,128,27,"0x9a24ff@0.9",13),box(197,240,122,21,"0x26045a",10));
+ f.push(box(1000,296,246,16,"0x142b64",8),box(711,403,238,49,"0x27006f",22),box(713,405,234,45,"0xa72bff@0.95",20),box(717,409,226,37,"0x100b3a",17),box(1001,422,246,43,"0x27006f",20),box(1003,424,242,39,"0xa72bff@0.95",18),box(1007,428,234,31,"0x100b3a",14),box(187,228,132,31,"0x3c087c",15),box(189,230,128,27,"0x9a24ff@0.9",13),box(192,233,122,21,"0x26045a",10));
  // Source table rules and column divisions.
  f.push(box(145,526,278,30,"0x081b48",10),box(465,526,278,30,"0x081b48",10),box(725,526,278,30,"0x081b48",10),box(1035,526,205,30,"0x081b48",10),box(20,524,1222,1,"0x3c55a0@0.75"),box(20,560,1222,1,"0x26386c@0.65"),box(20,596,1222,1,"0x26386c@0.65"),box(20,632,1222,1,"0x26386c@0.65"),box(450,526,1,116,"0x30427d@0.55"),box(710,526,1,116,"0x30427d@0.55"),box(1020,526,1,116,"0x30427d@0.55"));
  return f.join(",");
@@ -44,15 +44,15 @@ function buildFilter(){
  if(filterCache)return filterCache;
  const f=[],live=(key,fallback)=>lastValues.get(key)||fallback,sub=live("lucanSubscribers",sample.lucanSubscribers),gain=live("gainPerSecond",sample.gainPerSecond),remain=live("remaining",sample.remaining);
  const progress=Math.max(0,Math.min(100,Number(String(live("progressPercent",sample.progressPercent)).replace("%",""))||0)),pw=Math.round(242*progress/100);
- if(pw)f.push(box(989,303,pw,10,"0x8b20ff",8),box(989,303,Math.round(pw*.58),10,"0x00bfff@0.98",8));
+ if(pw)f.push(box(1002,299,pw,10,"0x8b20ff",8),box(1002,299,Math.round(pw*.58),10,"0x00bfff@0.98",8));
  f.push(text("youtubeMark",20,19,25,"#ffffff",52),text("heading",82,13,36,"#f5f7ff",850),text("live",1155,17,27,"#ff4267",110));
- f.push(text("crown",244,88,27,"#35c8ff",40),text("profileName",198,119,fitSize(live("profileName",sample.profileName),130,24,16),"#f5f7ff",130),text("verifiedLucan",320,121,16,"#00bfff",24),text("profileHandle",198,153,15,"#d4dcff",132,false),text("descriptionLine1",198,181,11,"#e4ebff",132,false),text("descriptionLine2",198,196,11,"#e4ebff",132,false),text("descriptionLine3",198,211,11,"#e4ebff",132,false),text("roadBadge",198,244,14,"#ffffff",132));
+ f.push(text("crown",239,81,27,"#35c8ff",40),text("profileName",193,112,fitSize(live("profileName",sample.profileName),130,24,16),"#f5f7ff",130),text("verifiedLucan",315,114,16,"#00bfff",24),text("profileHandle",193,146,15,"#d4dcff",132,false),text("descriptionLine1",193,174,11,"#e4ebff",132,false),text("descriptionLine2",193,189,11,"#e4ebff",132,false),text("descriptionLine3",193,204,11,"#e4ebff",132,false),text("roadBadge",193,237,14,"#ffffff",132));
  f.push(text("channelCrown",22,301,25,"#ffcf32",34),text("channelTitle",58,305,22,"#f5f7ff",180),text("mineName",207,354,24,"#f5f7ff",125),text("verifiedMine",333,355,16,"#00bfff",24),text("mineHandle",207,384,15,"#d4dcff",125,false));
  f.push(text("channelSubscribersLabel",28,414,12,"#d4dcff",90,false),text("channelViewsLabel",156,414,12,"#d4dcff",75,false),text("channelVideosLabel",278,414,12,"#d4dcff",75,false),text("channelEstLabel",25,443,12,"#d4dcff",45,false),text("channelApiLabel",25,469,12,"#d4dcff",45,false),text("mineSubscribers",82,440,16,"#ffffff",52),text("mineViews",174,440,16,"#ffffff",52),text("mineVideos",274,440,16,"#ffffff",42),text("mineApiSubscribers",82,466,16,"#ffffff",52),text("mineApiViews",174,466,16,"#ffffff",52),text("mineApiVideos",274,466,16,"#ffffff",42));
- f.push(text("trendIcon",365,116,27,"#00eaff",40),text("mainLabel",360,96,12,"#eaf0ff",295,false,"center"),text("lucanSubscribers",365,185,fitSize(sub,290,49,28),"#ffffff",290,true,"center"));
+ f.push(text("trendIcon",367,114,27,"#00eaff",40),text("mainLabel",362,94,12,"#eaf0ff",295,false,"center"),text("lucanSubscribers",367,183,fitSize(sub,300,49,28),"#ffffff",300,true,"center"));
  f.push(text("estimateLabel",365,405,13,"#e4e9ff",120,false,"center"),text("estimate",365,432,20,"#20f3cf",120,true,"center"),text("hourlyLabel",620,405,13,"#e4e9ff",125,false,"center"),text("hourly",620,432,20,"#20f3cf",125,true,"center"),text("dailyLabel",755,405,13,"#e4e9ff",125,false,"center"),text("daily",755,432,20,"#20f3cf",125,true,"center"));
- f.push(text("bolt",695,116,30,"#00dfff",38),text("gainLabel",694,96,14,"#eaf0ff",250,false,"center"),text("gainPerSecond",696,185,fitSize(gain,250,58,30),"#ffffff",250,true,"center"),text("pulseIcon",724,418,26,"#c77bff",42),text("liveAverageLabel",770,419,20,"#d9c1ff",160),text("gainPerMinute",770,445,15,"#f5f7ff",160,false));
- f.push(text("flagIcon",982,113,28,"#e4e9ff",42),text("remainingLabel",982,96,12,"#eaf0ff",256,false,"center"),text("remaining",982,185,fitSize(remain,260,47,27),"#ffffff",260,true,"center"),text("progressPercent",1190,300,18,"#ffffff",58),text("targetIcon",1008,418,23,"#d9c1ff",38),text("progressLabel",1048,420,19,"#d9c1ff",180));
+ f.push(text("bolt",702,112,30,"#00dfff",38),text("gainLabel",701,92,14,"#eaf0ff",250,false,"center"),text("gainPerSecond",703,181,fitSize(gain,260,58,30),"#ffffff",260,true,"center"),text("pulseIcon",731,414,26,"#c77bff",42),text("liveAverageLabel",777,415,20,"#d9c1ff",160),text("gainPerMinute",777,441,15,"#f5f7ff",160,false));
+ f.push(text("flagIcon",995,109,28,"#e4e9ff",42),text("remainingLabel",995,92,12,"#eaf0ff",256,false,"center"),text("remaining",995,181,fitSize(remain,270,47,27),"#ffffff",270,true,"center"),text("progressPercent",1203,296,18,"#ffffff",58),text("targetIcon",1021,414,23,"#d9c1ff",38),text("progressLabel",1061,416,19,"#d9c1ff",180));
  f.push(text("databaseIcon",22,499,23,"#54dfff",34),text("sourceTitle",60,499,24,"#ffffff",250),text("providerStatus",1050,500,16,"#20f3cf",185));
  f.push(text("sourceEstHeader",148,535,16,"#ffffff",275,false,"center"),text("sourceApiHeader",465,535,16,"#ffffff",275,false,"center"),text("freeEstHeader",725,535,16,"#ffffff",275,false,"center"),text("freeApiHeader",1035,535,15,"#ffffff",205,false,"center"));
  const keys=["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"],xs=[148,465,725,1035],ys=[566,602,638];
@@ -83,8 +83,8 @@ async function run(){
  if(args.dataFile)dataTimer=setInterval(()=>{try{data={...data,...JSON.parse(fs.readFileSync(args.dataFile,"utf8"))};writeData(data);}catch(e){console.error("[FFMPEG-NATIVE] data update: "+e.message);}},250);
  const bg=ensureBackground(),output=args.output?path.resolve(args.output):"NUL",isNull=!args.output;
  const argsFF=["-hide_banner","-loglevel","error","-loop","1","-framerate",String(FPS),"-i",bg],chain=[];let nextInput=1;
- for(const [file,label,size,radius,x,y] of [[args.lucanAvatar,"lucan",160,78,25,112],[args.mineAvatar,"mine",80,38,119,345]]){if(!file||!fs.existsSync(file))continue;argsFF.push("-loop","1","-framerate",String(FPS),"-i",file);const input=nextInput++;chain.push("["+input+":v]scale="+size+":"+size+":force_original_aspect_ratio=increase,crop="+size+":"+size+",format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),"+(radius*radius)+"),255,0)'["+label+"]");}
- let base="[0:v]";for(const label of ["lucan","mine"]){if(chain.some(s=>s.endsWith("["+label+"]"))){const out="base"+(label==="lucan"?"1":"2");chain.push(base+"["+label+"]overlay="+(label==="lucan"?"25:112":"119:345")+"["+out+"]");base="["+out+"]";}}
+ for(const [file,label,size,radius,x,y] of [[args.lucanAvatar,"lucan",160,78,20,105],[args.mineAvatar,"mine",80,38,119,345]]){if(!file||!fs.existsSync(file))continue;argsFF.push("-loop","1","-framerate",String(FPS),"-i",file);const input=nextInput++;chain.push("["+input+":v]scale="+size+":"+size+":force_original_aspect_ratio=increase,crop="+size+":"+size+",format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),"+(radius*radius)+"),255,0)'["+label+"]");}
+ let base="[0:v]";for(const label of ["lucan","mine"]){if(chain.some(s=>s.endsWith("["+label+"]"))){const out="base"+(label==="lucan"?"1":"2");chain.push(base+"["+label+"]overlay="+(label==="lucan"?"20:105":"119:345")+"["+out+"]");base="["+out+"]";}}
  chain.push(base+buildFilter()+"[vout]");argsFF.push("-filter_complex",chain.join(";"),"-map","[vout]","-t",String(args.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats");
  if(isNull)argsFF.push("-f","null","-");else argsFF.push("-y",output);
  console.log("[FFMPEG-NATIVE] Cached background + dynamic FFmpeg overlays | "+W+"x"+H+" @ "+FPS+" FPS | "+args.seconds+"s");
