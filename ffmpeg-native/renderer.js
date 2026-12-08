@@ -4,7 +4,7 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
-const BG_VERSION="dashboard-original-renderjs-geometry-v11";
+const BG_VERSION="dashboard-original-renderjs-soul-restoration-v12";
 const BG_FILE=path.join(os.tmpdir(),"ffmpeg-native-"+crypto.createHash("sha1").update(BG_VERSION).digest("hex").slice(0,12)+".png");
 function usableFont(file){if(!file||!fs.existsSync(file))return false;const filter="drawtext=fontfile='"+file+"':text=Ag123:x=0:y=0:fontsize=8";const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s=16x16:d=0.04","-vf",filter,"-frames:v","1","-f","null","-"],{encoding:"utf8",timeout:5000});return !result.error&&result.status===0;}
 function selectFont(candidates){for(const file of candidates)if(usableFont(file))return file;throw Error("No usable FFmpeg drawtext font found. Checked: "+candidates.join(", "));}
@@ -16,14 +16,15 @@ let filterCache=null,backgroundReady=false,lastProgressValue=null;
 const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/g,"\\'").replace(/,/g,"\\,").replace(/%/g,"\\%");
 const box=(x,y,w,h,color,t=0)=>"drawbox=x="+x+":y="+y+":w="+w+":h="+h+":color="+color+":t="+(t||"fill");
 function fitSize(value,maxWidth,preferred,min=15){const len=Math.max(1,String(value??"").length);return Math.max(min,Math.min(preferred,Math.floor(maxWidth/(len*.66))));}
-function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){const file=path.join(DATA_DIR,key+".txt"),fontfile=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x);return "drawtext=fontfile='"+esc(fontfile)+"':textfile='"+file+"':reload=1:expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":line_spacing=3:fix_bounds=1";}
+function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){const file=path.join(DATA_DIR,key+".txt"),fontfile=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x),hero=size>=20&&(/ffffff|f5f7ff|eadfff/i.test(color));return "drawtext=fontfile='"+esc(fontfile)+"':textfile='"+file+"':reload=1:expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw="+(hero?"0.65":"0")+":bordercolor="+(hero?"0x8b36ff@0.38":"black@0")+":shadowcolor="+(hero?"0x5524b8@0.72":"0x000000@0.68")+":shadowx=1:shadowy=2:line_spacing=3:fix_bounds=1";}
 function panelGlow(f,x,y,w,h,accent){
- // Layered translucent strokes approximate the reference's neon bloom without per-frame raster work.
- f.push(box(x-5,y-5,w+10,h+10,accent+"@0.035",5),box(x-3,y-3,w+6,h+6,accent+"@0.07",3),box(x-1,y-1,w+2,h+2,accent+"@0.18",2));
- f.push(box(x,y,w,h,"0x070b20",2),box(x+2,y+2,w-4,h-4,accent+"@0.78",1));
+ // Layered edge lighting restores the deep glass-and-neon treatment of the Canvas design.
+ f.push(box(x-9,y-9,w+18,h+18,accent+"@0.018",9),box(x-6,y-6,w+12,h+12,accent+"@0.035",6),box(x-3,y-3,w+6,h+6,accent+"@0.075",4),box(x-1,y-1,w+2,h+2,accent+"@0.22",2));
+ f.push(box(x,y,w,h,"0x080e22@0.98",2),box(x+2,y+2,w-4,h-4,accent+"@0.62",1));
+ f.push(box(x+8,y+7,w-16,2,accent+"@0.38",1),box(x+8,y+h-9,w-16,1,accent+"@0.18",1),box(x+7,y+12,1,h-24,accent+"@0.12",1));
 }
 function backgroundFilter(){
- const f=[box(0,0,W,H,"0x030611"),box(0,0,W,68,"0x05091c"),box(0,67,W,2,"0x253c82@0.9")];
+ const f=["format=gbrp,geq=r='4+17*exp(-((X-650)*(X-650)+(Y-48)*(Y-48))/130000)+10*exp(-((X-1120)*(X-1120)+(Y-300)*(Y-300))/90000)':g='6+9*exp(-((X-650)*(X-650)+(Y-48)*(Y-48))/130000)+5*exp(-((X-160)*(X-160)+(Y-390)*(Y-390))/100000)':b='18+42*exp(-((X-650)*(X-650)+(Y-48)*(Y-48))/130000)+26*exp(-((X-1120)*(X-1120)+(Y-300)*(Y-300))/90000)+18*exp(-((X-160)*(X-160)+(Y-390)*(Y-390))/100000)',format=rgb24",box(0,0,W,68,"0x05091c@0.78"),box(0,66,W,1,"0x8b36ff@0.28"),box(0,68,W,1,"0x27a9ff@0.48")];
  // These panel bounds are copied from render.js ($136-$141), not inferred from the calibration matches.
  panelGlow(f,10,68,330,220,"0x995cff");panelGlow(f,10,330,330,160,"0x397ed0");panelGlow(f,350,68,332,430,"0x2489ff");panelGlow(f,692,68,282,430,"0x2875d8");panelGlow(f,984,68,286,430,"0x894cff");
  // Source table: five rows and four provider columns, matching render.js ($68, $134).
@@ -55,15 +56,15 @@ function buildFilter(){
  // Lucan profile: circular portrait at 15,104,156x156; text starts at x=186.
  f.push(text("profileName",186,118,20,"#f5f7ff",119),text("verifiedLucan",310,118,14,"#00bfff",20),text("profileHandle",186,173,13,"#c4d2f3",138,false),text("descriptionLine1",186,202,11,"#e4ebff",136,false),text("descriptionLine2",186,216,11,"#e4ebff",136,false),text("descriptionLine3",186,230,11,"#e4ebff",136,false),text("roadBadge",220,263,11,"#ffffff",100,true,"center"));
  // Actual MY CHANNEL crown is drawn as geometric FFmpeg boxes, not a missing font glyph.
- f.push(box(19,304,3,11,"0xffc76b"),box(24,299,3,16,"0xffc76b"),box(29,305,3,10,"0xffc76b"),box(34,299,3,16,"0xffc76b"),box(39,304,3,11,"0xffc76b"),box(19,316,23,3,"0xffc76b"));
+ f.push(text("crown",18,295,27,"#ffc76b",34,true),text("trendIcon",303,302,14,"#27a9ff",20,true));
  f.push(text("channelTitle",55,301,17,"#e5edff",135),text("mineName",159,348,21,"#f5f7ff",153),text("verifiedMine",311,348,14,"#00bfff",20),text("mineHandle",159,376,13,"#aab8df",160,false));
  f.push(text("channelSubscribersLabel",201,415,10,"#c4d4ff",56,false,"center"),text("channelViewsLabel",266,415,10,"#c4d4ff",46,false,"center"),text("channelVideosLabel",313,415,10,"#c4d4ff",42,false,"center"),text("channelEstLabel",21,445,10,"#8fa8dc",45,false),text("channelApiLabel",21,472,10,"#8fa8dc",45,false));
  f.push(text("mineSubscribers",201,444,14,"#ffffff",56,true,"center"),text("mineViews",266,444,14,"#ffffff",46,true,"center"),text("mineVideos",313,444,14,"#ffffff",42,true,"center"),text("mineApiSubscribers",201,471,14,"#ffffff",56,true,"center"),text("mineApiViews",266,471,14,"#ffffff",46,true,"center"),text("mineApiVideos",313,471,14,"#ffffff",42,true,"center"));
  // Main subscriber panel: same x/y/widths as the Canvas renderer.
  f.push(text("mainLabel",397,88,12,"#eaf0ff",258,false,"center"),text("lucanSubscribers",365,168,fitSize(sub,302,42,22),"#ffffff",302,true,"center"),text("estimateLabel",350,410,9,"#c6d6ff",110,false,"center"),text("estimate",350,437,14,"#20f3cf",110,true,"center"),text("hourlyLabel",460,410,9,"#c6d6ff",106,false,"center"),text("hourly",460,437,14,"#20f3cf",106,true,"center"),text("dailyLabel",568,410,9,"#c6d6ff",106,false,"center"),text("daily",568,437,14,"#20f3cf",106,true,"center"));
  // Gain panel, live average capsule, and right remaining panel.
- f.push(text("gainLabel",730,91,13,"#eaf0ff",210,false,"center"),text("gainPerSecond",710,170,fitSize(gain,240,48,24),"#ffffff",240,true,"center"),text("liveAverageLabel",780,426,18,"#c28aff",150),text("gainPerMinute",780,451,13,"#f5f7ff",150,false));
- f.push(text("remainingLabel",1018,91,13,"#eaf0ff",218,false,"center"),text("remaining",1000,170,fitSize(remain,250,42,22),"#ffffff",250,true,"center"),text("progressPercent",1184,299,14,"#ffffff",60),text("progressLabel",1080,432,18,"#c28aff",145,true,"center"));
+ f.push(text("bolt",704,91,22,"#27a9ff",24,true),text("gainLabel",730,91,13,"#eaf0ff",210,false,"center"),text("gainPerSecond",710,170,fitSize(gain,240,48,24),"#ffffff",240,true,"center"),text("liveAverageLabel",780,426,18,"#c28aff",150),text("gainPerMinute",780,451,13,"#f5f7ff",150,false));
+ f.push(text("flagIcon",997,91,21,"#dce8ff",24,true),text("remainingLabel",1018,91,13,"#eaf0ff",218,false,"center"),text("remaining",1000,170,fitSize(remain,250,42,22),"#ffffff",250,true,"center"),text("remainingLabel",1018,205,11,"#c6d6ff",218,false,"center"),text("progressPercent",1184,299,14,"#ffffff",60),text("progressLabel",1080,432,18,"#c28aff",145,true,"center"));
  // Source table header, five source rows, all four provider columns.
  f.push(text("sourceTitle",58,526,18,"#e1eaff",220),text("providerStatus",1072,526,12,"#25e5c0",180));
  f.push(text("sourceEstHeader",184,551,11,"#e1eaff",245,false,"center"),text("sourceApiHeader",444,551,11,"#e1eaff",245,false,"center"),text("freeEstHeader",704,551,11,"#e1eaff",245,false,"center"),text("freeApiHeader",964,551,11,"#e1eaff",245,false,"center"));
