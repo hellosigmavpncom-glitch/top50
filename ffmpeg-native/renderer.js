@@ -65,7 +65,7 @@ function buildFilter(){
  add("profileName",194,116,25,"#ffffff",130,true);
  add("verifiedLucan",290,140,17,"#38b6ff",22,true);
  add("profileHandle",194,176,15,"#b8c9f0",180,false);
- for(let i=0;i<3;i++)add("descriptionLine"+(i+1),194,198+i*16,17,"#ffffff",132,true);
+ for(let i=0;i<4;i++)add("descriptionLine"+(i+1),194,197+i*13,14,"#ffffff",138,true);
  add("roadBadge",194,250,12,"#ffffff",130,true,"center");
  add("mineName",170,344,22,"#ffffff",115,true);
  add("verifiedMine",286,347,16,"#38b6ff",22,true);
@@ -85,8 +85,16 @@ function buildFilter(){
  add("hourly",469,416,16,"#24e5b8",86,true,"center");
  add("daily",565,416,16,"#24e5b8",86,true,"center");
  add("gainPerSecond",700,174,72,"#ffffff",260,true,"center");
- const bars=[25,37,31,48,61,46,70,82,59,88,99,78,108,119,91,112];
- for(let i=0;i<bars.length;i++){const x=690+i*16,h=bars[i];f.push(box(x,405-h,10,h,"0x8b36ff@0.84"),box(x+2,405-h,6,h,"0xc879ff@0.56"));}
+ const bars=[25,37,31,48,61,46,70,82,59,88,99,78,108,119,91,112],barBottom=[112,32,255],barTop=[255,43,214];
+ for(let i=0;i<bars.length;i++){
+  const x=690+i*16,h=bars[i],top=405-h;
+  f.push(box(x-3,top-3,16,h+6,"0xb026ff@0.12"));
+  for(let y=0;y<h;y+=5){
+   const t=Math.min(1,y/Math.max(1,h-1)),r=Math.round(barTop[0]*(1-t)+barBottom[0]*t),g=Math.round(barTop[1]*(1-t)+barBottom[1]*t),bl=Math.round(barTop[2]*(1-t)+barBottom[2]*t),hex="0x"+[r,g,bl].map(v=>v.toString(16).padStart(2,"0")).join("");
+   f.push(box(x,top+y,10,Math.min(5,h-y),hex+"@0.94"));
+  }
+  f.push(box(x+1,top,2,Math.min(12,h),"0xffb4f4@0.68"));
+ }
  add("remaining",990,187,56,"#ffffff",270,true,"center");
  f.push(box(1008,280,238,30,"0x17254d@0.95"));
  if(progress>0)f.push(box(1008,280,Math.max(2,Math.round(238*progress/100)),30,"0x8b36ff@0.98"));
