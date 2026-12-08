@@ -60,9 +60,9 @@ function buildFilter(){
  f.push(glyph("liveDot",1148,11,35,"#ff315c",38),text("live",1180,15,27,"#ff4267",82,true));
  add("profileName",194,116,25,"#ffffff",130,true);
  f.push(glyph("verifiedLucanBg",288,134,23,"#168cff",24),glyph("verifiedLucan",292,138,12,"#ffffff",16));
- add("profileHandle",194,176,15,"#b8c9f0",180,false);
- for(let i=0;i<4;i++)add("descriptionLine"+(i+1),194,197+i*13,14,"#ffffff",138,true);
- add("roadBadge",194,250,12,"#ffffff",130,true,"center");
+ add("profileHandle",194,164,15,"#b8c9f0",180,false);
+ for(let i=0;i<4;i++)add("descriptionLine"+(i+1),194,184+i*17,14,"#ffffff",138,true);
+ add("roadBadge",194,260,12,"#ffffff",130,true,"center");
  add("mineName",170,344,22,"#ffffff",115,true);
  f.push(glyph("verifiedMineBg",283,341,22,"#168cff",24),glyph("verifiedMine",287,345,12,"#ffffff",16));
  add("mineHandle",170,373,14,"#b8c9f0",145,false);
@@ -86,13 +86,15 @@ function buildFilter(){
  add("daily",565,416,16,"#24e5b8",86,true,"center");
  add("gainPerSecond",700,174,72,"#ffffff",260,true,"center");
  // Each bar has its own live oscillation; no opaque chart-sized rectangle is painted behind it.
+ // Confine every bar to the gain-chart plot: x=704..937, y=271..390.
+ // The plot ends above the LIVE AVERAGE pill (which begins at y=398).
  const bars=[25,37,31,48,61,46,70,82,59,88,99,78,108,119,91,112],colors=["0xff36d5","0xe52cff","0xc32cff","0x9c32ff","0x743cff"];
  for(let i=0;i<bars.length;i++){
-  const x=690+i*16,phase=(i*.61).toFixed(3),height="("+bars[i]+"+5*sin(t*2.1+"+phase+"))",top="(405-"+height+")";
-  f.push(box(x-2,"("+top+"-3)",14,"("+height+"+6)","0xb026ff@0.13"));
-  f.push(box(x,top,10,"("+height+"*0.28)",colors[0]+"@0.96"));
-  f.push(box(x,"("+top+"+("+height+"*0.28))",10,"("+height+"*0.27)",colors[1]+"@0.96"));
-  f.push(box(x,"("+top+"+("+height+"*0.55))",10,"("+height+"*0.45)",colors[3]+"@0.96"));
+  const x=704+i*15,phase=(i*.61).toFixed(3),height="("+Math.min(112,bars[i])+"+4*sin(t*2.1+"+phase+"))",top="(390-"+height+")";
+  f.push(box(x-2,"("+top+"-2)",12,"("+height+"+4)","0xb026ff@0.10"));
+  f.push(box(x,top,8,"("+height+"*0.28)",colors[0]+"@0.96"));
+  f.push(box(x,"("+top+"+("+height+"*0.28))",8,"("+height+"*0.27)",colors[1]+"@0.96"));
+  f.push(box(x,"("+top+"+("+height+"*0.55))",8,"("+height+"*0.45)",colors[3]+"@0.96"));
   f.push(box(x+1,top,2,2,"0xffc4f6@0.72"));
  }
  add("remaining",990,187,56,"#ffffff",270,true,"center");
