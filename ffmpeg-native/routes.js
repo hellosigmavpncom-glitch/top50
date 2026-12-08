@@ -15,7 +15,7 @@ async function cacheAvatar(url,key){
  if(fs.existsSync(file)&&fs.statSync(file).size>0)return file;
  try{const response=await fetch(u,{headers:{"User-Agent":"Mozilla/5.0","Accept":"image/avif,image/webp,image/apng,image/*,*/*;q=0.8"},signal:AbortSignal.timeout(10000)});if(!response.ok)return null;const type=response.headers.get("content-type")||"";if(!type.startsWith("image/"))return null;const buffer=Buffer.from(await response.arrayBuffer());if(!buffer.length||buffer.length>8*1024*1024)return null;fs.writeFileSync(file,buffer);return file;}catch{return null;}
 }
-function englishDescription(channel){const candidate=String(channel?.descriptionEnglish||channel?.description||channel?.englishDescription||channel?.descriptionEn||"").trim(),original=String(channel?.descriptionOriginal||"").trim(),language=String(channel?.language||"").toLowerCase();if(!candidate)return "English description unavailable";if(language&&language!=="en"&&original&&candidate===original)return "English translation unavailable";return candidate;}
+function englishDescription(channel){return String(channel?.descriptionOriginal||channel?.description||channel?.descriptionEnglish||channel?.englishDescription||channel?.descriptionEn||"").trim()||"Channel description unavailable";}
 function wrapDescription(value){
  const words=String(value||"").trim().split(/\s+/).filter(Boolean),lines=[];let line="";
  for(const word of words){const next=(line?line+" ":"")+word;if(next.length>23&&line){lines.push(line);line=word;}else line=next;}
