@@ -16,13 +16,7 @@ async function cacheAvatar(url,key){
  try{const response=await fetch(u,{headers:{"User-Agent":"Mozilla/5.0","Accept":"image/avif,image/webp,image/apng,image/*,*/*;q=0.8"},signal:AbortSignal.timeout(10000)});if(!response.ok)return null;const type=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase(),ext=type==="image/png"?"png":type==="image/webp"?"webp":type==="image/avif"?"avif":"jpg";if(!type.startsWith("image/"))return null;const buffer=Buffer.from(await response.arrayBuffer());if(!buffer.length||buffer.length>8*1024*1024)return null;const file=path.join(os.tmpdir(),base+"."+ext),tmp=file+"."+process.pid+".tmp";fs.writeFileSync(tmp,buffer);fs.renameSync(tmp,file);return file;}catch{return null;}
 }
 function englishDescription(channel){return String(channel?.descriptionEnglish||channel?.englishDescription||channel?.descriptionEn||channel?.descriptionOriginal||channel?.description||"").trim()||"Channel description unavailable";}
-function wrapDescription(value){
- const words=String(value||"").trim().split(/\s+/).filter(Boolean),lines=[];let line="",truncated=false;
- for(let i=0;i<words.length;i++){const word=words[i],next=(line?line+" ":"")+word;if(next.length>17&&line){lines.push(line);line=word;}else line=next;if(lines.length===4&&i<words.length-1){truncated=true;break;}}
- if(line&&lines.length<5)lines.push(line);
- if(truncated&&lines.length)lines[lines.length-1]=lines[lines.length-1].replace(/[.,;:!?]?$/,"…");
- return lines.slice(0,5);
-}
+function wrapDescription(value){const line=String(value||"").replace(/\s+/g," ").trim();return line?[line]:[];}
 function dashboardData(snapshot){
  const l=snapshot?.lucan||{},m=snapshot?.mine||{},ls=l.sctools||{},lf=l.freewebtools||{},ms=m.sctools||{},mf=m.freewebtools||{};
  const fmt=v=>v===null||v===undefined||v===""?"0":Number.isFinite(Number(v))?Math.round(Number(v)).toLocaleString("en-US"):String(v),description=wrapDescription(englishDescription(l.channel));
