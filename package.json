@@ -10,6 +10,8 @@
     "express": "^5.3.0",
     "pidusage": "^3.0.2",
     "playwright": "^1.56.0",
-    "skia-canvas": "https://github.com/hellosigmavpncom-glitch/skia-canvas/releases/download/buffer/skia-canvas-4.0.2-direct-raw-wrap.1.tgz"
+    "skia-canvas": "https://github.com/hellosigmavpncom-glitch/skia-canvas/releases/download/buffer/skia-canvas-4.0.2-direct-raw-wrap.1.tgz",
+    "tesseract.js": "^6.0.1",
+    "@techstark/opencv-js": "^5.0.0-release.1"
   }
 }
