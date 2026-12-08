@@ -23,7 +23,8 @@
       "y": 10,
       "width": 132,
       "height": 46,
-      "purpose": "live status text and indicator"
+      "purpose": "live status text and indicator",
+      "mode": "ocr-text"
     },
     {
       "id": "profile-name-and-details",
@@ -31,7 +32,8 @@
       "y": 112,
       "width": 190,
       "height": 145,
-      "purpose": "profile name, handle, verification and description; keep avatar and crown unmasked"
+      "purpose": "profile name, handle, verification and description; keep avatar and crown unmasked",
+      "mode": "ocr-text"
     },
     {
       "id": "profile-road-badge",
@@ -39,7 +41,8 @@
       "y": 239,
       "width": 140,
       "height": 40,
-      "purpose": "road-to-60m badge if made data-driven"
+      "purpose": "road-to-60m badge if made data-driven",
+      "mode": "ocr-text"
     },
     {
       "id": "channel-metrics",
@@ -47,7 +50,8 @@
       "y": 405,
       "width": 390,
       "height": 100,
-      "purpose": "VYStats subscriber, view and video estimates and API values"
+      "purpose": "VYStats subscriber, view and video estimates and API values",
+      "mode": "ocr-text"
     },
     {
       "id": "main-subscriber-count",
@@ -55,7 +59,8 @@
       "y": 177,
       "width": 290,
       "height": 116,
-      "purpose": "large live subscriber count"
+      "purpose": "large live subscriber count",
+      "mode": "ocr-text"
     },
     {
       "id": "main-line-chart",
@@ -63,7 +68,8 @@
       "y": 264,
       "width": 294,
       "height": 143,
-      "purpose": "dynamic line chart, points, fill and grid overlay"
+      "purpose": "dynamic line chart, points, fill and grid overlay",
+      "mode": "graphics"
     },
     {
       "id": "main-bottom-metrics",
@@ -71,7 +77,8 @@
       "y": 408,
       "width": 294,
       "height": 52,
-      "purpose": "linear estimate, hourly gain and daily gain values"
+      "purpose": "linear estimate, hourly gain and daily gain values",
+      "mode": "ocr-text"
     },
     {
       "id": "gain-per-second",
@@ -79,7 +86,8 @@
       "y": 175,
       "width": 245,
       "height": 120,
-      "purpose": "large subscribers-gained-per-second value"
+      "purpose": "large subscribers-gained-per-second value",
+      "mode": "ocr-text"
     },
     {
       "id": "gain-bars",
@@ -87,7 +95,8 @@
       "y": 278,
       "width": 265,
       "height": 128,
-      "purpose": "dynamic purple bar chart"
+      "purpose": "dynamic purple bar chart",
+      "mode": "graphics"
     },
     {
       "id": "remaining-count",
@@ -95,7 +104,8 @@
       "y": 177,
       "width": 278,
       "height": 118,
-      "purpose": "remaining subscribers count"
+      "purpose": "remaining subscribers count",
+      "mode": "ocr-text"
     },
     {
       "id": "progress-bar-and-percent",
@@ -103,7 +113,8 @@
       "y": 273,
       "width": 278,
       "height": 66,
-      "purpose": "progress fill, percentage and track"
+      "purpose": "progress fill, percentage and track",
+      "mode": "graphics"
     },
     {
       "id": "source-table-values",
@@ -111,7 +122,8 @@
       "y": 548,
       "width": 1084,
       "height": 112,
-      "purpose": "four provider columns across subscriber, view and video rows"
+      "purpose": "four provider columns across subscriber, view and video rows",
+      "mode": "ocr-text"
     },
     {
       "id": "footer-live-data",
@@ -119,7 +131,8 @@
       "y": 665,
       "width": 1080,
       "height": 52,
-      "purpose": "updated timestamp, growth rate, per-minute, hourly and daily values"
+      "purpose": "updated timestamp, growth rate, per-minute, hourly and daily values",
+      "mode": "ocr-text"
     },
     {
       "id": "footer-connection",
@@ -127,12 +140,14 @@
       "y": 676,
       "width": 130,
       "height": 39,
-      "purpose": "connection indicator and label"
+      "purpose": "connection indicator and label",
+      "mode": "ocr-text"
     }
   ],
   "notes": [
-    "Coordinates are measured on the 1280x720 output canvas, not the 1672x941 source.",
-    "Masks are rectangular starter regions; the next calibration pass should tighten edges to avoid covering static panel borders, labels, glow and artwork.",
-    "The screenshot itself must be supplied as the --source image when building the PNG template. This commit intentionally does not fabricate or substitute a screenshot asset."
+    "Text regions use Tesseract word bounding boxes expanded by three pixels; they do not erase entire rectangular panels.",
+    "Only chart plot areas and the progress-bar region use explicit rectangular graphic masks.",
+    "OpenCV Telea inpainting runs once during the Render build; the live FFmpeg renderer reads the generated clean template.",
+    "Pixels outside the OCR and explicit graphic masks remain unchanged from the scaled reference."
   ]
 }
