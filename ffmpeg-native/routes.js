@@ -57,7 +57,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
    const data=dashboardData(getData());renderer.writeData(data);
    const filter=renderer.buildFilter(),background=renderer.ensureBackground(),mask=path.join(__dirname,"template","generated","dashboard-mask.png");
    if(!fs.existsSync(mask))throw Error("Screenshot mask missing: "+mask);
-   const args=["-hide_banner","-loglevel","error","-loop","1","-framerate","10","-i",background,"-loop","1","-framerate","10","-i",mask,"-f","lavfi","-i","color=c=black@0.0:s=1280x720:r=10,format=rgba","-filter_complex","[2:v]"+filter+"[paint];[paint][1:v]alphamerge[masked];[0:v][masked]overlay=0:0[vout]","-map","[vout]","-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"];
+   const args=["-hide_banner","-loglevel","error","-loop","1","-framerate","10","-i",background,"-loop","1","-framerate","10","-i",mask,"-f","lavfi","-i","color=c=black@0.0:s=1280x720:r=10,format=rgba","-filter_complex","[2:v]"+filter+"[paint];[paint]split[paint_rgb][paint_alpha_src];[paint_alpha_src]alphaextract[paint_alpha];[paint_alpha][1:v]blend=all_mode=multiply[clipped_alpha];[paint_rgb][clipped_alpha]alphamerge[masked];[0:v][masked]overlay=0:0:format=auto[vout]","-map","[vout]","-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"];
    child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
    const chunks=[];let stderr="";
    child.stdout.on("data",b=>chunks.push(b));
