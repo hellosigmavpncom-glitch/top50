@@ -6,7 +6,7 @@ const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
 const BG_VERSION="dashboard-background-reference-layout-v10";
 const BG_FILE=path.join(os.tmpdir(),"ffmpeg-native-"+crypto.createHash("sha1").update(BG_VERSION).digest("hex").slice(0,12)+".png");
-function usableFont(file){if(!file||!fs.existsSync(file))return false;const filter="drawtext=fontfile='"+esc(file)+"':text=Ag123:x=0:y=0:fontsize=8";const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s=16x16:d=0.04","-vf",filter,"-frames:v","1","-f","null","-"],{encoding:"utf8",timeout:5000});return !result.error&&result.status===0;}
+function usableFont(file){if(!file||!fs.existsSync(file))return false;const filter="drawtext=fontfile='"+file+"':text=Ag123:x=0:y=0:fontsize=8";const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s=16x16:d=0.04","-vf",filter,"-frames:v","1","-f","null","-"],{encoding:"utf8",timeout:5000});return !result.error&&result.status===0;}
 function selectFont(candidates){for(const file of candidates)if(usableFont(file))return file;throw Error("No usable FFmpeg drawtext font found. Checked: "+candidates.join(", "));}
 const font=selectFont([process.env.FFMPEG_FONT,path.join(ROOT,"..","node_modules","@fontsource","inter","files","inter-latin-400-normal.woff"),"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf","/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"].filter(Boolean));
 const boldFont=selectFont([process.env.FFMPEG_BOLD_FONT,path.join(ROOT,"..","node_modules","@fontsource","inter","files","inter-latin-900-normal.woff"),"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf","/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"].filter(Boolean));
@@ -16,7 +16,7 @@ let filterCache=null,backgroundReady=false,lastProgressValue=null;
 const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/g,"\\'").replace(/,/g,"\\,").replace(/%/g,"\\%");
 const box=(x,y,w,h,color,t=0)=>"drawbox=x="+x+":y="+y+":w="+w+":h="+h+":color="+color+":t="+(t||"fill");
 function fitSize(value,maxWidth,preferred,min=15){const len=Math.max(1,String(value??"").length);return Math.max(min,Math.min(preferred,Math.floor(maxWidth/(len*.66))));}
-function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){const file=path.join(DATA_DIR,key+".txt"),fontfile=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x);return "drawtext=fontfile='"+esc(fontfile)+"':textfile='"+esc(file)+"':reload=1:expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":line_spacing=3:fix_bounds=1";}
+function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){const file=path.join(DATA_DIR,key+".txt"),fontfile=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x);return "drawtext=fontfile='"+esc(fontfile)+"':textfile='"+file+"':reload=1:expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":line_spacing=3:fix_bounds=1";}
 function panelGlow(f,x,y,w,h,accent){
  // Layered translucent strokes approximate the reference's neon bloom without per-frame raster work.
  f.push(box(x-5,y-5,w+10,h+10,accent+"@0.035",5),box(x-3,y-3,w+6,h+6,accent+"@0.07",3),box(x-1,y-1,w+2,h+2,accent+"@0.18",2));
