@@ -10,7 +10,6 @@ const candidates=[requested,path.join(__dirname,"reference.png"),path.join(__dir
 const source=candidates.find(p=>fs.existsSync(p));
 const outDir=path.resolve(arg("--out-dir",path.join(__dirname,"generated")));
 const ffmpeg=process.env.FFMPEG_PATH||"ffmpeg";
-if(!source){console.error("Reference screenshot is required only to extract the two profile photos. Checked: "+candidates.join(", "));process.exit(2);}
 fs.mkdirSync(outDir,{recursive:true});
 const background=path.join(outDir,"dashboard-template.png");
 const reportFile=path.join(outDir,"dashboard-ocr-report.json");
@@ -58,9 +57,8 @@ for(let r=0;r<3;r++)for(let c=0;c<4;c++){const x=181+c*270,y=559+r*28;rect(x,y,2
 for(let x=450;x<680;x+=23)rect(x,0,1,66,"0x14234b@0.4");
 const base=path.join(outDir,"dashboard-base.png");
 run(["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=0x020513:s=1280x720:d=1","-vf",draw.join(","),"-frames:v","1","-y",base],"FFmpeg background drawing");
-const graph="[1:v]scale=1280:720,split=2[p][m];[p]crop=126:126:18:80,scale=126:126,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),(W/2-2)*(W/2-2)),alpha(X,Y),0)'[pa];[m]crop=56:56:65:357,scale=56:56,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),(W/2-2)*(W/2-2)),alpha(X,Y),0)'[ma];[0:v][pa]overlay=18:80[tmp];[tmp][ma]overlay=65:357[out]";
-run(["-hide_banner","-loglevel","error","-i",base,"-i",source,"-filter_complex",graph,"-map","[out]","-frames:v","1","-y",background],"FFmpeg profile-photo extraction and composition");
-const report={schema:"ffmpeg-native-redrawn-background-v2",sourceReference:source,width:1280,height:720,renderer:"FFmpeg only",background,referenceUsage:"The reference is used only to extract the two circular channel avatar photos. It is never used as the rendered background.",redrawn:["dark navy canvas","neon panel frames and glow","all panel backgrounds","chart plots and separators","source table cells","header and footer surfaces"],dynamicRedraw:"All labels, values, charts, bars, progress fill, badges and status indicators are drawn afresh by FFmpeg at render time.",ocr:false,skiaCanvas:false,opencv:false};
+run(["-hide_banner","-loglevel","error","-i",base,"-frames:v","1","-y",background],"FFmpeg background generation");
+const report={schema:"ffmpeg-native-redrawn-background-v3",sourceReference:source||null,width:1280,height:720,renderer:"FFmpeg only",background,referenceUsage:"No profile photos are cut from the reference screenshot. Live channel avatars are downloaded from the URLs supplied by server.js and composited by FFmpeg at runtime.",redrawn:["neon gradient navy canvas","neon panel frames and glow","all panel backgrounds","chart plots and separators","source table cells","header and footer surfaces"],dynamicRedraw:"All labels, values, charts, bars, progress fill, badges, status indicators and both profile photos are drawn or composited by FFmpeg at runtime.",ocr:false,skiaCanvas:false,opencv:false};
 fs.writeFileSync(reportFile,JSON.stringify(report,null,2));
 try{fs.unlinkSync(base);}catch{}
-console.log(JSON.stringify({ok:true,renderer:"FFmpeg-only full background redraw",background,report:reportFile,width:1280,height:720,referenceUsedOnlyForAvatars:true,ocr:false,skiaCanvas:false,opencv:false},null,2));
+console.log(JSON.stringify({ok:true,renderer:"FFmpeg-only full background redraw",background,report:reportFile,width:1280,height:720,referenceUsedOnlyForAvatars:false,ocr:false,skiaCanvas:false,opencv:false},null,2));
