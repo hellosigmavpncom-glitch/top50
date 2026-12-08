@@ -16,7 +16,7 @@ async function cacheAvatar(url,key){
  try{const response=await fetch(u,{headers:{"User-Agent":"Mozilla/5.0","Accept":"image/avif,image/webp,image/apng,image/*,*/*;q=0.8"},signal:AbortSignal.timeout(10000)});if(!response.ok)return null;const type=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase(),ext=type==="image/png"?"png":type==="image/webp"?"webp":type==="image/avif"?"avif":"jpg";if(!type.startsWith("image/"))return null;const buffer=Buffer.from(await response.arrayBuffer());if(!buffer.length||buffer.length>8*1024*1024)return null;const file=path.join(os.tmpdir(),base+"."+ext),tmp=file+"."+process.pid+".tmp";fs.writeFileSync(tmp,buffer);fs.renameSync(tmp,file);return file;}catch{return null;}
 }
 function englishDescription(channel){return String(channel?.descriptionEnglish||channel?.englishDescription||channel?.descriptionEn||channel?.descriptionOriginal||channel?.description||"").trim()||"Channel description unavailable";}
-function wrapDescription(value){const line=String(value||"").replace(/\s+/g," ").trim();return line?[line]:[];}
+function wrapDescription(value){const words=String(value||"").replace(/\s+/g," ").trim().split(" ").filter(Boolean),lines=[];let line="";for(const word of words){if(!line)line=word;else if((line+" "+word).length<=23)line+=" "+word;else{lines.push(line);line=word;if(lines.length===3)break;}}if(line&&lines.length<4)lines.push(line);return lines;}
 function dashboardData(snapshot){
  const l=snapshot?.lucan||{},m=snapshot?.mine||{},ls=l.sctools||{},lf=l.freewebtools||{},ms=m.sctools||{},mf=m.freewebtools||{};
  const fmt=v=>v===null||v===undefined||v===""?"0":Number.isFinite(Number(v))?Math.round(Number(v)).toLocaleString("en-US"):String(v),description=wrapDescription(englishDescription(l.channel));
@@ -58,7 +58,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
    if(code!==0)throw Error(stderr.trim()||"FFmpeg preview exited with code "+code);
    const png=Buffer.concat(chunks);
    if(png.length<100)throw Error("FFmpeg returned an empty preview image");
-   r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg-only direct drawbox/drawtext repaint"});
+   r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg-only direct drawbox/drawtext repaint","X-Background-Version":renderer.BG_VERSION});
    r.send(png);
   }catch(e){if(child&&!child.killed)child.kill("SIGKILL");if(!r.headersSent)r.status(500).json({ok:false,error:e.message});}
  });

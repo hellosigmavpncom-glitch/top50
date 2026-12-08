@@ -4,7 +4,7 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
-const BG_VERSION="ffmpeg-full-redraw-v5-moving-aurora";
+const BG_VERSION="ffmpeg-full-redraw-v6-visible-magenta-aurora";
 const TEMPLATE_FILE=path.join(ROOT,"template","generated","dashboard-template.png");
 const BG_FILE=TEMPLATE_FILE;
 function usableFont(file){if(!file||!fs.existsSync(file))return false;const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s=16x16:d=0.04","-vf","drawtext=fontfile='"+file+"':text=Ag123:x=0:y=0:fontsize=8","-frames:v","1","-f","null","-"],{encoding:"utf8",timeout:5000});return !result.error&&result.status===0;}
@@ -35,16 +35,16 @@ function glyph(key,x,y,size,color,width=40,align="left"){if(key==="verifiedLucan
 function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
  const f=[],add=(k,x,y,s,c,w,b=true,a="left")=>f.push(text(k,x,y,s,c,w,b,a)),ico=(k,x,y,s,c,w=40)=>f.push(glyph(k,x,y,s,c,w));
- // Subtle frame-driven neon aurora ribbons sit behind all dashboard text and cards.
- f.push("drawbox=x='400+360*sin(t*0.08)':y='92+68*sin(t*0.34)':w=520:h=3:color=0xa52cff@0.20:t=fill","drawbox=x='400+360*sin(t*0.08)':y='98+68*sin(t*0.34)':w=520:h=1:color=0xd88cff@0.34:t=fill","drawbox=x='400-360*sin(t*0.07)':y='430+82*sin(t*0.27+1.2)':w=480:h=3:color=0x7d36ff@0.17:t=fill","drawbox=x='400-360*sin(t*0.07)':y='436+82*sin(t*0.27+1.2)':w=480:h=1:color=0x9f7aff@0.30:t=fill","drawbox=x='440+360*sin(t*0.06)':y='610+26*sin(t*0.42+2)':w=400:h=2:color=0x9c2cff@0.14:t=fill");
+ // Broad, layered aurora ribbons move behind the dashboard content; the base artwork supplies the soft magenta/violet glow.
+ f.push("drawbox=x='25+110*sin(t*0.09)':y='62+42*sin(t*0.16)':w=1190:h=34:color=0xc026ff@0.040:t=fill","drawbox=x='25+110*sin(t*0.09)':y='72+42*sin(t*0.16)':w=1190:h=15:color=0xe044ff@0.045:t=fill","drawbox=x='25+110*sin(t*0.09)':y='77+42*sin(t*0.16)':w=1190:h=3:color=0xf0a0ff@0.060:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='205+52*sin(t*0.13+0.7)':w=1080:h=38:color=0x9b22ff@0.038:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='216+52*sin(t*0.13+0.7)':w=1080:h=16:color=0xc83cff@0.045:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='222+52*sin(t*0.13+0.7)':w=1080:h=3:color=0xe9a0ff@0.055:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='402+46*sin(t*0.12+1.5)':w=1160:h=36:color=0x7d35ff@0.040:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='412+46*sin(t*0.12+1.5)':w=1160:h=15:color=0xb64aff@0.045:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='418+46*sin(t*0.12+1.5)':w=1160:h=3:color=0xd9a0ff@0.060:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='570+34*sin(t*0.15+2)':w=1100:h=34:color=0xc026ff@0.035:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='580+34*sin(t*0.15+2)':w=1100:h=14:color=0xe044ff@0.045:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='585+34*sin(t*0.15+2)':w=1100:h=3:color=0xf0a0ff@0.055:t=fill");
  // HEADER — scaled to the supplied 1672x941 reference
  f.push("drawbox=x=14:y=14:w=55:h=40:color=0x762cff@0.28:t=fill","drawbox=x=16:y=16:w=51:h=36:color=0x6d16ff@0.98:t=fill","drawbox=x=18:y=18:w=47:h=32:color=0x862cff@0.98:t=fill");ico("youtubeMark",31,18,22,"#ffffff",30);
- add("headingName",82,16,44,"#f0f3ff",350,true);f.push("drawbox=x=445:y=22:w=3:h=30:color=0xa000ff@0.98:t=fill");add("headingGoal",471,16,44,"#a000ff",360,true);
+ add("headingName",82,18,36,"#f0f3ff",320,true);add("headingGoal",420,18,36,"#b65cff",360,true);
  ico("liveDot",1136,22,16,"#ff315c",24);add("live",1165,18,27,"#ff315c",100,true);
  // LUCAN PROFILE CARD
  ico("crown",191,87,24,"#36baff",34);add("profileName",192,115,19,"#ffffff",115,true);ico("verifiedLucan",282,140,21,"#168cff",24);
  add("profileHandle",192,171,13,"#d8e5ff",140,false);
- add("descriptionLine1",192,194,6,"#e8e5ff",145,false);
+ add("descriptionLine1",192,192,10,"#f5efff",140,false);add("descriptionLine2",192,204,10,"#f5efff",140,false);add("descriptionLine3",192,216,10,"#f5efff",140,false);add("descriptionLine4",192,228,10,"#f5efff",140,false);
  f.push("drawbox=x=187:y=243:w=132:h=35:color=0x7d2cff@0.28:t=fill","drawbox=x=190:y=245:w=126:h=31:color=0xb45cff@0.98:t=2","drawbox=x=193:y=248:w=120:h=25:color=0x160b27@0.99:t=fill","drawbox=x=196:y=249:w=114:h=2:color=0xe0a0ff@0.95:t=fill","drawbox=x=196:y=270:w=114:h=2:color=0x7d35ff@0.98:t=fill");ico("roadIcon",198,250,17,"#a000ff",22);add("roadBadge",222,252,15,"#ffffff",91,true,"center");
  // MY CHANNEL HEADER + CARD
  f.push("drawbox=x=8:y=272:w=15:h=26:color=0xff174d@0.52:t=fill","drawbox=x=12:y=260:w=12:h=35:color=0xff315c@0.92:t=fill","drawbox=x=14:y=267:w=9:h=27:color=0xff6a1b@0.99:t=fill","drawbox=x=16:y=274:w=6:h=19:color=0xffb52b@0.99:t=fill","drawbox=x=18:y=281:w=4:h=11:color=0xffffc2@0.99:t=fill","drawbox=x=24:y=256:w=17:h=40:color=0xff174d@0.58:t=fill","drawbox=x=28:y=250:w=13:h=44:color=0xff315c@0.94:t=fill","drawbox=x=30:y=258:w=10:h=36:color=0xff6a1b@0.99:t=fill","drawbox=x=32:y=267:w=7:h=26:color=0xffb52b@0.99:t=fill","drawbox=x=34:y=277:w=4:h=15:color=0xffffc2@0.99:t=fill","drawbox=x=41:y=266:w=15:h=30:color=0xff174d@0.52:t=fill","drawbox=x=44:y=260:w=11:h=35:color=0xff315c@0.92:t=fill","drawbox=x=46:y=268:w=8:h=26:color=0xff6a1b@0.99:t=fill","drawbox=x=48:y=277:w=5:h=15:color=0xffffc2@0.99:t=fill");ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
@@ -95,7 +95,19 @@ function buildFilter(){
  ico("connectedDot",1144,681,20,"#43a5ff",22);add("connected",1165,684,15,"#43a5ff",100,true);
  filterCache=f.join(",");return filterCache;
 }
-function ensureBackground(){if(backgroundReady&&fs.existsSync(BG_FILE))return BG_FILE;if(!fs.existsSync(BG_FILE))throw Error("FFmpeg-redrawn background missing: "+BG_FILE+"; Render build must run template/build-template.js.");backgroundReady=true;return BG_FILE;}
+function ensureBackground(){
+ const reportFile=path.join(path.dirname(BG_FILE),"dashboard-ocr-report.json");
+ let report=null;try{report=JSON.parse(fs.readFileSync(reportFile,"utf8"));}catch{}
+ if(backgroundReady&&fs.existsSync(BG_FILE)&&report?.version===BG_VERSION)return BG_FILE;
+ if(!fs.existsSync(BG_FILE)||report?.version!==BG_VERSION){
+  fs.mkdirSync(path.dirname(BG_FILE),{recursive:true});
+  const build=spawnSync(process.execPath,[path.join(ROOT,"template","build-template.js"),"--out-dir",path.dirname(BG_FILE)],{encoding:"utf8",timeout:120000,maxBuffer:4*1024*1024});
+  if(build.error||build.status!==0)throw Error("FFmpeg background rebuild failed: "+(build.stderr||build.error?.message||"build script exited "+build.status).slice(-2200));
+  try{report=JSON.parse(fs.readFileSync(reportFile,"utf8"));}catch{throw Error("FFmpeg background rebuild did not produce its version report.");}
+ }
+ if(!fs.existsSync(BG_FILE)||report?.version!==BG_VERSION)throw Error("FFmpeg background version verification failed; expected "+BG_VERSION+".");
+ backgroundReady=true;return BG_FILE;
+}
 function composeBackground(lucanAvatar,mineAvatar){
  const base=ensureBackground(),avatars=[{file:lucanAvatar,x:12,y:78,size:180,color:[39,190,255]},{file:mineAvatar,x:28,y:346,size:68,color:[190,65,255]}].filter(a=>a.file&&fs.existsSync(a.file));
  if(!avatars.length)return base;
@@ -124,4 +136,4 @@ function writeData(data){fs.mkdirSync(DATA_DIR,{recursive:true});const progress=
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:"",lucanAvatar:"",mineAvatar:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";else if(argv[i]==="--lucan-avatar")out.lucanAvatar=argv[++i]||"";else if(argv[i]==="--mine-avatar")out.mineAvatar=argv[++i]||"";}return out;}
 async function run(){const opts=parseArgs(process.argv.slice(2));let data={...sample};if(opts.dataFile)data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);let timer=null;if(opts.dataFile)timer=setInterval(()=>{try{data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);}catch(e){console.error("[FFMPEG-NATIVE] data update: "+e.message);}},250);const bg=composeBackground(opts.lucanAvatar,opts.mineAvatar),output=opts.output?path.resolve(opts.output):"NUL",args=["-hide_banner","-loglevel","error","-loop","1","-framerate",String(FPS),"-i",bg,"-vf",buildFilter(),"-t",String(opts.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats"];if(opts.output)args.push("-y",output);else args.push("-f","null","-");console.log("[FFMPEG-NATIVE] Full FFmpeg redraw, no screenshot background | "+W+"x"+H+" @ "+FPS+" FPS");const start=performance.now();let frames=0,stderr="";const child=spawn(FFMPEG,args,{stdio:["ignore","pipe","pipe"]});child.stdout.setEncoding("utf8");let pending="";child.stdout.on("data",chunk=>{pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop();for(const line of lines){const i=line.indexOf("=");if(i>0&&line.slice(0,i)==="frame")frames=Number(line.slice(i+1))||frames;}});child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-8000);});const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});if(timer)clearInterval(timer);const elapsed=(performance.now()-start)/1000,result={ok:code===0,renderer:"FFmpeg-only full redraw on generated background",resolution:W+"x"+H,targetFPS:FPS,frames,elapsedSeconds:Number(elapsed.toFixed(2)),achievedFPS:Number((frames/Math.max(.001,elapsed)).toFixed(2)),backgroundVersion:BG_VERSION,backgroundTemplate:TEMPLATE_FILE,referenceScreenshotUsedAsBackground:false,output:opts.output?output:null,error:code===0?null:stderr.trim()||"FFmpeg exited with code "+code};console.log(JSON.stringify(result,null,2));if(code!==0)process.exitCode=1;}
 if(require.main===module)run().catch(e=>{console.error("[FFMPEG-NATIVE] "+e.stack);process.exitCode=1;});
-module.exports={buildFilter,ensureBackground,composeBackground,writeData,run,BG_FILE};
+module.exports={buildFilter,ensureBackground,composeBackground,writeData,run,BG_FILE,BG_VERSION};
