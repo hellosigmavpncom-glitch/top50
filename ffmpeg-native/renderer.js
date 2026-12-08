@@ -4,11 +4,11 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
-const BG_VERSION="sharp-original-template-no-inpainting-v1";
+const BG_VERSION="ocr-opencv-telea-clean-template-v1";
 const TEMPLATE_FILE=path.join(ROOT,"template","generated","dashboard-template.png");
 const CLEAN_TEMPLATE_FILE=path.join(ROOT,"template","generated","dashboard-clean-template.png");
 const MASK_FILE=path.join(ROOT,"template","generated","dashboard-mask.png");
-const BG_FILE=TEMPLATE_FILE;
+const BG_FILE=CLEAN_TEMPLATE_FILE;
 function usableFont(file){if(!file||!fs.existsSync(file))return false;const filter="drawtext=fontfile='"+file+"':text=Ag123:x=0:y=0:fontsize=8";const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s=16x16:d=0.04","-vf",filter,"-frames:v","1","-f","null","-"],{encoding:"utf8",timeout:5000});return !result.error&&result.status===0;}
 function selectFont(candidates){for(const file of candidates)if(usableFont(file))return file;throw Error("No usable FFmpeg drawtext font found. Checked: "+candidates.join(", "));}
 function selectFontPair(){const pairs=[{regular:process.env.FFMPEG_FONT,bold:process.env.FFMPEG_BOLD_FONT},{regular:"/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",bold:"/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"},{regular:"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",bold:"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"},{regular:"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",bold:"/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"},{regular:"/usr/share/fonts/truetype/lato/Lato-Regular.ttf",bold:"/usr/share/fonts/truetype/lato/Lato-Bold.ttf"},{regular:"/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",bold:"/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf"},{regular:"/usr/share/fonts/truetype/freefont/FreeSans.ttf",bold:"/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"},{regular:"/usr/share/fonts/truetype/crosextra/Carlito-Regular.ttf",bold:"/usr/share/fonts/truetype/crosextra/Carlito-Bold.ttf"},{regular:"/usr/share/fonts/truetype/msttcorefonts/Arial.ttf",bold:"/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf"}];for(const pair of pairs)if(pair.regular&&pair.bold&&usableFont(pair.regular)&&usableFont(pair.bold))return pair;throw Error("No matched regular/bold FFmpeg font family found.");}const {regular:font,bold:boldFont}=selectFontPair();
@@ -77,10 +77,10 @@ function buildFilter(){
  return filterCache;
 }
 function ensureBackground(){
- if(backgroundReady&&fs.existsSync(TEMPLATE_FILE)&&fs.existsSync(MASK_FILE))return TEMPLATE_FILE;
+ if(backgroundReady&&fs.existsSync(CLEAN_TEMPLATE_FILE)&&fs.existsSync(MASK_FILE))return CLEAN_TEMPLATE_FILE;
  if(!fs.existsSync(TEMPLATE_FILE))throw Error("Screenshot template missing: "+TEMPLATE_FILE+"; run ffmpeg-native/template/build-template.js during the Render build.");
- if(!fs.existsSync(MASK_FILE))throw Error("Screenshot mask missing: "+MASK_FILE+"; run ffmpeg-native/template/build-template.js during the Render build.");
- backgroundReady=true;return TEMPLATE_FILE;
+ if(!fs.existsSync(CLEAN_TEMPLATE_FILE)||!fs.existsSync(MASK_FILE))throw Error("OCR-cleaned screenshot template or mask missing: run the updated build-template.js during the Render build.");
+ backgroundReady=true;return CLEAN_TEMPLATE_FILE;
 }
 function writeData(data){
  fs.mkdirSync(DATA_DIR,{recursive:true});
@@ -106,7 +106,7 @@ async function run(){
  const sampler=setInterval(async()=>{if(pidusage&&child.pid)try{const s=await pidusage(child.pid);samples.push({cpu:s.cpu,memory:s.memory});}catch{}},1000);
  const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});clearInterval(sampler);if(dataTimer)clearInterval(dataTimer);
  const elapsed=(performance.now()-start)/1000,avgCpu=samples.length?samples.reduce((n,s)=>n+s.cpu,0)/samples.length:null,maxRss=samples.length?Math.max(...samples.map(s=>s.memory)):null;
- const result={ok:code===0,renderer:"FFmpeg sharp original screenshot + mask-clipped dynamic overlays",resolution:W+"x"+H,targetFPS:FPS,frames,elapsedSeconds:Number(elapsed.toFixed(2)),achievedFPS:Number((frames/Math.max(.001,elapsed)).toFixed(2)),droppedFrames:dropFrames,duplicatedFrames:dupFrames,ffmpegAverageCpuPercent:avgCpu===null?null:Number(avgCpu.toFixed(1)),ffmpegPeakRssMB:maxRss===null?null:Number((maxRss/1048576).toFixed(1)),fonts:{regular:font,bold:boldFont,symbol:symbolFont},backgroundVersion:BG_VERSION,backgroundTemplate:TEMPLATE_FILE,cleanBackgroundTemplate:CLEAN_TEMPLATE_FILE,backgroundMask:MASK_FILE,backgroundCacheHit:fs.existsSync(bg),output:isNull?null:output,error:code===0?null:stderr.trim()||"FFmpeg exited with code "+code};
+ const result={ok:code===0,renderer:"FFmpeg OCR/OpenCV clean screenshot + mask-clipped dynamic overlays",resolution:W+"x"+H,targetFPS:FPS,frames,elapsedSeconds:Number(elapsed.toFixed(2)),achievedFPS:Number((frames/Math.max(.001,elapsed)).toFixed(2)),droppedFrames:dropFrames,duplicatedFrames:dupFrames,ffmpegAverageCpuPercent:avgCpu===null?null:Number(avgCpu.toFixed(1)),ffmpegPeakRssMB:maxRss===null?null:Number((maxRss/1048576).toFixed(1)),fonts:{regular:font,bold:boldFont,symbol:symbolFont},backgroundVersion:BG_VERSION,backgroundTemplate:TEMPLATE_FILE,cleanBackgroundTemplate:CLEAN_TEMPLATE_FILE,backgroundMask:MASK_FILE,backgroundCacheHit:fs.existsSync(bg),output:isNull?null:output,error:code===0?null:stderr.trim()||"FFmpeg exited with code "+code};
  console.log(JSON.stringify(result,null,2));if(code!==0)process.exitCode=1;
 }
 if(require.main===module)run().catch(e=>{console.error("[FFMPEG-NATIVE] "+e.stack);process.exitCode=1;});
