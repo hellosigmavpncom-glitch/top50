@@ -11,7 +11,7 @@ async function cacheAvatar(url,key){
  if(!url)return null;
  let u;try{u=new URL(url);}catch{return null;}
  if(u.protocol!=="https:"||!["yt3.ggpht.com","yt3.googleusercontent.com"].includes(u.hostname))return null;
- // YouTube channel metadata often supplies an 88px avatar URL. Request a larger source before FFmpeg scales it into the profile card.
+ // Keep the original-resolution YouTube avatar URL intact; FFmpeg performs only the final display-size downscale.
  // server.js already selects YouTube's original-resolution s0 avatar URL. Preserve it instead of downgrading it to a fixed 512px thumbnail.
  const imageUrl=u.toString();
  const base="ffmpeg-native-avatar-"+key+"-"+crypto.createHash("sha1").update(imageUrl).digest("hex").slice(0,12),extensions=["jpg","png","webp","avif"];
