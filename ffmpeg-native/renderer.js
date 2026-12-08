@@ -36,15 +36,15 @@ function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
  const f=[],add=(k,x,y,s,c,w,b=true,a="left")=>f.push(text(k,x,y,s,c,w,b,a)),ico=(k,x,y,s,c,w=40)=>f.push(glyph(k,x,y,s,c,w));
  // HEADER
- ico("youtubeMark",17,14,38,"#ffffff",55);add("heading",82,13,38,"#f5f7ff",710,true);
+ ico("youtubeMark",17,14,38,"#bd75ff",55);add("heading",82,13,38,"#f5f7ff",710,true);
  ico("liveDot",1149,14,30,"#ff315c",32);add("live",1181,19,27,"#ff4267",82,true);
  // LUCAN PROFILE CARD
  ico("crown",166,88,29,"#36baff",40);add("profileName",166,116,22,"#ffffff",126,true);ico("verifiedLucan",286,144,25,"#168cff",29);
  add("profileHandle",166,174,13,"#d8e5ff",158,false);
  for(let i=1;i<=5;i++)add("descriptionLine"+i,166,194+(i-1)*15,14,"#ffffff",160,true);
- f.push("drawbox=x=172:y=264:w=147:h=27:color=0x7d2cff@0.24:t=fill","drawbox=x=175:y=266:w=141:h=23:color=0x32105f@0.98:t=fill","drawbox=x=175:y=266:w=141:h=1:color=0xc77aff@0.95:t=fill","drawbox=x=175:y=288:w=141:h=1:color=0x7d35ff@0.95:t=fill");ico("roadIcon",184,270,13,"#bd75ff",18);add("roadBadge",204,272,11,"#ffffff",106,true,"center");
+ f.push("drawbox=x=70:y=246:w=207:h=42:color=0x7d2cff@0.32:t=fill","drawbox=x=74:y=249:w=199:h=36:color=0xb45cff@0.96:t=2","drawbox=x=77:y=252:w=193:h=30:color=0x29105a@0.98:t=fill","drawbox=x=80:y=253:w=187:h=2:color=0xe0a0ff@0.95:t=fill","drawbox=x=80:y=279:w=187:h=2:color=0x7d35ff@0.98:t=fill");ico("roadIcon",94,257,18,"#c98aff",24);add("roadBadge",124,258,14,"#ffffff",132,true,"center");
  // MY CHANNEL HEADER + CARD
- f.push("drawbox=x=17:y=285:w=3:h=5:color=0xff315c@0.65:t=fill","drawbox=x=16:y=289:w=5:h=6:color=0xff7a24@0.82:t=fill","drawbox=x=18:y=291:w=2:h=4:color=0xffe45a@0.98:t=fill","drawbox=x=25:y=280:w=3:h=7:color=0xff315c@0.68:t=fill","drawbox=x=24:y=284:w=5:h=9:color=0xff7a24@0.86:t=fill","drawbox=x=26:y=287:w=2:h=6:color=0xffff72@0.98:t=fill","drawbox=x=34:y=285:w=3:h=5:color=0xff315c@0.65:t=fill","drawbox=x=33:y=289:w=5:h=6:color=0xff7a24@0.82:t=fill","drawbox=x=35:y=291:w=2:h=4:color=0xffe45a@0.98:t=fill");ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
+ f.push("drawbox=x=13:y=278:w=13:h=17:color=0xff315c@0.85:t=fill","drawbox=x=16:y=270:w=8:h=23:color=0xff6428@0.98:t=fill","drawbox=x=18:y=276:w=5:h=17:color=0xffa52b@0.98:t=fill","drawbox=x=19:y=282:w=3:h=10:color=0xffff8a@0.98:t=fill","drawbox=x=25:y=273:w=17:h=22:color=0xff315c@0.9:t=fill","drawbox=x=28:y=263:w=11:h=31:color=0xff6428@0.99:t=fill","drawbox=x=30:y=270:w=7:h=23:color=0xffad28@0.99:t=fill","drawbox=x=32:y=278:w=4:h=14:color=0xffff9a@0.99:t=fill","drawbox=x=40:y=278:w=13:h=17:color=0xff315c@0.85:t=fill","drawbox=x=43:y=270:w=8:h=23:color=0xff6428@0.98:t=fill","drawbox=x=44:y=276:w=5:h=17:color=0xffa52b@0.98:t=fill","drawbox=x=45:y=282:w=3:h=10:color=0xffff8a@0.98:t=fill");ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
  add("mineName",128,350,22,"#ffffff",150,true);ico("verifiedMine",282,350,24,"#168cff",30);add("mineHandle",128,380,14,"#d8e5ff",150,false);
  const channelCols=[{x:23,w:98,label:"channelSubscribersLabel",est:"mineSubscribers",api:"mineApiSubscribers"},{x:128,w:98,label:"channelViewsLabel",est:"mineViews",api:"mineApiViews"},{x:232,w:98,label:"channelVideosLabel",est:"mineVideos",api:"mineApiVideos"}];
  for(const c of channelCols){add(c.label,c.x,418,12,"#dce7ff",c.w,true,"center");}
@@ -94,7 +94,7 @@ function buildFilter(){
 }
 function ensureBackground(){if(backgroundReady&&fs.existsSync(BG_FILE))return BG_FILE;if(!fs.existsSync(BG_FILE))throw Error("FFmpeg-redrawn background missing: "+BG_FILE+"; Render build must run template/build-template.js.");backgroundReady=true;return BG_FILE;}
 function composeBackground(lucanAvatar,mineAvatar){
- const base=ensureBackground(),avatars=[{file:lucanAvatar,x:24,y:104,size:116,color:[39,190,255]},{file:mineAvatar,x:28,y:346,size:68,color:[190,65,255]}].filter(a=>a.file&&fs.existsSync(a.file));
+ const base=ensureBackground(),avatars=[{file:lucanAvatar,x:18,y:88,size:148,color:[39,190,255]},{file:mineAvatar,x:28,y:346,size:68,color:[190,65,255]}].filter(a=>a.file&&fs.existsSync(a.file));
  if(!avatars.length)return base;
  const signature=crypto.createHash("sha1").update(avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0)return out;
