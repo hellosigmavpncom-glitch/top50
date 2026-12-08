@@ -93,7 +93,7 @@ function buildFilter(){
  for(let i=0;i<bars.length;i++){const x=690+i*16,h=bars[i];f.push(box(x,405-h,10,h,"0x8b36ff@0.84"),box(x+2,405-h,6,h,"0xc879ff@0.56"));}
  add("remaining",990,201,39,"#ffffff",270,true,"center");
  f.push(box(996,309,250,12,"0x17254d@0.95"));
- if(progress>0)f.push(box(996,309,Math.max(2,Math.round(250*progress/100)),"12","0x8b36ff@0.98"));
+ if(progress>0)f.push(box(996,309,Math.max(2,Math.round(250*progress/100)),12,"0x8b36ff@0.98"));
  add("progressPercent",1187,286,12,"#dce7ff",70,true,"center");
  const sourceKeys=["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"];
  const sourceX=[188,458,728,998],sourceY=[570,598,626];
