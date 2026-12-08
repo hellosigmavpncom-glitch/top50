@@ -4,6 +4,8 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
+const STAGE_DIAGNOSTICS=process.env.FFMPEG_NATIVE_STAGE_LOG==="1";
+function probeStage(file,label){if(!STAGE_DIAGNOSTICS||!file||!fs.existsSync(file))return;const p=spawnSync(process.env.FFPROBE_PATH||"ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=codec_name,width,height,pix_fmt,color_range,color_space,color_primaries,color_transfer,bits_per_raw_sample","-of","json",file],{encoding:"utf8",timeout:5000,maxBuffer:1024*1024});let stream=null;try{stream=JSON.parse(p.stdout||"{}").streams?.[0]||null;}catch{}console.log("[FFMPEG-STAGE] "+JSON.stringify({stage:label,file:path.basename(file),probeOk:p.status===0,stream,error:p.error?.message||p.stderr?.trim()||null}));}
 const BG_VERSION="ffmpeg-neon-aurora-v11";
 const TEMPLATE_FILE=path.join(ROOT,"template","generated","dashboard-template.png");
 const BG_FILE=TEMPLATE_FILE;
@@ -112,30 +114,33 @@ function ensureBackground(){
 }
 function composeBackground(lucanAvatar,mineAvatar){
  const avatars=[{file:lucanAvatar,x:12,y:78,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:28,y:346,size:68,start:[0,215,255],end:[35,105,255]}].filter(a=>a.file&&fs.existsSync(a.file));
- const base=ensureBackground();if(!avatars.length)return base;
+ const base=ensureBackground();probeStage(base,"00-background-template");if(!avatars.length)return base;
  const signature=crypto.createHash("sha1").update("avatar-ring-original-resize-gbrp-v6|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
- if(fs.existsSync(out)&&fs.statSync(out).size>0)return out;
+ if(fs.existsSync(out)&&fs.statSync(out).size>0){probeStage(out,"99-composited-avatar-cache");return out;}
  fs.mkdirSync(DATA_DIR,{recursive:true});
- const args=["-hide_banner","-loglevel","error","-i",base],parts=[];let current="[0:v]";
+ const args=["-hide_banner","-loglevel",STAGE_DIAGNOSTICS?"info":"error","-i",base],parts=[];let current="[0:v]";
+ if(STAGE_DIAGNOSTICS){parts.push("[0:v]showinfo@stage_background[stage_background]");current="[stage_background]";}
  avatars.forEach((a,i)=>{
-  args.push("-i",a.file);
+  args.push("-i",a.file);probeStage(a.file,"01-avatar-source-"+i);
   const radius=(a.size-1)/2,center=(a.size-1)/2,inner=radius-3.5,outer=radius-0.2,d="sqrt(pow(X-"+center+",2)+pow(Y-"+center+",2))",t="(X/"+(a.size-1)+")",mix=(from,to)=>"("+from+"+("+to+"-"+from+")*"+t+")";
-  parts.push("["+(i+1)+":v]scale="+a.size+":"+a.size+":force_original_aspect_ratio=decrease,pad="+a.size+":"+a.size+":(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba,split=2[avatarRaw"+i+"][ringRaw"+i+"]");
-  parts.push("[avatarRaw"+i+"]geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte("+d+","+(inner+0.15)+"),255,0)'[avatar"+i+"]");
-  parts.push("[ringRaw"+i+"]geq=r='"+mix(a.start[0],a.end[0])+"':g='"+mix(a.start[1],a.end[1])+"':b='"+mix(a.start[2],a.end[2])+"':a='if(between("+d+","+inner+","+outer+"),245*max(0,min(1,min("+d+"-"+inner+"+0.55,"+outer+"-"+d+"+0.55))),0)'[ring"+i+"]");
+  parts.push("["+(i+1)+":v]scale="+a.size+":"+a.size+":force_original_aspect_ratio=decrease,pad="+a.size+":"+a.size+":(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba"+(STAGE_DIAGNOSTICS?",showinfo@stage_avatar_scaled_"+i:"")+",split=2[avatarRaw"+i+"][ringRaw"+i+"]");
+  parts.push("[avatarRaw"+i+"]geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte("+d+","+(inner+0.15)+"),255,0)'"+(STAGE_DIAGNOSTICS?",showinfo@stage_avatar_mask_"+i:"")+"[avatar"+i+"]");
+  parts.push("[ringRaw"+i+"]geq=r='"+mix(a.start[0],a.end[0])+"':g='"+mix(a.start[1],a.end[1])+"':b='"+mix(a.start[2],a.end[2])+"':a='if(between("+d+","+inner+","+outer+"),245*max(0,min(1,min("+d+"-"+inner+"+0.55,"+outer+"-"+d+"+0.55))),0)'"+(STAGE_DIAGNOSTICS?",showinfo@stage_ring_"+i:"")+"[ring"+i+"]");
   parts.push("[ring"+i+"]split=2[glowRaw"+i+"][ringCore"+i+"]");
-  parts.push("[glowRaw"+i+"]null[glow"+i+"]");
+  parts.push("[glowRaw"+i+"]null"+(STAGE_DIAGNOSTICS?",showinfo@stage_glow_"+i:"")+"[glow"+i+"]");
   const glow="[mixGlow"+i+"]",withAvatar="[mixAvatar"+i+"]",next="[mix"+i+"]";
-  parts.push(current+"[glow"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+glow);
-  parts.push(glow+"[avatar"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+withAvatar);
-  parts.push(withAvatar+"[ringCore"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+next);
+  parts.push(current+"[glow"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+(STAGE_DIAGNOSTICS?",showinfo@stage_after_glow_"+i:"")+glow);
+  parts.push(glow+"[avatar"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+(STAGE_DIAGNOSTICS?",showinfo@stage_after_avatar_"+i:"")+withAvatar);
+  parts.push(withAvatar+"[ringCore"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+(STAGE_DIAGNOSTICS?",showinfo@stage_after_ring_"+i:"")+next);
   current=next;
  });
  parts.push(current+"null[out]");
  args.push("-filter_complex",parts.join(";"),"-map","[out]","-frames:v","1","-y",out);
  const result=spawnSync(FFMPEG,args,{encoding:"utf8",timeout:30000,maxBuffer:4*1024*1024});
+ if(STAGE_DIAGNOSTICS)for(const line of String(result.stderr||"").split(/\r?\n/))if(line.includes("showinfo"))console.log("[FFMPEG-STAGE] "+line);
  if(result.error||result.status!==0)throw Error("FFmpeg live-avatar composition failed: "+(result.stderr||result.error?.message||"unknown error").slice(-1800));
  if(!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg live-avatar composition returned an empty background");
+ probeStage(out,"99-composited-avatar-output");
  return out;
 }
 function writeData(data){fs.mkdirSync(DATA_DIR,{recursive:true});const progress=String(data.progressPercent??sample.progressPercent);if(lastProgressValue!==progress){filterCache=null;lastProgressValue=progress;}for(const key of fields){let raw=data[key]??sample[key]??" ";if(key==="gainPerSecond"&&Number.isFinite(Number(String(raw).replace(/^\+/,""))))raw=(String(raw).trim().startsWith("+")?"+":"")+Number(String(raw).replace(/^\+/,"")).toFixed(2);let value=String(raw).replace(/\r\n?/g,"\n");if(key==="headingName")value=value.replace(/\s*\|+\s*/g," ").trim();if(key==="headingGoal")value=value.replace(/^\s*\|+\s*/,"").trim();if(key==="descriptionLine1")value=value.replace(/\s+/g," ").trim();value=value.replace(/[\t ]+/g," ").slice(0,160).trim()||" ";const file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file))continue;const tmp=file+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value,"utf8");fs.renameSync(tmp,file);lastValues.set(key,value);}filterCache=null;}
