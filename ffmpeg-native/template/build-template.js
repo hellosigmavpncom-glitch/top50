@@ -4,7 +4,18 @@ const path=require("node:path");
 const {spawnSync}=require("node:child_process");
 const {loadCanvas,Canvas}=require("skia-canvas");
 let createWorker,cvModule;
-function loadOCRDependencies(){try{({createWorker}=require("tesseract.js"));cvModule=require("@techstark/opencv-js");return;}catch(loadError){console.log("[TEMPLATE] Installing build-only OCR/OpenCV dependencies...");const root=path.resolve(__dirname,"../.."),install=spawnSync("npm",["install","--no-save","--package-lock=false","--ignore-scripts","tesseract.js@6.0.1","@techstark/opencv-js@5.0.0-release.1"],{cwd:root,encoding:"utf8",timeout:300000,maxBuffer:8*1024*1024});if(install.error||install.status!==0)throw Error("Cannot install OCR/OpenCV build dependencies: "+(install.stderr||install.error?.message||"npm install failed"));({createWorker}=require("tesseract.js"));cvModule=require("@techstark/opencv-js");}}
+function loadOCRDependencies(){
+ const root=path.resolve(__dirname,"../.."),Module=require("node:module");
+ try{require.resolve("tesseract.js",{paths:[root]});require.resolve("@techstark/opencv-js",{paths:[root]});}
+ catch(initialError){
+  console.log("[TEMPLATE] Installing OCR/OpenCV into "+path.join(root,"node_modules"));
+  const install=spawnSync("npm",["install","--prefix",root,"--no-save","--package-lock=false","--no-audit","--no-fund","tesseract.js@6.0.1","@techstark/opencv-js@5.0.0-release.1"],{cwd:root,encoding:"utf8",timeout:300000,maxBuffer:12*1024*1024});
+  if(install.error||install.status!==0)throw Error("OCR/OpenCV npm install failed (status "+install.status+"): "+(install.stderr||install.stdout||install.error?.message||"unknown npm error"));
+  process.env.NODE_PATH=[path.join(root,"node_modules"),process.env.NODE_PATH||""].filter(Boolean).join(path.delimiter);Module._initPaths();
+ }
+ try{({createWorker}=require(require.resolve("tesseract.js",{paths:[root]})));cvModule=require(require.resolve("@techstark/opencv-js",{paths:[root]}));}
+ catch(e){throw Error("OCR/OpenCV install completed but modules are still not resolvable from "+root+": "+e.message);}
+}
 const specPath=path.join(__dirname,"mask-coordinates.json");
 const spec=JSON.parse(fs.readFileSync(specPath,"utf8"));
 const args=process.argv.slice(2);
