@@ -21,15 +21,13 @@ function panel(x,y,w,h,accent,secondary){
  rect(x-6,y-6,w+12,h+12,accent+"@0.22",6);
  rect(x-3,y-3,w+6,h+6,secondary+"@0.38",3);
  rect(x-1,y-1,w+2,h+2,accent+"@0.90",2);
- rect(x,y,w,h,"0x090b25@0.93");
- const ca=parseInt(accent.slice(2),16),cb=parseInt(secondary.slice(2),16),ar=(ca>>16)&255,ag=(ca>>8)&255,ab=ca&255,br=(cb>>16)&255,bg=(cb>>8)&255,bb=cb&255;
- for(let i=0;i<24;i++){const t=i/23,r=Math.round(ar+(br-ar)*t),g=Math.round(ag+(bg-ag)*t),bl=Math.round(ab+(bb-ab)*t),hex="0x"+[r,g,bl].map(v=>v.toString(16).padStart(2,"0")).join("");rect(x+Math.floor(i*w/24),y,Math.ceil(w/24)+1,h,hex+"@0.10");}
- rect(x+2,y+2,w-4,h-4,"0x080d27@0.90",1);
+ rect(x,y,w,h,"0x08080f@0.98");
+ rect(x+2,y+2,w-4,h-4,"0x08080f@0.98",1);
  rect(x+3,y+3,w-6,2,secondary+"@0.95",1);
  rect(x+3,y+h-5,w-6,2,accent+"@0.92",1);
 }
-rect(0,0,1280,720,"0x020513");
-rect(0,0,1280,68,"0x030716");
+rect(0,0,1280,720,"0x050505");
+rect(0,0,1280,68,"0x050505");
 rect(0,66,1280,2,"0x172a58@0.8");
 panel(10,70,327,218,"0xa72cff","0x1d9fff");
 panel(348,70,332,414,"0x19baff","0x29d8ff");
@@ -56,7 +54,7 @@ for(let i=0;i<4;i++){const x=181+i*270;rect(x,534,266,25,"0x0a1740",1);rect(x,53
 for(let r=0;r<3;r++)for(let c=0;c<4;c++){const x=181+c*270,y=559+r*28;rect(x,y,266,26,"0x030a1b@0.95",1);rect(x,y,266,1,"0x253968@0.8",1);}
 for(let x=450;x<680;x+=23)rect(x,0,1,66,"0x14234b@0.4");
 const base=path.join(outDir,"dashboard-base.png");
-run(["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=0x020513:s=1280x720:d=1","-vf","format=rgb24,geq=r='5+13*exp(-pow((X-W*0.14)/(W*0.38),2)-pow((Y-H*0.32)/(H*0.48),2))+8*exp(-pow((X-W*0.88)/(W*0.34),2)-pow((Y-H*0.68)/(H*0.50),2))':g='6+5*exp(-pow((X-W*0.16)/(W*0.40),2)-pow((Y-H*0.32)/(H*0.48),2))+8*exp(-pow((X-W*0.86)/(W*0.34),2)-pow((Y-H*0.68)/(H*0.50),2))':b='18+28*exp(-pow((X-W*0.14)/(W*0.42),2)-pow((Y-H*0.32)/(H*0.52),2))+24*exp(-pow((X-W*0.88)/(W*0.38),2)-pow((Y-H*0.68)/(H*0.52),2))',"+draw.join(","),"-frames:v","1","-y",base],"FFmpeg gradient background drawing");
+run(["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=0x020513:s=1280x720:d=1","-vf","format=rgb24,geq=r='5+6*exp(-pow((X-W*0.16)/(W*0.38),2)-pow((Y-H*0.30)/(H*0.48),2))+4*exp(-pow((X-W*0.88)/(W*0.34),2)-pow((Y-H*0.68)/(H*0.50),2))':g='5+2*exp(-pow((X-W*0.50)/(W*0.45),2)-pow((Y-H*0.50)/(H*0.50),2))':b='5+10*exp(-pow((X-W*0.16)/(W*0.40),2)-pow((Y-H*0.30)/(H*0.50),2))+8*exp(-pow((X-W*0.88)/(W*0.36),2)-pow((Y-H*0.68)/(H*0.52),2))',"+draw.join(","),"-frames:v","1","-y",base],"FFmpeg gradient background drawing");
 run(["-hide_banner","-loglevel","error","-i",base,"-frames:v","1","-y",background],"FFmpeg background generation");
 const report={schema:"ffmpeg-native-redrawn-background-v3",sourceReference:source||null,width:1280,height:720,renderer:"FFmpeg only",background,referenceUsage:"No profile photos are cut from the reference screenshot. Live channel avatars are downloaded from the URLs supplied by server.js and composited by FFmpeg at runtime.",redrawn:["neon gradient navy canvas","neon panel frames and glow","all panel backgrounds","chart plots and separators","source table cells","header and footer surfaces"],dynamicRedraw:"All labels, values, charts, bars, progress fill, badges, status indicators and both profile photos are drawn or composited by FFmpeg at runtime.",ocr:false,skiaCanvas:false,opencv:false};
 fs.writeFileSync(reportFile,JSON.stringify(report,null,2));

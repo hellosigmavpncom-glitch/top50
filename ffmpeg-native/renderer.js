@@ -13,7 +13,7 @@ const {regular:font,bold:boldFont}=selectFontPair();
 const symbolCandidates=["/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf","/usr/share/fonts/truetype/noto/NotoSansSymbols-Regular.ttf","/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",process.env.FFMPEG_SYMBOL_FONT,font].filter(Boolean);
 const symbolFont=symbolCandidates.find(usableFont)||font,badgeFont=["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",font].find(usableFont)||symbolFont;
 const sample={
- heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS",mainSubLabel:"(LINEAR ESTIMATE)",gainLabel:"SUBS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING",remainingSubLabel:"TO 60,000,000",sourceTitle:"DATA SOURCES",connected:"CONNECTED",providerStatus:"LIVE · BOTH PROVIDERS",
+ heading:"LUCAN PEVIDOR  |  ROAD TO 60M",headingName:"LUCAN PEVIDOR",headingDivider:"|",headingGoal:"ROAD TO 60M",live:"LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS",mainSubLabel:"(LINEAR ESTIMATE)",gainLabel:"SUBS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING",remainingSubLabel:"TO 60,000,000",sourceTitle:"DATA SOURCES",connected:"CONNECTED",providerStatus:"LIVE · BOTH PROVIDERS",
  profileName:"Lucan\nPevidor",profileHandle:"@LucanPevidor",descriptionLine1:"Jesus te ama!",descriptionLine2:"Espero te alegrar",descriptionLine3:"com cada video!",descriptionLine4:"",descriptionLine5:"",roadBadge:"ROAD TO 60M",channelTitle:"MY CHANNEL",mineName:"VYStats",mineHandle:"@vystatsyt",
  channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",mineSubscribers:"219",mineViews:"69",mineVideos:"0",mineApiSubscribers:"219",mineApiViews:"0",mineApiVideos:"3",
  lucanSubscribers:"50,548,463",estimateLabel:"LINEAR\nESTIMATE",hourlyLabel:"HOURLY\nGAIN",dailyLabel:"DAILY\nGAIN",estimate:"50,548,463",hourly:"2,990",daily:"90,880",gainPerSecond:"+1.25",liveAverageLabel:"LIVE AVERAGE",
@@ -36,15 +36,15 @@ function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
  const f=[],add=(k,x,y,s,c,w,b=true,a="left")=>f.push(text(k,x,y,s,c,w,b,a)),ico=(k,x,y,s,c,w=40)=>f.push(glyph(k,x,y,s,c,w));
  // HEADER
- ico("youtubeMark",17,14,38,"#bd75ff",55);add("heading",82,13,38,"#f5f7ff",710,true);
+ add("headingName",18,17,32,"#f0f3ff",258,true);ico("youtubeMark",276,14,32,"#a000ff",40);add("headingDivider",320,16,32,"#c084fc",26,true);add("headingGoal",354,17,32,"#a000ff",300,true);
  ico("liveDot",1149,14,30,"#ff315c",32);add("live",1181,19,27,"#ff4267",82,true);
  // LUCAN PROFILE CARD
- ico("crown",166,88,29,"#36baff",40);add("profileName",166,116,22,"#ffffff",126,true);ico("verifiedLucan",286,144,25,"#168cff",29);
- add("profileHandle",166,174,13,"#d8e5ff",158,false);
- for(let i=1;i<=5;i++)add("descriptionLine"+i,166,194+(i-1)*15,14,"#ffffff",160,true);
- f.push("drawbox=x=70:y=246:w=207:h=42:color=0x7d2cff@0.32:t=fill","drawbox=x=74:y=249:w=199:h=36:color=0xb45cff@0.96:t=2","drawbox=x=77:y=252:w=193:h=30:color=0x29105a@0.98:t=fill","drawbox=x=80:y=253:w=187:h=2:color=0xe0a0ff@0.95:t=fill","drawbox=x=80:y=279:w=187:h=2:color=0x7d35ff@0.98:t=fill");ico("roadIcon",94,257,18,"#c98aff",24);add("roadBadge",124,258,14,"#ffffff",132,true,"center");
+ ico("crown",200,91,24,"#36baff",34);add("profileName",200,103,19,"#ffffff",115,true);ico("verifiedLucan",313,129,21,"#168cff",24);
+ add("profileHandle",200,151,12,"#d8e5ff",128,false);
+ for(let i=1;i<=5;i++)add("descriptionLine"+i,200,171+(i-1)*13,12,"#ffffff",128,true);
+ f.push("drawbox=x=51:y=256:w=245:h=42:color=0x7d2cff@0.22:t=fill","drawbox=x=55:y=259:w=237:h=36:color=0xb45cff@0.98:t=2","drawbox=x=58:y=262:w=231:h=30:color=0x160b27@0.99:t=fill","drawbox=x=61:y=263:w=225:h=2:color=0xe0a0ff@0.95:t=fill","drawbox=x=61:y=289:w=225:h=2:color=0x7d35ff@0.98:t=fill");ico("roadIcon",96,265,20,"#a000ff",26);add("roadBadge",126,267,16,"#ffffff",132,true,"center");
  // MY CHANNEL HEADER + CARD
- f.push("drawbox=x=13:y=278:w=13:h=17:color=0xff315c@0.85:t=fill","drawbox=x=16:y=270:w=8:h=23:color=0xff6428@0.98:t=fill","drawbox=x=18:y=276:w=5:h=17:color=0xffa52b@0.98:t=fill","drawbox=x=19:y=282:w=3:h=10:color=0xffff8a@0.98:t=fill","drawbox=x=25:y=273:w=17:h=22:color=0xff315c@0.9:t=fill","drawbox=x=28:y=263:w=11:h=31:color=0xff6428@0.99:t=fill","drawbox=x=30:y=270:w=7:h=23:color=0xffad28@0.99:t=fill","drawbox=x=32:y=278:w=4:h=14:color=0xffff9a@0.99:t=fill","drawbox=x=40:y=278:w=13:h=17:color=0xff315c@0.85:t=fill","drawbox=x=43:y=270:w=8:h=23:color=0xff6428@0.98:t=fill","drawbox=x=44:y=276:w=5:h=17:color=0xffa52b@0.98:t=fill","drawbox=x=45:y=282:w=3:h=10:color=0xffff8a@0.98:t=fill");ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
+ f.push("drawbox=x=8:y=272:w=15:h=26:color=0xff174d@0.52:t=fill","drawbox=x=12:y=260:w=12:h=35:color=0xff315c@0.92:t=fill","drawbox=x=14:y=267:w=9:h=27:color=0xff6a1b@0.99:t=fill","drawbox=x=16:y=274:w=6:h=19:color=0xffb52b@0.99:t=fill","drawbox=x=18:y=281:w=4:h=11:color=0xffffc2@0.99:t=fill","drawbox=x=24:y=256:w=17:h=40:color=0xff174d@0.58:t=fill","drawbox=x=28:y=250:w=13:h=44:color=0xff315c@0.94:t=fill","drawbox=x=30:y=258:w=10:h=36:color=0xff6a1b@0.99:t=fill","drawbox=x=32:y=267:w=7:h=26:color=0xffb52b@0.99:t=fill","drawbox=x=34:y=277:w=4:h=15:color=0xffffc2@0.99:t=fill","drawbox=x=41:y=266:w=15:h=30:color=0xff174d@0.52:t=fill","drawbox=x=44:y=260:w=11:h=35:color=0xff315c@0.92:t=fill","drawbox=x=46:y=268:w=8:h=26:color=0xff6a1b@0.99:t=fill","drawbox=x=48:y=277:w=5:h=15:color=0xffffc2@0.99:t=fill");ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
  add("mineName",128,350,22,"#ffffff",150,true);ico("verifiedMine",282,350,24,"#168cff",30);add("mineHandle",128,380,14,"#d8e5ff",150,false);
  const channelCols=[{x:23,w:98,label:"channelSubscribersLabel",est:"mineSubscribers",api:"mineApiSubscribers"},{x:128,w:98,label:"channelViewsLabel",est:"mineViews",api:"mineApiViews"},{x:232,w:98,label:"channelVideosLabel",est:"mineVideos",api:"mineApiVideos"}];
  for(const c of channelCols){add(c.label,c.x,418,12,"#dce7ff",c.w,true,"center");}
@@ -94,7 +94,7 @@ function buildFilter(){
 }
 function ensureBackground(){if(backgroundReady&&fs.existsSync(BG_FILE))return BG_FILE;if(!fs.existsSync(BG_FILE))throw Error("FFmpeg-redrawn background missing: "+BG_FILE+"; Render build must run template/build-template.js.");backgroundReady=true;return BG_FILE;}
 function composeBackground(lucanAvatar,mineAvatar){
- const base=ensureBackground(),avatars=[{file:lucanAvatar,x:18,y:88,size:148,color:[39,190,255]},{file:mineAvatar,x:28,y:346,size:68,color:[190,65,255]}].filter(a=>a.file&&fs.existsSync(a.file));
+ const base=ensureBackground(),avatars=[{file:lucanAvatar,x:12,y:78,size:180,color:[39,190,255]},{file:mineAvatar,x:28,y:346,size:68,color:[190,65,255]}].filter(a=>a.file&&fs.existsSync(a.file));
  if(!avatars.length)return base;
  const signature=crypto.createHash("sha1").update(avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0)return out;
