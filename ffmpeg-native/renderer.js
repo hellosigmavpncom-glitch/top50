@@ -75,7 +75,7 @@ function buildFilter(){
  f.push(box(122,401,1,72,"0x263a67@0.85"),box(226,401,1,72,"0x263a67@0.85"));
  add("lucanSubscribers",365,187,56,"#ffffff",300,true,"center");
  // Animate the subscriber-growth trace with a rising trend and small live vertical movement.
- const pts=[[370,390],[405,378],[440,365],[475,350],[510,339],[545,325],[580,309],[615,291],[651,275]];
+ const pts=[[370,370],[405,358],[440,345],[475,330],[510,319],[545,305],[580,289],[615,275],[651,265]];
  for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=xx-x;for(let j=0;j<steps;j+=5){const base=y+(yy-y)*j/steps,phase=i*.73+j*.055,py="round("+base+"+2.8*sin(t*1.7+"+phase.toFixed(3)+"))";f.push(box(x+j,py,5,3,"0x20e5cf@0.88"));}}
  for(let i=0;i<pts.length;i++){const [x,y]=pts[i],py="round("+y+"+2.8*sin(t*1.7+"+(i*.73).toFixed(3)+"))";f.push(box(x-3,py,6,6,"0xc8ffff@0.98"));}
  add("estimateLabel",370,391,11,"#dce7ff",86,true,"center");
@@ -96,11 +96,11 @@ function buildFilter(){
   f.push(box(x+1,top,2,2,"0xffc4f6@0.72"));
  }
  add("remaining",990,187,56,"#ffffff",270,true,"center");
- const progressWidth=Math.max(2,Math.round(238*progress/100));
+ const progressWidth=Math.max(2,Math.round(190*progress/100));
  if(progress>0){
   f.push(box(1005,277,progressWidth+6,36,"0x9b22ff@0.20"),box(1007,279,progressWidth+2,32,"0x9b22ff@0.24"));
   const steps=Math.ceil(progressWidth/7);
-  for(let i=0;i<steps;i++){const x=1008+i*7,w=Math.min(7,progressWidth-i*7),t=Math.min(1,(i*7)/238),r=Math.round(139*(1-t)+0*(t)),g=Math.round(54*(1-t)+190*t),b=Math.round(255*(1-t)+255*t),hex="0x"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("");f.push(box(x,280,w,30,hex+"@0.98"));}
+  for(let i=0;i<steps;i++){const x=1008+i*7,w=Math.min(7,progressWidth-i*7),t=Math.min(1,(i*7)/190),r=Math.round(139*(1-t)+0*(t)),g=Math.round(54*(1-t)+190*t),b=Math.round(255*(1-t)+255*t),hex="0x"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("");f.push(box(x,280,w,30,hex+"@0.98"));}
   f.push(glyph("progressStartCap",997,277,34,"#a52bff",36),glyph("progressEndCap",1008+progressWidth-18,277,34,"#08caff",36));
  }
  add("progressPercent",1202,288,17,"#dce7ff",65,true,"center");
