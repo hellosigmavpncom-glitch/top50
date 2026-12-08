@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FFmpeg Dashboard Visual Calibrator</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,"Segoe UI",Arial,sans-serif;background:#050713;color:#f5f7ff}*{box-sizing:border-box}body{margin:0;padding:20px;background:radial-gradient(ellipse at 50% 0,#14204a,#050713 65%)}h1{font-size:25px;margin:0 0 7px}p{color:#aab8df;margin:0 0 15px;line-height:1.5}.toolbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0}.btn,.file{display:inline-flex;align-items:center;gap:7px;background:#151d3a;border:1px solid #3864b8;color:#fff;padding:10px 13px;border-radius:9px;cursor:pointer;font-weight:700;font-size:13px}.btn.primary{background:#163c55;border-color:#20e8d0}.btn:disabled{opacity:.42;cursor:not-allowed}input[type=file]{display:none}.layout{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:14px;align-items:start}.images{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}.stage,.side{background:#080e20;border:1px solid #263d7a;border-radius:12px;padding:11px;min-width:0}.stage h2,.side h2{font-size:15px;margin:0 0 9px}.stageHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}.stageHead h2{margin:0}.size{font-size:11px;color:#aab8df}.canvasWrap{width:100%;aspect-ratio:16/9;background:#020513;border:1px solid #1e315f;border-radius:7px;overflow:hidden}.canvasWrap canvas{display:block;width:100%;height:100%}.hint{font-size:11px;color:#91a3d1;line-height:1.45;margin-top:8px;min-height:32px}.side{max-height:calc(100vh - 150px);overflow:auto}.stat{padding:9px;border:1px solid #1e315f;border-radius:8px;margin:7px 0;background:#060b19;font-size:12px;line-height:1.7}.stat b{color:#20e8d0}.small{font-size:11px;color:#aab8df;line-height:1.55}.list{display:flex;flex-direction:column;gap:6px;margin:9px 0}.item{display:block;width:100%;font-size:11px;text-align:left;background:#0d1732;color:#eaf0ff;border:1px solid #263d7a;border-radius:7px;padding:8px;cursor:pointer;line-height:1.5}.item.active{border-color:#ffd45b;background:#211d27}.item .muted{color:#9aaedb}.json{width:100%;min-height:190px;background:#020513;color:#b8f7eb;border:1px solid #263d7a;border-radius:8px;padding:9px;font:11px Consolas,monospace}.slider{width:130px;vertical-align:middle}#status{color:#20e8d0;font-size:12px;min-height:20px}.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:#aab8df;margin-top:9px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.refDot{background:#ff3fc7}.curDot{background:#00eaff}.matchDot{background:#ffd45b}.warning{color:#ffcf72}.good{color:#20e8d0}.matchControls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.section{margin-top:15px}.empty{font-size:12px;color:#8294c1;padding:12px;border:1px dashed #263d7a;border-radius:8px}@media(max-width:1050px){.layout{grid-template-columns:1fr}.side{max-height:none}}@media(max-width:680px){body{padding:10px}.images{grid-template-columns:1fr}.toolbar .btn,.toolbar .file{flex:1;justify-content:center}}
+</style>
+</head>
+<body>
+<h1>FFmpeg dashboard visual calibrator</h1>
+<p>Load the reference screenshot and the current FFmpeg output as two separate images. The detector compares both images, pairs similar visual regions, and reports measured coordinate differences. It does not silently invent target coordinates.</p>
+<div class="toolbar">
+<label class="file">① Upload reference<input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp,image/bmp"></label>
+<label class="file">② Upload current output<input id="currentFile" type="file" accept="image/png,image/jpeg,image/webp,image/bmp"></label>
+<button class="btn" id="loadPreview">Load FFmpeg preview instead</button>
+<button class="btn primary" id="detect" disabled>Detect coordinates automatically</button>
+<button class="btn" id="download" disabled>Export measured corrections</button>
+<span id="status">Upload both images to enable detection.</span>
+</div>
+<div class="layout">
+<main>
+<div class="images">
+<section class="stage">
+<div class="stageHead"><h2>Reference image</h2><span class="size" id="refSize">not loaded</span></div>
+<div class="canvasWrap"><canvas id="refCanvas" width="1280" height="720"></canvas></div>
+<div class="hint" id="refHint">Upload the original dashboard screenshot here.</div>
+</section>
+<section class="stage">
+<div class="stageHead"><h2>Current FFmpeg output</h2><span class="size" id="curSize">not loaded</span></div>
+<div class="canvasWrap"><canvas id="curCanvas" width="1280" height="720"></canvas></div>
+<div class="hint" id="curHint">Upload the current FFmpeg preview or use “Load FFmpeg preview instead”.</div>
+</section>
+</div>
+<div class="toolbar">
+<label class="small">Current-image overlay <input class="slider" id="overlay" type="range" min="0" max="100" value="0"></label>
+<label class="small"><input id="showBoxes" type="checkbox" checked> Show detected boxes</label>
+<label class="small"><input id="showMatches" type="checkbox" checked> Show matched boxes</label>
+</div>
+<div class="legend"><span><i class="dot refDot"></i>Reference regions</span><span><i class="dot curDot"></i>Current regions</span><span><i class="dot matchDot"></i>Selected match / correction</span></div>
+</main>
+<aside class="side">
+<h2>Image checks</h2>
+<div class="stat">Reference: <b id="refInfo">waiting</b><br>Current: <b id="curInfo">waiting</b><br>Coordinate space: <b>1280 × 720</b><br>Aspect ratio: <b id="aspectInfo">not checked</b></div>
+<h2 class="section">Detection results</h2>
+<div class="stat">Reference regions: <b id="refCount">0</b><br>Current regions: <b id="curCount">0</b><br>Matched pairs: <b id="matchCount">0</b></div>
+<div class="small">Neon edges and bright visual components are detected independently in each image. Similar regions are paired by position, size, and shape. Confidence is a geometric similarity score, not an AI/OCR guarantee.</div>
+<div class="list" id="matches"><div class="empty">No results yet. Upload both images and run detection.</div></div>
+<h2 class="section">Measured coordinate corrections</h2>
+<textarea id="output" class="json" spellcheck="false" placeholder="Measured reference/current coordinates will appear here…"></textarea>
+<div class="toolbar"><button class="btn" id="copy" disabled>Copy JSON</button></div>
+<div class="small warning">Important: the exported values are measurements for review. They are not automatically applied to renderer.js. Review low-confidence matches before changing the FFmpeg layout.</div>
+</aside>
+</div>
+<script>
+(()=>{
+"use strict";
+const W=1280,H=720,N=W*H,$=id=>document.getElementById(id);
+const refCanvas=$("refCanvas"),curCanvas=$("curCanvas"),refCtx=refCanvas.getContext("2d",{willReadFrequently:true}),curCtx=curCanvas.getContext("2d",{willReadFrequently:true});
+let ref=null,cur=null,refRegions=[],curRegions=[],matches=[],selected=-1,exportData=null,overlay=0,showBoxes=true,showMatches=true;
+function say(s){$("status").textContent=s}
+function loadFile(file){return new Promise((resolve,reject)=>{if(!file)return reject(Error("No image selected"));const url=URL.createObjectURL(file),im=new Image();im.onload=()=>resolve({image:im,width:im.naturalWidth,height:im.naturalHeight,name:file.name,url});im.onerror=()=>{URL.revokeObjectURL(url);reject(Error("The selected file is not a readable image"))};im.src=url})}
+function fitImage(ctx,item,alpha){ctx.clearRect(0,0,W,H);ctx.fillStyle="#020513";ctx.fillRect(0,0,W,H);if(!item)return;const s=Math.min(W/item.width,H/item.height),w=item.width*s,h=item.height*s,x=(W-w)/2,y=(H-h)/2;ctx.globalAlpha=alpha===undefined?1:alpha;ctx.drawImage(item.image,x,y,w,h);ctx.globalAlpha=1}
+function pixels(item){const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d",{willReadFrequently:true});fitImage(x,item,1);return x.getImageData(0,0,W,H)}
+function updateCanvases(){fitImage(refCtx,ref,1);fitImage(curCtx,cur,1);if(ref&&cur&&overlay>0){curCtx.globalAlpha=overlay;const s=Math.min(W/ref.width,H/ref.height),w=ref.width*s,h=ref.height*s,x=(W-w)/2,y=(H-h)/2;curCtx.drawImage(ref.image,x,y,w,h);curCtx.globalAlpha=1}drawBoxes()}
+function updateReady(){$("detect").disabled=!(ref&&cur);$("download").disabled=!exportData;$("copy").disabled=!exportData}
+function setImage(which,item){if(which==="ref"){if(ref?.url)URL.revokeObjectURL(ref.url);ref=item;$("refSize").textContent=item.width+" × "+item.height;$("refInfo").textContent=item.name;$("refHint").textContent="Loaded "+item.name+" · normalized without stretching";}else{if(cur?.url)URL.revokeObjectURL(cur.url);cur=item;$("curSize").textContent=item.width+" × "+item.height;$("curInfo").textContent=item.name;$("curHint").textContent="Loaded "+item.name+" · normalized without stretching";}exportData=null;refRegions=[];curRegions=[];matches=[];selected=-1;$("refCount").textContent="0";$("curCount").textContent="0";$("matchCount").textContent="0";$("matches").innerHTML='<div class="empty">Run detection to compare the new image pair.</div>';$("output").value="";if(ref&&cur){const ar1=ref.width/ref.height,ar2=cur.width/cur.height,diff=Math.abs(ar1-ar2);$("aspectInfo").textContent=diff<.01?"matching aspect ratios":"different aspect ratios — letterboxed independently";$("aspectInfo").className=diff<.01?"good":"warning";}updateCanvases();updateReady();say(ref&&cur?"Both images loaded. Click Detect coordinates automatically.":"Upload the other image to enable detection.")}
+function classify(d){const neon=new Uint8Array(N),bright=new Uint8Array(N);for(let p=0,i=0;p<N;p++,i+=4){const r=d[i],g=d[i+1],b=d[i+2],hi=Math.max(r,g,b),lo=Math.min(r,g,b),sat=hi-lo;if(hi>105&&sat>68&&((b>=r*.92&&b>=g*.82)||(g>r*1.18&&b>r*1.12)||(r>b*1.08&&b>g*1.08)))neon[p]=1;if(lo>185&&sat<100)bright[p]=1;}return{neon,bright}}
+function components(mask,kind){const seen=new Uint8Array(N),stack=new Int32Array(N),out=[];let total=0;for(let p=0;p<N;p++){if(!mask[p]||seen[p])continue;let top=0;stack[top++]=p;seen[p]=1;let minX=W,minY=H,maxX=-1,maxY=-1,count=0;while(top){const q=stack[--top],x=q%W,y=(q/W)|0;count++;if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;let z;if(x>0){z=q-1;if(mask[z]&&!seen[z]){seen[z]=1;stack[top++]=z}}if(x<W-1){z=q+1;if(mask[z]&&!seen[z]){seen[z]=1;stack[top++]=z}}if(y>0){z=q-W;if(mask[z]&&!seen[z]){seen[z]=1;stack[top++]=z}}if(y<H-1){z=q+W;if(mask[z]&&!seen[z]){seen[z]=1;stack[top++]=z}}}const w=maxX-minX+1,h=maxY-minY+1;if(count>=(kind==="neon"?24:18)&&w>=(kind==="neon"?7:2)&&h>=(kind==="neon"?5:3)&&w<W*.97&&h<H*.96){out.push({x:minX,y:minY,w,h,pixels:count,kind});}if(++total>50000)break;}return out.sort((a,b)=>b.pixels-a.pixels).slice(0,180)}
+function detectImage(item){const d=pixels(item).data,m=classify(d);const neon=components(m.neon,"neon"),bright=components(m.bright,"bright");return{neon,bright,all:neon.concat(bright).sort((a,b)=>b.pixels-a.pixels).slice(0,220)}}
+function intersection(a,b){const x=Math.max(a.x,b.x),y=Math.max(a.y,b.y),r=Math.min(a.x+a.w,b.x+b.w),bt=Math.min(a.y+a.h,b.y+b.h);return Math.max(0,r-x)*Math.max(0,bt-y)}
+function similarity(a,b){const ia=intersection(a,b),union=a.w*a.h+b.w*b.h-ia,iou=union>0?ia/union:0,cax=a.x+a.w/2,cay=a.y+a.h/2,cbx=b.x+b.w/2,cby=b.y+b.h/2,dist=Math.hypot(cax-cbx,cay-cby),position=Math.max(0,1-dist/520),size=Math.min(a.w*b.w+a.h*b.h,2*(a.w*a.h+b.w*b.h))/(2*Math.max(a.w*a.h,b.w*b.h)),ar1=a.w/Math.max(1,a.h),ar2=b.w/Math.max(1,b.h),shape=Math.exp(-Math.abs(Math.log(ar1/ar2)));return .42*iou+.28*position+.18*size+.12*shape}
+function pairRegions(a,b){const used=new Set(),pairs=[];for(let i=0;i<a.length;i++){let best=-1,score=0;for(let j=0;j<b.length;j++){if(used.has(j)||a[i].kind!==b[j].kind)continue;const s=similarity(a[i],b[j]);if(s>score){score=s;best=j}}if(best>=0&&score>=.28){used.add(best);const r=a[i],c=b[best];pairs.push({referenceIndex:i,currentIndex:best,kind:r.kind,confidence:+score.toFixed(3),reference:{x:r.x,y:r.y,w:r.w,h:r.h},current:{x:c.x,y:c.y,w:c.w,h:c.h},delta:{x:c.x-r.x,y:c.y-r.y,w:c.w-r.w,h:c.h-r.h}})}}return pairs.sort((a,b)=>b.confidence-a.confidence)}
+function drawBoxes(){fitImage(refCtx,ref,1);fitImage(curCtx,cur,1);if(cur&&ref&&overlay>0){const s=Math.min(W/ref.width,H/ref.height),w=ref.width*s,h=ref.height*s,x=(W-w)/2,y=(H-h)/2;curCtx.globalAlpha=overlay;curCtx.drawImage(ref.image,x,y,w,h);curCtx.globalAlpha=1}if(!showBoxes)return;function draw(ctx,regions,color){ctx.save();ctx.strokeStyle=color;ctx.lineWidth=1.5;for(let i=0;i<regions.length;i++){const b=regions[i];ctx.strokeRect(b.x+.5,b.y+.5,b.w,b.h)}ctx.restore()}draw(refCtx,refRegions,"#ff3fc7");draw(curCtx,curRegions,"#00eaff");if(showMatches&&selected>=0&&matches[selected]){const m=matches[selected];for(const [ctx,b] of [[refCtx,m.reference],[curCtx,m.current]]){ctx.save();ctx.strokeStyle="#ffd45b";ctx.lineWidth=3;ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.fillStyle="#ffd45b";ctx.font="bold 15px Arial";ctx.fillText("MATCH "+(selected+1),Math.max(4,b.x),Math.max(17,b.y-5));ctx.restore()}}}
+function renderMatches(){const host=$("matches");host.innerHTML="";if(!matches.length){host.innerHTML='<div class="empty">No confident geometric matches found. Try screenshots with the same 16:9 framing and less cropping.</div>';return}matches.slice(0,80).forEach((m,i)=>{const el=document.createElement("button");el.className="item"+(i===selected?" active":"");const d=m.delta;el.innerHTML="<b>"+(i+1)+". "+m.kind.toUpperCase()+" region</b> · "+Math.round(m.confidence*100)+"% geometric score<br><span class=\"muted\">Ref "+m.reference.x+","+m.reference.y+" "+m.reference.w+"×"+m.reference.h+" → Current "+m.current.x+","+m.current.y+" "+m.current.w+"×"+m.current.h+"<br>Δ x:"+d.x+" y:"+d.y+" w:"+d.w+" h:"+d.h+"</span>";el.onclick=()=>{selected=i;renderMatches();drawBoxes()};host.appendChild(el)})}
+function detect(){if(!ref||!cur)return;say("Analyzing both images…");$("detect").disabled=true;setTimeout(()=>{try{const a=detectImage(ref),b=detectImage(cur);refRegions=a.all;curRegions=b.all;matches=pairRegions(refRegions,curRegions);selected=matches.length?0:-1;const aspectDifference=Math.abs(ref.width/ref.height-cur.width/cur.height);exportData={tool:"ffmpeg-dashboard-visual-calibrator",version:3,coordinateSpace:{width:W,height:H,origin:"top-left",imageFit:"contain"},referenceImage:[ref.width,ref.height],currentImage:[cur.width,cur.height],checks:{aspectRatiosMatch:aspectDifference<.01,referenceRegions:refRegions.length,currentRegions:curRegions.length,matchedPairs:matches.length},matches:matches.map(m=>({kind:m.kind,confidence:m.confidence,reference:[m.reference.x,m.reference.y,m.reference.w,m.reference.h],current:[m.current.x,m.current.y,m.current.w,m.current.h],delta:[m.delta.x,m.delta.y,m.delta.w,m.delta.h]}))};$("refCount").textContent=refRegions.length+" ("+a.neon.length+" neon / "+a.bright.length+" bright)";$("curCount").textContent=curRegions.length+" ("+b.neon.length+" neon / "+b.bright.length+" bright)";$("matchCount").textContent=matches.length; $("output").value=JSON.stringify(exportData);renderMatches();drawBoxes();updateReady();say("Detection complete: "+matches.length+" geometric matches. Review confidence and coordinate deltas before applying changes.");}catch(e){say("Detection failed: "+e.message)}finally{$("detect").disabled=!(ref&&cur)}},25)}
+$("referenceFile").onchange=async e=>{try{setImage("ref",await loadFile(e.target.files[0]))}catch(err){say(err.message)}};
+$("currentFile").onchange=async e=>{try{setImage("cur",await loadFile(e.target.files[0]))}catch(err){say(err.message)}};
+$("loadPreview").onclick=async()=>{try{say("Fetching current FFmpeg preview…");const response=await fetch("/api/ffmpeg-native/preview.png?calibrator="+Date.now(),{cache:"no-store"});if(!response.ok)throw Error("FFmpeg preview returned HTTP "+response.status+"; upload the current screenshot manually instead.");const blob=await response.blob(),file=new File([blob],"current-ffmpeg-preview.png",{type:blob.type||"image/png"});setImage("cur",await loadFile(file));say("FFmpeg preview loaded. Upload the reference if it is not loaded yet.")}catch(e){say("Could not load preview: "+e.message)}};
+$("detect").onclick=detect;$("overlay").oninput=e=>{overlay=Number(e.target.value)/100;drawBoxes()};$("showBoxes").onchange=e=>{showBoxes=e.target.checked;drawBoxes()};$("showMatches").onchange=e=>{showMatches=e.target.checked;drawBoxes()};
+$("download").onclick=()=>{if(!exportData)return;const blob=new Blob([JSON.stringify(exportData)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ffmpeg-dashboard-measured-coordinate-corrections.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("output").value);say("Measured coordinate JSON copied.")}catch{say("Clipboard access unavailable; select and copy the JSON manually.")}};
+updateCanvases();updateReady();
+})();
+</script>
+</body>
+</html>
