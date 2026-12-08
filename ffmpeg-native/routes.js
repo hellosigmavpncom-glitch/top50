@@ -52,7 +52,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
   try{
    const data=dashboardData(getData());renderer.writeData(data);
    const [lucanAvatar,mineAvatar]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);const filter=renderer.buildFilter(),background=renderer.composeBackground(lucanAvatar,mineAvatar);
-   const args=["-hide_banner","-loglevel","error","-loop","1","-framerate","10","-i",background,"-vf",filter,"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"];
+   const args=["-hide_banner","-loglevel",process.env.FFMPEG_NATIVE_STAGE_LOG==="1"?"info":"error","-loop","1","-framerate","10","-i",background,"-vf",filter+(process.env.FFMPEG_NATIVE_STAGE_LOG==="1"?",showinfo@stage_final_preview":""),"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"];
    child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
    const chunks=[];let stderr="";
    child.stdout.on("data",b=>chunks.push(b));
@@ -60,6 +60,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
    const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});
    if(code!==0)throw Error(stderr.trim()||"FFmpeg preview exited with code "+code);
    const png=Buffer.concat(chunks);
+   if(process.env.FFMPEG_NATIVE_STAGE_LOG==="1"){for(const line of stderr.split(/\r?\n/))if(line.includes("showinfo"))console.log("[FFMPEG-STAGE] "+line);console.log("[FFMPEG-STAGE] "+JSON.stringify({stage:"final-preview-png",bytes:png.length,sha1:crypto.createHash("sha1").update(png).digest("hex")}));}
    if(png.length<100)throw Error("FFmpeg returned an empty preview image");
    r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg-only direct drawbox/drawtext repaint","X-Background-Version":renderer.BG_VERSION});
    r.send(png);
