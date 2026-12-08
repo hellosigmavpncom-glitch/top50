@@ -3,8 +3,8 @@ const fs=require("node:fs");
 const path=require("node:path");
 const {spawnSync}=require("node:child_process");
 const {loadCanvas,Canvas}=require("skia-canvas");
-const {createWorker}=require("tesseract.js");
-const cvModule=require("@techstark/opencv-js");
+let createWorker,cvModule;
+function loadOCRDependencies(){try{({createWorker}=require("tesseract.js"));cvModule=require("@techstark/opencv-js");return;}catch(loadError){console.log("[TEMPLATE] Installing build-only OCR/OpenCV dependencies...");const root=path.resolve(__dirname,"../.."),install=spawnSync("npm",["install","--no-save","--package-lock=false","--ignore-scripts","tesseract.js@6.0.1","@techstark/opencv-js@5.0.0-release.1"],{cwd:root,encoding:"utf8",timeout:300000,maxBuffer:8*1024*1024});if(install.error||install.status!==0)throw Error("Cannot install OCR/OpenCV build dependencies: "+(install.stderr||install.error?.message||"npm install failed"));({createWorker}=require("tesseract.js"));cvModule=require("@techstark/opencv-js");}}
 const specPath=path.join(__dirname,"mask-coordinates.json");
 const spec=JSON.parse(fs.readFileSync(specPath,"utf8"));
 const args=process.argv.slice(2);
@@ -25,6 +25,7 @@ function run(argv,label){const r=spawnSync(ffmpeg,argv,{encoding:"utf8",maxBuffe
 async function getOpenCV(){if(cvModule instanceof Promise)return await cvModule;if(cvModule.Mat)return cvModule;await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("OpenCV.js initialization timed out")),30000);cvModule.onRuntimeInitialized=()=>{clearTimeout(timer);resolve();};});return cvModule;}
 function insideRegion(word,region){const b=word.bbox;if(!b)return false;const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;return cx>=region.x&&cx<=region.x+region.width&&cy>=region.y&&cy<=region.y+region.height;}
 async function main(){
+ loadOCRDependencies();
  run(["-hide_banner","-loglevel","error","-y","-i",source,"-vf","scale="+spec.output.width+":"+spec.output.height+":flags=lanczos,setsar=1","-frames:v","1",template],"template generation");
  const canvas=await loadCanvas(template,{gpu:false,willReadFrequently:true}),ctx=canvas.getContext("2d"),image=ctx.getImageData(0,0,spec.output.width,spec.output.height),{data,width,height}=image;
  const worker=await createWorker("eng");
