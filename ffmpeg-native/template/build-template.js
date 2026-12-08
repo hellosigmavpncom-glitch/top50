@@ -18,9 +18,10 @@ function run(argv,label){const r=spawnSync(ffmpeg,argv,{encoding:"utf8",maxBuffe
 const draw=[];
 function rect(x,y,w,h,color,t="fill"){draw.push("drawbox=x="+x+":y="+y+":w="+w+":h="+h+":color="+color+":t="+t);}
 function panel(x,y,w,h,accent,secondary){
- rect(x-5,y-5,w+10,h+10,accent+"@0.12",5);
- rect(x-3,y-3,w+6,h+6,secondary+"@0.24",3);
- rect(x-1,y-1,w+2,h+2,accent+"@0.72",2);
+ rect(x-10,y-10,w+20,h+20,accent+"@0.10",10);
+ rect(x-6,y-6,w+12,h+12,accent+"@0.22",6);
+ rect(x-3,y-3,w+6,h+6,secondary+"@0.38",3);
+ rect(x-1,y-1,w+2,h+2,accent+"@0.90",2);
  rect(x,y,w,h,"0x050b20@0.98");
  rect(x+2,y+2,w-4,h-4,"0x07112b@0.94",1);
  rect(x+3,y+3,w-6,2,secondary+"@0.95",1);
@@ -36,6 +37,10 @@ panel(985,70,285,414,"0xa52cff","0x1b9fff");
 panel(10,329,327,157,"0x238fff","0x1bdcff");
 panel(10,499,1260,162,"0x982cff","0x20aaff");
 rect(10,298,327,29,"0x070d22");
+rect(1138,8,132,48,"0xff245b@0.12",6);
+rect(1142,11,126,42,"0xff315c@0.24",4);
+rect(1138,674,132,40,"0x16e6c0@0.10",5);
+rect(1142,677,126,34,"0x16e6c0@0.22",3);
 rect(10,298,327,2,"0xa52cff@0.9",2);
 rect(10,496,1260,2,"0x2aaeff@0.9",2);
 rect(10,674,1260,1,"0x42619b@0.9");
@@ -53,7 +58,7 @@ for(let r=0;r<3;r++)for(let c=0;c<4;c++){const x=181+c*270,y=559+r*28;rect(x,y,2
 for(let x=450;x<680;x+=23)rect(x,0,1,66,"0x14234b@0.4");
 const base=path.join(outDir,"dashboard-base.png");
 run(["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=0x020513:s=1280x720:d=1","-vf",draw.join(","),"-frames:v","1","-y",base],"FFmpeg background drawing");
-const graph="[1:v]scale=1280:720,split=2[p][m];[p]crop=156:156:24:102,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),(W/2-2)*(W/2-2)),alpha(X,Y),0)'[pa];[m]crop=82:82:87:334,scale=82:82,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),(W/2-2)*(W/2-2)),alpha(X,Y),0)'[ma];[0:v][pa]overlay=24:102[tmp];[tmp][ma]overlay=87:334[out]";
+const graph="[1:v]scale=1280:720,split=2[p][m];[p]crop=126:126:28:116,scale=126:126,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),(W/2-2)*(W/2-2)),alpha(X,Y),0)'[pa];[m]crop=70:70:93:340,scale=70:70,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),(W/2-2)*(W/2-2)),alpha(X,Y),0)'[ma];[0:v][pa]overlay=28:116[tmp];[tmp][ma]overlay=93:340[out]";
 run(["-hide_banner","-loglevel","error","-i",base,"-i",source,"-filter_complex",graph,"-map","[out]","-frames:v","1","-y",background],"FFmpeg profile-photo extraction and composition");
 const report={schema:"ffmpeg-native-redrawn-background-v2",sourceReference:source,width:1280,height:720,renderer:"FFmpeg only",background,referenceUsage:"The reference is used only to extract the two circular channel avatar photos. It is never used as the rendered background.",redrawn:["dark navy canvas","neon panel frames and glow","all panel backgrounds","chart plots and separators","source table cells","header and footer surfaces"],dynamicRedraw:"All labels, values, charts, bars, progress fill, badges and status indicators are drawn afresh by FFmpeg at render time.",ocr:false,skiaCanvas:false,opencv:false};
 fs.writeFileSync(reportFile,JSON.stringify(report,null,2));
