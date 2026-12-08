@@ -45,7 +45,7 @@ function dashboardData(snapshot){
   freeEstVideos:fmt(lf.estimatedVideos),freeApiVideos:fmt(lf.videoCount),
   sourceEstHourly:fmt(ls.hourly),sourceApiHourly:"",freeEstHourly:fmt(lf.hourly),freeApiHourly:"",sourceEstDaily:fmt(ls.daily),sourceApiDaily:"",freeEstDaily:fmt(lf.daily),freeApiDaily:"",
   updated:"UPDATED "+new Date().toLocaleTimeString("en-US"),growth:"Growth Rate: "+(Number.isFinite(Number(ls.hourly))?Number(ls.hourly)/3600:1.25).toFixed(3)+" / sec",
-  connected:"CONNECTED",youtubeMark:"▶",verifiedLucan:"✓",verifiedMine:"✓",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"◴",providerStatus:"● LIVE · BOTH PROVIDERS",estimateLabel:"LINEAR ESTIMATE",perMinute:(Number.isFinite(Number(ls.hourly))?Math.round(Number(ls.hourly)/60):75).toLocaleString("en-US")+"/min",perHour:fmt(ls.hourly)+"/hour",perDay:fmt(ls.daily)+"/day"
+  connected:"CONNECTED",youtubeMark:"▶",verifiedLucan:"✓",verifiedMine:"✓",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"◴",providerStatus:"LIVE · BOTH PROVIDERS",estimateLabel:"LINEAR ESTIMATE",perMinute:(Number.isFinite(Number(ls.hourly))?Math.round(Number(ls.hourly)/60):75).toLocaleString("en-US")+"/min",perHour:fmt(ls.hourly)+"/hour",perDay:fmt(ls.daily)+"/day"
  };
 }
 function attach(app,controlAuth,getData,getStreamStatus){
@@ -54,7 +54,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
   let child;
   try{
    const data=dashboardData(getData());renderer.writeData(data);
-   const filter=renderer.buildFilter(),background=renderer.ensureBackground();
+   const [lucanAvatar,mineAvatar]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);const filter=renderer.buildFilter(),background=renderer.composeBackground(lucanAvatar,mineAvatar);
    const args=["-hide_banner","-loglevel","error","-loop","1","-framerate","10","-i",background,"-vf",filter,"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"];
    child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
    const chunks=[];let stderr="";
