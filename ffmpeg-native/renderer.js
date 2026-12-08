@@ -113,7 +113,7 @@ function ensureBackground(){
 function composeBackground(lucanAvatar,mineAvatar){
  const avatars=[{file:lucanAvatar,x:12,y:78,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:28,y:346,size:68,start:[0,215,255],end:[35,105,255]}].filter(a=>a.file&&fs.existsSync(a.file));
  const base=ensureBackground();if(!avatars.length)return base;
- const signature=crypto.createHash("sha1").update("avatar-ring-original-resize-auto-v5|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
+ const signature=crypto.createHash("sha1").update("avatar-ring-original-resize-gbrp-v6|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0)return out;
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const args=["-hide_banner","-loglevel","error","-i",base],parts=[];let current="[0:v]";
@@ -126,9 +126,9 @@ function composeBackground(lucanAvatar,mineAvatar){
   parts.push("[ring"+i+"]split=2[glowRaw"+i+"][ringCore"+i+"]");
   parts.push("[glowRaw"+i+"]null[glow"+i+"]");
   const glow="[mixGlow"+i+"]",withAvatar="[mixAvatar"+i+"]",next="[mix"+i+"]";
-  parts.push(current+"[glow"+i+"]overlay="+a.x+":"+a.y+":format=auto"+glow);
-  parts.push(glow+"[avatar"+i+"]overlay="+a.x+":"+a.y+":format=auto"+withAvatar);
-  parts.push(withAvatar+"[ringCore"+i+"]overlay="+a.x+":"+a.y+":format=auto"+next);
+  parts.push(current+"[glow"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+glow);
+  parts.push(glow+"[avatar"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+withAvatar);
+  parts.push(withAvatar+"[ringCore"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+next);
   current=next;
  });
  parts.push(current+"null[out]");
