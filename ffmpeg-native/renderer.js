@@ -4,7 +4,7 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
-const BG_VERSION="dashboard-original-renderjs-readable-complete-v13";
+const BG_VERSION="dashboard-original-renderjs-readable-complete-v14";
 const BG_FILE=path.join(os.tmpdir(),"ffmpeg-native-"+crypto.createHash("sha1").update(BG_VERSION).digest("hex").slice(0,12)+".png");
 function usableFont(file){if(!file||!fs.existsSync(file))return false;const filter="drawtext=fontfile='"+file+"':text=Ag123:x=0:y=0:fontsize=8";const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s=16x16:d=0.04","-vf",filter,"-frames:v","1","-f","null","-"],{encoding:"utf8",timeout:5000});return !result.error&&result.status===0;}
 function selectFont(candidates){for(const file of candidates)if(usableFont(file))return file;throw Error("No usable FFmpeg drawtext font found. Checked: "+candidates.join(", "));}
@@ -54,30 +54,30 @@ function buildFilter(){
  const progress=Math.max(0,Math.min(100,Number(String(live("progressPercent",sample.progressPercent)).replace("%",""))||0)),pw=Math.round(170*progress/100);
  if(pw)f.push(box(1001,298,pw,18,"0x8b20ff",9),box(1001,298,Math.round(pw*.58),18,"0x00bfff@0.98",9));
  // Header coordinates and typography follow render.js base layer.
- f.push(text("youtubeMark",22,17,22,"#ffffff",34),text("heading",75,16,29,"#f5f7ff",900),text("live",1192,18,20,"#ff4267",70));
+ f.push(text("youtubeMark",22,17,22,"#ffffff",34),text("heading",75,14,32,"#f5f7ff",900),text("live",1192,18,20,"#ff4267",70));
  // Neon circular avatar rings are drawn after the circular portrait overlays.
  f.push("drawtext=fontfile='"+esc(boldFont)+"':text='◯':x=3:y=92:fontsize=160:fontcolor=#27a9ff@0.96:borderw=1.1:bordercolor=0x8b36ff@0.78:shadowcolor=0x27a9ff@0.7:shadowx=0:shadowy=0");
  f.push("drawtext=fontfile='"+esc(boldFont)+"':text='◯':x=66:y=328:fontsize=76:fontcolor=#27a9ff@0.96:borderw=0.8:bordercolor=0x8b36ff@0.72:shadowcolor=0x27a9ff@0.65:shadowx=0:shadowy=0");
  // Lucan profile: circular portrait at 15,104,156x156; text starts at x=186.
- f.push(text("profileName",186,118,22,"#f5f7ff",119),text("verifiedLucan",310,118,15,"#00bfff",20),text("profileHandle",186,173,14,"#c4d2f3",145,false),text("descriptionLine1",186,202,12,"#e4ebff",145,false),text("descriptionLine2",186,216,12,"#e4ebff",145,false),text("descriptionLine3",186,230,12,"#e4ebff",145,false),text("roadBadge",220,263,11,"#ffffff",100,true,"center"));
+ f.push(text("profileName",186,139,23,"#f5f7ff",119),text("verifiedLucan",310,139,16,"#00bfff",20),text("profileHandle",186,190,15,"#c4d2f3",145,false),text("descriptionLine1",186,214,13,"#e4ebff",145,false),text("descriptionLine2",186,227,13,"#e4ebff",145,false),text("descriptionLine3",186,240,13,"#e4ebff",145,false),text("descriptionLine4",186,253,13,"#e4ebff",145,false),text("roadBadge",220,282,12,"#ffffff",100,true,"center"));
  // Actual MY CHANNEL crown is drawn as geometric FFmpeg boxes, not a missing font glyph.
  f.push(box(19,310,31,3,"0xffc76b"),box(20,305,4,7,"0xffc76b"),box(27,301,4,11,"0xffc76b"),box(34,297,4,15,"0xffc76b"),box(41,301,4,11,"0xffc76b"),box(48,305,3,7,"0xffc76b"),box(20,314,30,2,"0xffe2a0"),text("trendIcon",303,302,15,"#27a9ff",20,true));
- f.push(text("channelTitle",55,301,19,"#e5edff",135),text("mineName",159,348,23,"#f5f7ff",153),text("verifiedMine",311,348,15,"#00bfff",20),text("mineHandle",159,376,14,"#aab8df",160,false));
- f.push(text("channelSubscribersLabel",201,415,11,"#c4d4ff",56,false,"center"),text("channelViewsLabel",266,415,11,"#c4d4ff",46,false,"center"),text("channelVideosLabel",313,415,11,"#c4d4ff",42,false,"center"),text("channelEstLabel",21,445,11,"#8fa8dc",45,false),text("channelApiLabel",21,472,11,"#8fa8dc",45,false));
- f.push(text("mineSubscribers",201,444,15,"#ffffff",56,true,"center"),text("mineViews",266,444,15,"#ffffff",46,true,"center"),text("mineVideos",313,444,15,"#ffffff",42,true,"center"),text("mineApiSubscribers",201,471,15,"#ffffff",56,true,"center"),text("mineApiViews",266,471,15,"#ffffff",46,true,"center"),text("mineApiVideos",313,471,15,"#ffffff",42,true,"center"));
+ f.push(text("channelTitle",55,319,20,"#e5edff",135),text("mineName",159,369,24,"#f5f7ff",153),text("verifiedMine",311,369,16,"#00bfff",20),text("mineHandle",159,392,15,"#aab8df",160,false));
+ f.push(text("channelSubscribersLabel",201,427,12,"#c4d4ff",56,false,"center"),text("channelViewsLabel",266,427,12,"#c4d4ff",46,false,"center"),text("channelVideosLabel",313,427,12,"#c4d4ff",42,false,"center"),text("channelEstLabel",21,456,12,"#8fa8dc",45,false),text("channelApiLabel",21,483,12,"#8fa8dc",45,false),text("typeLabel",29,427,12,"#8fa8dc",44,false,"center"));
+ f.push(text("mineSubscribers",201,456,16,"#ffffff",56,true,"center"),text("mineViews",266,456,16,"#ffffff",46,true,"center"),text("mineVideos",313,456,16,"#ffffff",42,true,"center"),text("mineApiSubscribers",201,483,16,"#ffffff",56,true,"center"),text("mineApiViews",266,483,16,"#ffffff",46,true,"center"),text("mineApiVideos",313,483,16,"#ffffff",42,true,"center"));
  // Main subscriber panel: same x/y/widths as the Canvas renderer.
- f.push(text("mainLabel",397,88,14,"#eaf0ff",258,false,"center"),text("lucanSubscribers",365,168,fitSize(sub,302,48,24),"#ffffff",302,true,"center"),text("estimateLabel",350,410,11,"#c6d6ff",110,false,"center"),text("estimate",350,437,16,"#20f3cf",110,true,"center"),text("hourlyLabel",460,410,11,"#c6d6ff",106,false,"center"),text("hourly",460,437,16,"#20f3cf",106,true,"center"),text("dailyLabel",568,410,11,"#c6d6ff",106,false,"center"),text("daily",568,437,16,"#20f3cf",106,true,"center"));
+ f.push(text("mainLabel",397,88,16,"#eaf0ff",258,false,"center"),text("lucanSubscribers",365,168,fitSize(sub,302,54,27),"#ffffff",302,true,"center"),text("estimateLabel",350,410,13,"#c6d6ff",110,false,"center"),text("estimate",350,437,18,"#20f3cf",110,true,"center"),text("hourlyLabel",460,410,13,"#c6d6ff",106,false,"center"),text("hourly",460,437,18,"#20f3cf",106,true,"center"),text("dailyLabel",568,410,13,"#c6d6ff",106,false,"center"),text("daily",568,437,18,"#20f3cf",106,true,"center"));
  // Gain panel, live average capsule, and right remaining panel.
- f.push(text("bolt",704,91,24,"#27a9ff",24,true),text("gainLabel",730,91,15,"#eaf0ff",210,false,"center"),text("gainPerSecond",710,170,fitSize(gain,240,54,26),"#ffffff",240,true,"center"),text("liveAverageLabel",780,426,20,"#c28aff",150),text("gainPerMinute",780,451,15,"#f5f7ff",150,false));
- f.push(text("flagIcon",997,91,23,"#dce8ff",24,true),text("remainingLabel",1018,91,15,"#eaf0ff",218,false,"center"),text("remaining",1000,170,fitSize(remain,250,48,24),"#ffffff",250,true,"center"),text("remainingLabel",1018,205,13,"#c6d6ff",218,false,"center"),text("progressPercent",1184,299,16,"#ffffff",60),text("progressLabel",1080,432,20,"#c28aff",145,true,"center"));
+ f.push(text("bolt",704,91,26,"#27a9ff",24,true),text("gainLabel",730,91,17,"#eaf0ff",210,false,"center"),text("gainPerSecond",710,170,fitSize(gain,240,58,28),"#ffffff",240,true,"center"),text("liveAverageLabel",780,426,22,"#c28aff",150),text("gainPerMinute",780,451,17,"#f5f7ff",150,false));
+ f.push(text("flagIcon",997,91,25,"#dce8ff",24,true),text("remainingLabel",1018,91,17,"#eaf0ff",218,false,"center"),text("remaining",1000,170,fitSize(remain,250,54,27),"#ffffff",250,true,"center"),text("remainingLabel",1018,205,15,"#c6d6ff",218,false,"center"),text("progressPercent",1184,299,18,"#ffffff",60),text("progressLabel",1080,432,22,"#c28aff",145,true,"center"));
  // Source table header, five source rows, all four provider columns.
- f.push(box(28,533,4,15,"#8bb9ff"),box(35,529,4,19,"#8bb9ff"),box(42,536,4,12,"#8bb9ff"),box(49,531,4,17,"#8bb9ff"),box(56,538,4,10,"#8bb9ff"),box(1084,535,8,8,"#25e5c0",4),text("sourceTitle",66,526,20,"#e1eaff",220),text("providerStatus",1097,526,13,"#25e5c0",167));
- f.push(text("sourceEstHeader",184,551,13,"#e1eaff",245,false,"center"),text("sourceApiHeader",444,551,13,"#e1eaff",245,false,"center"),text("freeEstHeader",704,551,13,"#e1eaff",245,false,"center"),text("freeApiHeader",964,551,13,"#e1eaff",245,false,"center"));
+ f.push(box(28,533,4,15,"#8bb9ff"),box(35,529,4,19,"#8bb9ff"),box(42,536,4,12,"#8bb9ff"),box(49,531,4,17,"#8bb9ff"),box(56,538,4,10,"#8bb9ff"),box(1084,535,8,8,"#25e5c0",4),text("sourceTitle",66,526,22,"#e1eaff",220),text("providerStatus",1097,526,15,"#25e5c0",167));
+ f.push(text("sourceEstHeader",184,551,15,"#e1eaff",245,false,"center"),text("sourceApiHeader",444,551,15,"#e1eaff",245,false,"center"),text("freeEstHeader",704,551,15,"#e1eaff",245,false,"center"),text("freeApiHeader",964,551,15,"#e1eaff",245,false,"center"));
  const keys=["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos","sourceEstHourly","sourceApiHourly","freeEstHourly","freeApiHourly","sourceEstDaily","sourceApiDaily","freeEstDaily","freeApiDaily"],xs=[184,444,704,964],ys=[573,594,615,636,657];
  const rowLabels=[["rowSubscribers",573],["rowViews",594],["rowVideos",615],["hourlyLabel",636],["dailyLabel",657]];
- for(const [key,y] of rowLabels)f.push(box(17,y+5,6,6,row<3?"#25e5c0":"#8b69ff",3),text(key,29,y,12,"#9bb3ff",146,false));
- for(let row=0;row<5;row++)for(let col=0;col<4;col++){const key=keys[row*4+col];f.push(text(key,xs[col]+14,ys[row],14,col%2===0?"#25e5c0":"#f5f7ff",230,true));}
- f.push(text("updated",52,687,12,"#f5f7ff",250),text("growth",350,687,12,"#bd64ff",140),text("perMinute",500,687,12,"#bd64ff",100),text("perHour",625,687,12,"#bd64ff",145),text("perDay",800,687,12,"#bd64ff",145),text("connected",1120,687,12,"#20f3cf",140));
+ for(let ri=0;ri<rowLabels.length;ri++){const [key,y]=rowLabels[ri];f.push(box(17,y+5,6,6,ri<3?"#25e5c0":"#8b69ff",3),text(key,29,y+1,14,"#9bb3ff",146,false));}
+ for(let row=0;row<5;row++)for(let col=0;col<4;col++){const key=keys[row*4+col];f.push(text(key,xs[col]+14,ys[row],16,col%2===0?"#25e5c0":"#f5f7ff",230,true));}
+ f.push(text("updated",52,687,14,"#f5f7ff",250),text("growth",350,687,14,"#bd64ff",140),text("perMinute",500,687,14,"#bd64ff",100),text("perHour",625,687,14,"#bd64ff",145),text("perDay",800,687,14,"#bd64ff",145),text("connected",1120,687,14,"#20f3cf",140));
  filterCache=f.join(",");
  return filterCache;
 }
