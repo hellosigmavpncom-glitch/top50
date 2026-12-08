@@ -1,11 +1,11 @@
 {
-  "schema": "ffmpeg-screenshot-template",
-  "version": 1,
+  "schema": "ffmpeg-dashboard-blueprint",
+  "version": 2,
   "source": {
     "filename": "lucan-dashboard-reference.png",
     "width": 1672,
     "height": 941,
-    "note": "Reference screenshot supplied in the conversation; preserve its original pixel content and aspect ratio."
+    "note": "Reference screenshot is a layout/style blueprint only. Its pixels are not used as the dashboard background; only the two channel avatar crops are retained as image assets."
   },
   "output": {
     "width": 1280,
@@ -24,7 +24,7 @@
       "width": 132,
       "height": 46,
       "purpose": "live status text and indicator",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "profile-name-and-details",
@@ -33,7 +33,7 @@
       "width": 190,
       "height": 145,
       "purpose": "profile name, handle, verification and description; keep avatar and crown unmasked",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "profile-road-badge",
@@ -42,7 +42,7 @@
       "width": 140,
       "height": 40,
       "purpose": "road-to-60m badge if made data-driven",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "channel-metrics",
@@ -51,7 +51,7 @@
       "width": 390,
       "height": 100,
       "purpose": "VYStats subscriber, view and video estimates and API values",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "main-subscriber-count",
@@ -60,7 +60,7 @@
       "width": 290,
       "height": 116,
       "purpose": "large live subscriber count",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "main-line-chart",
@@ -69,7 +69,7 @@
       "width": 294,
       "height": 143,
       "purpose": "dynamic line chart, points, fill and grid overlay",
-      "mode": "graphics"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "main-bottom-metrics",
@@ -78,7 +78,7 @@
       "width": 294,
       "height": 52,
       "purpose": "linear estimate, hourly gain and daily gain values",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "gain-per-second",
@@ -87,7 +87,7 @@
       "width": 245,
       "height": 120,
       "purpose": "large subscribers-gained-per-second value",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "gain-bars",
@@ -96,7 +96,7 @@
       "width": 265,
       "height": 128,
       "purpose": "dynamic purple bar chart",
-      "mode": "graphics"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "remaining-count",
@@ -105,7 +105,7 @@
       "width": 278,
       "height": 118,
       "purpose": "remaining subscribers count",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "progress-bar-and-percent",
@@ -114,7 +114,7 @@
       "width": 278,
       "height": 66,
       "purpose": "progress fill, percentage and track",
-      "mode": "graphics"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "source-table-values",
@@ -123,7 +123,7 @@
       "width": 1084,
       "height": 112,
       "purpose": "four provider columns across subscriber, view and video rows",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "footer-live-data",
@@ -132,7 +132,7 @@
       "width": 1080,
       "height": 52,
       "purpose": "updated timestamp, growth rate, per-minute, hourly and daily values",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     },
     {
       "id": "footer-connection",
@@ -141,13 +141,13 @@
       "width": 130,
       "height": 39,
       "purpose": "connection indicator and label",
-      "mode": "ocr-text"
+      "mode": "ffmpeg-redraw"
     }
   ],
   "notes": [
-    "Text regions use Tesseract word bounding boxes expanded by three pixels; they do not erase entire rectangular panels.",
-    "Only chart plot areas and the progress-bar region use explicit rectangular graphic masks.",
-    "OpenCV Telea inpainting runs once during the Render build; the live FFmpeg renderer reads the generated clean template.",
-    "Pixels outside the OCR and explicit graphic masks remain unchanged from the scaled reference."
+    "All 1280x720 background pixels are generated afresh by FFmpeg; no screenshot pixels remain behind dynamic content.",
+    "The reference image is used only to locate and extract the Lucan and VYStats avatar photographs.",
+    "All cards, borders, glows, chart plots, progress tracks, labels, values, status indicators and footer elements are redrawn by FFmpeg.",
+    "The reference coordinates describe layout geometry only; they are not masks and no OCR or inpainting is performed."
   ]
 }
