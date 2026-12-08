@@ -94,7 +94,7 @@ async function run(){
  if(args.dataFile)dataTimer=setInterval(()=>{try{data={...data,...JSON.parse(fs.readFileSync(args.dataFile,"utf8"))};writeData(data);}catch(e){console.error("[FFMPEG-NATIVE] data update: "+e.message);}},250);
  const bg=ensureBackground(),output=args.output?path.resolve(args.output):"NUL",isNull=!args.output;
  const argsFF=["-hide_banner","-loglevel","error","-loop","1","-framerate",String(FPS),"-i",bg,"-loop","1","-framerate",String(FPS),"-i",MASK_FILE,"-f","lavfi","-i","color=c=black@0.0:s="+W+"x"+H+":r="+FPS+",format=rgba"],chain=[];
- chain.push("[2:v]"+buildFilter()+"[paint]","[paint][1:v]alphamerge[masked]","[0:v][masked]overlay=0:0[vout]");argsFF.push("-filter_complex",chain.join(";"),"-map","[vout]","-t",String(args.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats");
+ chain.push("[2:v]"+buildFilter()+"[paint]","[paint]split[paint_rgb][paint_alpha_src]","[paint_alpha_src]alphaextract[paint_alpha]","[paint_alpha][1:v]blend=all_mode=multiply[clipped_alpha]","[paint_rgb][clipped_alpha]alphamerge[masked]","[0:v][masked]overlay=0:0:format=auto[vout]");argsFF.push("-filter_complex",chain.join(";"),"-map","[vout]","-t",String(args.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats");
  if(isNull)argsFF.push("-f","null","-");else argsFF.push("-y",output);
  console.log("[FFMPEG-NATIVE] Cached background + dynamic FFmpeg overlays | "+W+"x"+H+" @ "+FPS+" FPS | "+args.seconds+"s");
  const start=performance.now(),samples=[];let frames=0,dupFrames=0,dropFrames=0,stderr="";
