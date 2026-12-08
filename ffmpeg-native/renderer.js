@@ -16,7 +16,7 @@ const sample={
  heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS",mainSubLabel:"(LINEAR ESTIMATE)",gainLabel:"SUBS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING",remainingSubLabel:"TO 60,000,000",sourceTitle:"DATA SOURCES",connected:"CONNECTED",providerStatus:"LIVE · BOTH PROVIDERS",
  profileName:"Lucan\nPevidor",profileHandle:"@LucanPevidor",descriptionLine1:"Jesus te ama!",descriptionLine2:"Espero te alegrar",descriptionLine3:"com cada video!",descriptionLine4:"",descriptionLine5:"",roadBadge:"ROAD TO 60M",channelTitle:"MY CHANNEL",mineName:"VYStats",mineHandle:"@vystatsyt",
  channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",mineSubscribers:"219",mineViews:"69",mineVideos:"0",mineApiSubscribers:"219",mineApiViews:"0",mineApiVideos:"3",
- lucanSubscribers:"50,548,463",estimateLabel:"LINEAR\\nESTIMATE",hourlyLabel:"HOURLY\\nGAIN",dailyLabel:"DAILY\\nGAIN",estimate:"50,548,463",hourly:"2,990",daily:"90,880",gainPerSecond:"+1.25",liveAverageLabel:"LIVE AVERAGE",
+ lucanSubscribers:"50,548,463",estimateLabel:"LINEAR\nESTIMATE",hourlyLabel:"HOURLY\nGAIN",dailyLabel:"DAILY\nGAIN",estimate:"50,548,463",hourly:"2,990",daily:"90,880",gainPerSecond:"+1.25",liveAverageLabel:"LIVE AVERAGE",
  remaining:"9,451,537",progressPercent:"85.1%",progressLabel:"SUBSCRIBERS LEFT",
  sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",
  rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",
