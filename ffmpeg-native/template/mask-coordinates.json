@@ -1,0 +1,138 @@
+{
+  "schema": "ffmpeg-screenshot-template",
+  "version": 1,
+  "source": {
+    "filename": "lucan-dashboard-reference.png",
+    "width": 1672,
+    "height": 941,
+    "note": "Reference screenshot supplied in the conversation; preserve its original pixel content and aspect ratio."
+  },
+  "output": {
+    "width": 1280,
+    "height": 720,
+    "fit": "stretch",
+    "scaleX": 0.7655502392,
+    "scaleY": 0.7651434644
+  },
+  "coordinateSpace": "output",
+  "maskValue": 255,
+  "regions": [
+    {
+      "id": "header-live",
+      "x": 1134,
+      "y": 10,
+      "width": 132,
+      "height": 46,
+      "purpose": "live status text and indicator"
+    },
+    {
+      "id": "profile-name-and-details",
+      "x": 188,
+      "y": 112,
+      "width": 190,
+      "height": 145,
+      "purpose": "profile name, handle, verification and description; keep avatar and crown unmasked"
+    },
+    {
+      "id": "profile-road-badge",
+      "x": 187,
+      "y": 239,
+      "width": 140,
+      "height": 40,
+      "purpose": "road-to-60m badge if made data-driven"
+    },
+    {
+      "id": "channel-metrics",
+      "x": 22,
+      "y": 405,
+      "width": 390,
+      "height": 100,
+      "purpose": "VYStats subscriber, view and video estimates and API values"
+    },
+    {
+      "id": "main-subscriber-count",
+      "x": 365,
+      "y": 177,
+      "width": 290,
+      "height": 116,
+      "purpose": "large live subscriber count"
+    },
+    {
+      "id": "main-line-chart",
+      "x": 365,
+      "y": 264,
+      "width": 294,
+      "height": 143,
+      "purpose": "dynamic line chart, points, fill and grid overlay"
+    },
+    {
+      "id": "main-bottom-metrics",
+      "x": 365,
+      "y": 408,
+      "width": 294,
+      "height": 52,
+      "purpose": "linear estimate, hourly gain and daily gain values"
+    },
+    {
+      "id": "gain-per-second",
+      "x": 700,
+      "y": 175,
+      "width": 245,
+      "height": 120,
+      "purpose": "large subscribers-gained-per-second value"
+    },
+    {
+      "id": "gain-bars",
+      "x": 685,
+      "y": 278,
+      "width": 265,
+      "height": 128,
+      "purpose": "dynamic purple bar chart"
+    },
+    {
+      "id": "remaining-count",
+      "x": 988,
+      "y": 177,
+      "width": 278,
+      "height": 118,
+      "purpose": "remaining subscribers count"
+    },
+    {
+      "id": "progress-bar-and-percent",
+      "x": 989,
+      "y": 273,
+      "width": 278,
+      "height": 66,
+      "purpose": "progress fill, percentage and track"
+    },
+    {
+      "id": "source-table-values",
+      "x": 181,
+      "y": 548,
+      "width": 1084,
+      "height": 112,
+      "purpose": "four provider columns across subscriber, view and video rows"
+    },
+    {
+      "id": "footer-live-data",
+      "x": 14,
+      "y": 665,
+      "width": 1080,
+      "height": 52,
+      "purpose": "updated timestamp, growth rate, per-minute, hourly and daily values"
+    },
+    {
+      "id": "footer-connection",
+      "x": 1137,
+      "y": 676,
+      "width": 130,
+      "height": 39,
+      "purpose": "connection indicator and label"
+    }
+  ],
+  "notes": [
+    "Coordinates are measured on the 1280x720 output canvas, not the 1672x941 source.",
+    "Masks are rectangular starter regions; the next calibration pass should tighten edges to avoid covering static panel borders, labels, glow and artwork.",
+    "The screenshot itself must be supplied as the --source image when building the PNG template. This commit intentionally does not fabricate or substitute a screenshot asset."
+  ]
+}
