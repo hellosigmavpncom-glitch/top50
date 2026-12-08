@@ -70,11 +70,11 @@ function buildFilter(){
  add("verifiedMine",286,419,14,"#38b6ff",22,true);
  add("mineHandle",111,440,12,"#b8c9f0",180,false);
  const metricLabels=[["channelSubscribersLabel",40],["channelViewsLabel",163],["channelVideosLabel",285]];
- for(const [key,x] of metricLabels)add(key,x,463,9,"#b9c9ee",112,false,"center");
+ for(const [key,x] of metricLabels)add(key,x,441,9,"#b9c9ee",112,false,"center");
  add("channelEstLabel",31,458,9,"#8da6dc",36,false);
  add("channelApiLabel",31,475,9,"#8da6dc",36,false);
- for(const [key,x] of [["mineSubscribers",70],["mineViews",190],["mineVideos",307]])add(key,x,480,12,"#ffffff",82,true,"center");
- for(const [key,x] of [["mineApiSubscribers",70],["mineApiViews",190],["mineApiVideos",307]])add(key,x,496,11,"#ffffff",82,true,"center");
+ for(const [key,x] of [["mineSubscribers",70],["mineViews",190],["mineVideos",307]])add(key,x,458,12,"#ffffff",82,true,"center");
+ for(const [key,x] of [["mineApiSubscribers",70],["mineApiViews",190],["mineApiVideos",307]])add(key,x,475,11,"#ffffff",82,true,"center");
  add("lucanSubscribers",365,198,39,"#ffffff",290,true,"center");
  // Repaint the line chart only inside its screenshot-defined dynamic region.
  const pts=[[370,390],[405,378],[440,365],[475,350],[510,339],[545,325],[580,309],[615,291],[651,275]];
