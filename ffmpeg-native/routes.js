@@ -46,6 +46,7 @@ function dashboardData(snapshot){
  };
 }
 function attach(app,controlAuth,getData,getStreamStatus){
+ app.get("/api/ffmpeg-native/calibrate",(q,r)=>r.sendFile(path.join(__dirname,"calibrate.html")));
  app.get("/api/ffmpeg-native/preview.png",async(q,r)=>{
   let child;
   try{
