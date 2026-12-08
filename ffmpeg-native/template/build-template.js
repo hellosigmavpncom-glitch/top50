@@ -50,8 +50,8 @@ async function main(){
    if(!words.length||candidate.score>(words._score||0)){words=candidate.words;words._score=candidate.score;words._psm=psm;}
   }
  }finally{await worker.terminate();}
- const selectedPass=words._psm||null;delete words._score;delete words._psm;
- const maskPixels=new Uint8Array(width*height),overlayMaskPixels=new Uint8Array(width*height),report={schema:"dashboard-ocr-inpainting-v2",source,width,height,ocrEngine:"Tesseract.js eng; 2x original-resolution input; PSM 11/12/6; 300 DPI; confidence threshold 15",ocrInput:{width:sourceWidth*2,height:sourceHeight*2,scaleX:Number(ocrScaleX.toFixed(6)),scaleY:Number(ocrScaleY.toFixed(6))},selectedPageSegmentationMode:selectedPass,ocrPasses,inpainting:"OpenCV Telea",regions:[],detectedWords:words.length};
+ const selectedPass=words._psm||null;delete words._score;delete words._psm;const matchedDynamicWords=words.filter(w=>spec.regions.some(region=>region.mode==="ocr-text"&&insideRegion(w,region)));
+ const maskPixels=new Uint8Array(width*height),overlayMaskPixels=new Uint8Array(width*height),report={schema:"dashboard-ocr-inpainting-v2",source,width,height,ocrEngine:"Tesseract.js eng; 2x original-resolution input; PSM 11/12/6; 300 DPI; confidence threshold 15",ocrInput:{width:sourceWidth*2,height:sourceHeight*2,scaleX:Number(ocrScaleX.toFixed(6)),scaleY:Number(ocrScaleY.toFixed(6))},selectedPageSegmentationMode:selectedPass,ocrPasses,inpainting:"OpenCV Telea",regions:[],detectedWords:words.length,matchedDynamicWords:matchedDynamicWords.length};
  function markRect(target,x0,y0,x1,y1){x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(width,Math.ceil(x1));y1=Math.min(height,Math.ceil(y1));for(let y=y0;y<y1;y++)target.fill(255,y*width+x0,y*width+x1);}
  for(const region of spec.regions){
   markRect(overlayMaskPixels,region.x,region.y,region.x+region.width,region.y+region.height);
@@ -59,7 +59,7 @@ async function main(){
   const found=words.filter(w=>insideRegion(w,region));for(const word of found){const b=word.bbox,pad=3;markRect(maskPixels,b.x0-pad,b.y0-pad,b.x1+pad,b.y1+pad);}
   report.regions.push({id:region.id,mode:"ocr-text",words:found.map(w=>({text:w.text,confidence:Number(w.confidence.toFixed(1)),bbox:w.bbox})),wordCount:found.length});
  }
- const totalMasked=maskPixels.reduce((n,v)=>n+(v?1:0),0);if(!words.length){report.maskedPixels=totalMasked;report.maskedPercent=Number((totalMasked/(width*height)*100).toFixed(2));report.failure="Tesseract returned no usable words across PSM 11, 12, and 6; refusing to publish a clean template with stale dynamic text.";fs.writeFileSync(reportFile,JSON.stringify(report,null,2));throw Error(report.failure+" Diagnostics: "+reportFile);}if(!totalMasked)throw Error("No dynamic pixels were detected; refusing to produce a clean template.");
+ const totalMasked=maskPixels.reduce((n,v)=>n+(v?1:0),0);if(!matchedDynamicWords.length){report.maskedPixels=totalMasked;report.maskedPercent=Number((totalMasked/(width*height)*100).toFixed(2));report.failure="Tesseract found no usable words inside the configured dynamic text regions across PSM 11, 12, and 6; refusing to publish a clean template with stale dynamic text.";fs.writeFileSync(reportFile,JSON.stringify(report,null,2));throw Error(report.failure+" Diagnostics: "+reportFile);}if(!totalMasked)throw Error("No dynamic pixels were detected; refusing to produce a clean template.");
  async function writeMask(pixels,file){const c=new Canvas(width,height),cctx=c.getContext("2d"),im=cctx.createImageData(width,height);for(let i=0;i<pixels.length;i++){const v=pixels[i],p=i*4;im.data[p]=v;im.data[p+1]=v;im.data[p+2]=v;im.data[p+3]=255;}cctx.putImageData(im,0,0);fs.writeFileSync(file,await c.toBuffer("png"));}
  await writeMask(overlayMaskPixels,maskFile);await writeMask(maskPixels,cleanMaskFile);
  const cv=await getOpenCV();let rgba=null,rgb=null,mask=null,repaired=null,repairedRgba=null;
