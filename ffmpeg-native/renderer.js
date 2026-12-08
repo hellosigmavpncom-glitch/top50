@@ -14,7 +14,7 @@ const symbolCandidates=[process.env.FFMPEG_SYMBOL_FONT,"/usr/share/fonts/truetyp
 const symbolFont=symbolCandidates.find(usableFont)||font;
 const sample={
  heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS",mainSubLabel:"(LINEAR ESTIMATE)",gainLabel:"SUBS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING",remainingSubLabel:"TO 60,000,000",sourceTitle:"DATA SOURCES",connected:"CONNECTED",providerStatus:"LIVE · BOTH PROVIDERS",
- profileName:"Lucan\nPevidor",profileHandle:"@LucanPevidor",descriptionLine1:"Jesus te ama!",descriptionLine2:"Espero te alegrar",descriptionLine3:"com cada video!",descriptionLine4:"",roadBadge:"ROAD TO 60M",channelTitle:"MY CHANNEL",mineName:"VYStats",mineHandle:"@vystatsyt",
+ profileName:"Lucan\nPevidor",profileHandle:"@LucanPevidor",descriptionLine1:"Jesus te ama!",descriptionLine2:"Espero te alegrar",descriptionLine3:"com cada video!",descriptionLine4:"",descriptionLine5:"",roadBadge:"ROAD TO 60M",channelTitle:"MY CHANNEL",mineName:"VYStats",mineHandle:"@vystatsyt",
  channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",mineSubscribers:"219",mineViews:"69",mineVideos:"0",mineApiSubscribers:"219",mineApiViews:"0",mineApiVideos:"3",
  lucanSubscribers:"50,548,463",estimateLabel:"LINEAR ESTIMATE",hourlyLabel:"HOURLY GAIN",dailyLabel:"DAILY GAIN",estimate:"50,548,463",hourly:"2,990",daily:"90,880",gainPerSecond:"+1.25",liveAverageLabel:"LIVE AVERAGE",
  remaining:"9,451,537",progressPercent:"85.1%",progressLabel:"SUBSCRIBERS LEFT",
@@ -39,10 +39,10 @@ function buildFilter(){
  ico("youtubeMark",17,14,38,"#ffffff",55);add("heading",82,13,38,"#f5f7ff",710,true);
  ico("liveDot",1149,14,30,"#ff315c",32);add("live",1181,19,27,"#ff4267",82,true);
  // LUCAN PROFILE CARD
- ico("crown",195,88,31,"#36baff",42);add("profileName",194,116,24,"#ffffff",136,true);ico("verifiedLucan",295,148,21,"#168cff",25);
- add("profileHandle",194,174,14,"#d8e5ff",136,false);
- for(let i=1;i<=4;i++)add("descriptionLine"+i,194,195+(i-1)*17,15,"#ffffff",137,true);
- add("roadBadge",194,260,13,"#ffffff",135,true,"center");
+ ico("crown",166,88,29,"#36baff",40);add("profileName",166,116,22,"#ffffff",126,true);ico("verifiedLucan",286,144,25,"#168cff",29);
+ add("profileHandle",166,174,13,"#d8e5ff",158,false);
+ for(let i=1;i<=5;i++)add("descriptionLine"+i,166,195+(i-1)*14,12,"#ffffff",158,true);
+ add("roadBadge",166,265,12,"#ffffff",158,true,"center");
  // MY CHANNEL HEADER + CARD
  ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
  add("mineName",170,344,22,"#ffffff",118,true);ico("verifiedMine",286,346,20,"#168cff",24);add("mineHandle",170,374,14,"#d8e5ff",140,false);
@@ -52,8 +52,8 @@ function buildFilter(){
  for(const c of channelCols){add(c.est,c.x+30,428,16,"#ffffff",66,true,"center");add(c.api,c.x+30,458,16,"#ffffff",66,true,"center");}
  f.push("drawbox=x=122:y=400:w=1:h=75:color=0x29416e@0.9:t=1","drawbox=x=226:y=400:w=1:h=75:color=0x29416e@0.9:t=1");
  // MAIN SUBSCRIBER PANEL
- ico("trendIcon",372,91,37,"#18dfff",46);add("mainLabel",421,96,18,"#eaf3ff",235,true);add("mainSubLabel",421,119,16,"#eaf3ff",235,true);
- add("lucanSubscribers",365,181,54,"#ffffff",298,true,"center");
+ ico("trendIcon",365,91,35,"#18dfff",42);add("mainLabel",408,96,16,"#eaf3ff",264,true);add("mainSubLabel",408,117,14,"#eaf3ff",264,true);
+ add("lucanSubscribers",365,183,51,"#ffffff",298,true,"center");
  const pts=[[370,370],[405,358],[440,345],[475,330],[510,319],[545,305],[580,289],[615,275],[651,265]];
  for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=xx-x;for(let j=0;j<steps;j+=5){const py="("+y+(yy-y)*j/steps+"+2.2*sin(t*1.7+"+(i*.73+j*.055).toFixed(3)+"))";f.push("drawbox=x="+(x+j)+":y="+py+":w=5:h=3:color=0x20e5cf@0.92:t=fill");}}
  for(let i=0;i<pts.length;i++){const [x,y]=pts[i],py="("+y+"+2.2*sin(t*1.7+"+(i*.73).toFixed(3)+"))";f.push("drawbox=x="+(x-3)+":y="+py+":w=6:h=6:color=0xc8ffff@0.98:t=fill");}
@@ -61,21 +61,21 @@ function buildFilter(){
  add("estimateLabel",367,393,12,"#dce7ff",94,true,"center");add("hourlyLabel",467,393,12,"#dce7ff",90,true,"center");add("dailyLabel",563,393,12,"#dce7ff",90,true,"center");
  add("estimate",367,420,19,"#25e5c0",94,true,"center");add("hourly",467,420,19,"#25e5c0",90,true,"center");add("daily",563,420,19,"#25e5c0",90,true,"center");
  // GAIN PER SECOND PANEL: chart is confined to y=275..380.
- ico("bolt",713,90,42,"#16dfff",48);add("gainLabel",759,103,19,"#eaf3ff",200,true);
+ ico("bolt",713,90,39,"#16dfff",44);add("gainLabel",757,103,16,"#eaf3ff",207,true);
  add("gainPerSecond",700,174,66,"#ffffff",264,true,"center");
  const bars=[25,37,31,48,61,46,70,82,59,88,99,78,108,112,91,104];
  for(let i=0;i<bars.length;i++){const x=704+i*15,phase=(i*.61).toFixed(3),height="("+bars[i]+"+3*sin(t*2.1+"+phase+"))",top="(380-"+height+")";f.push("drawbox=x="+(x-2)+":y=("+top+"-2):w=12:h=("+height+"+4):color=0xb026ff@0.10:t=fill","drawbox=x="+x+":y="+top+":w=8:h=("+height+"*0.30):color=0xff36d5@0.96:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.30)):w=8:h=("+height+"*0.30):color=0xd12cff@0.96:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.60)):w=8:h=("+height+"*0.40):color=0x8237ff@0.96:t=fill");}
- f.push("drawbox=x=700:y=383:w=264:h=1:color=0x3c3975@0.9:t=1","drawbox=x=715:y=407:w=234:h=49:color=0x7816d9@0.34:t=fill","drawbox=x=715:y=405:w=234:h=48:color=0x6d18c9@0.85:t=3");
- ico("pulseIcon",738,412,31,"#d27cff",42);add("liveAverageLabel",786,420,20,"#f5d8ff",155,true);
+ f.push("drawbox=x=700:y=383:w=264:h=1:color=0x3c3975@0.9:t=1","drawbox=x=708:y=399:w=248:h=62:color=0x9b20ff@0.20:t=fill","drawbox=x=712:y=403:w=240:h=52:color=0x9b20ff@0.26:t=fill","drawbox=x=715:y=405:w=234:h=48:color=0x260b58@0.98:t=fill","drawbox=x=715:y=405:w=234:h=48:color=0x8b22ff@0.98:t=3","drawbox=x=718:y=408:w=228:h=2:color=0xe45cff@0.85:t=fill");
+ ico("pulseIcon",738,412,31,"#d27cff",42);add("liveAverageLabel",786,420,17,"#f5d8ff",155,true);
  // REMAINING PANEL
- ico("flagIcon",1003,91,39,"#eaf3ff",44);add("remainingLabel",1047,97,18,"#eaf3ff",205,true,"center");add("remainingSubLabel",1047,121,17,"#eaf3ff",205,true,"center");
- add("remaining",990,185,53,"#ffffff",270,true,"center");
+ ico("flagIcon",1003,91,36,"#eaf3ff",42);add("remainingLabel",1047,97,16,"#eaf3ff",205,true,"center");add("remainingSubLabel",1047,119,15,"#eaf3ff",205,true,"center");
+ add("remaining",990,185,50,"#ffffff",270,true,"center");
  const pct=Math.max(0,Math.min(100,Number(String(lastValues.get("progressPercent")||sample.progressPercent).replace("%",""))||0)),width=Math.max(0,Math.round(2.25*pct));
  f.push("drawbox=x=1007:y=280:w=239:h=30:color=0x0d1c43@0.98:t=fill","drawbox=x=1007:y=280:w="+width+":h=30:color=0x9b22ff@0.98:t=fill");
  const steps=Math.ceil(width/4);for(let i=0;i<steps;i++){const x=1007+i*4,w=Math.min(4,width-i*4),t=i/Math.max(1,steps-1),r=Math.round(139*(1-t)),g=Math.round(34+156*t),b=255;f.push("drawbox=x="+x+":y=280:w="+w+":h=30:color=0x"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("")+"@0.98:t=fill");}
  add("progressPercent",1207,286,17,"#f5f7ff",54,true,"center");
- f.push("drawbox=x=1004:y=369:w=248:h=1:color=0x3c3975@0.9:t=1","drawbox=x=1005:y=405:w=244:h=48:color=0x7015c7@0.35:t=fill","drawbox=x=1005:y=403:w=244:h=50:color=0x8b24f5@0.95:t=3");
- ico("targetIcon",1017,411,34,"#e3aaff",44);add("progressLabel",1064,418,19,"#f7e5ff",173,true);
+ f.push("drawbox=x=1004:y=369:w=248:h=1:color=0x3c3975@0.9:t=1","drawbox=x=999:y=397:w=256:h=62:color=0x9b20ff@0.20:t=fill","drawbox=x=1002:y=400:w=250:h=56:color=0x9b20ff@0.28:t=fill","drawbox=x=1005:y=403:w=244:h=50:color=0x270a5a@0.98:t=fill","drawbox=x=1005:y=403:w=244:h=50:color=0xb12cff@0.98:t=3","drawbox=x=1008:y=406:w=238:h=2:color=0xe45cff@0.85:t=fill");
+ ico("targetIcon",1017,411,32,"#e3aaff",42);add("progressLabel",1064,418,16,"#f7e5ff",173,true);
  // SOURCE TABLE
  ico("databaseIcon",21,506,28,"#c9e7ff",38);add("sourceTitle",57,512,21,"#f5f7ff",220,true);
  ico("liveDot",1084,508,21,"#25e5c0",23);add("providerStatus",1107,512,15,"#25e5c0",150,true);
