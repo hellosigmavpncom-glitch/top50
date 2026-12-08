@@ -15,8 +15,11 @@ if(!source||!fs.existsSync(source)){console.error("Usage: node ffmpeg-native/tem
 fs.mkdirSync(outDir,{recursive:true});
 const template=path.join(outDir,"dashboard-template.png");
 const mask=path.join(outDir,"dashboard-mask.png");
+const cleanTemplate=path.join(outDir,"dashboard-clean-template.png");
 function run(argv,label){const r=spawnSync(ffmpeg,argv,{encoding:"utf8",maxBuffer:4*1024*1024});if(r.error||r.status!==0)throw Error(label+": "+(r.stderr||r.error?.message||"FFmpeg failed"));}
 run(["-hide_banner","-loglevel","error","-y","-i",source,"-vf","scale="+spec.output.width+":"+spec.output.height+":flags=lanczos,setsar=1","-frames:v","1",template],"template generation");
 const filters=spec.regions.map(r=>"drawbox=x="+r.x+":y="+r.y+":w="+r.width+":h="+r.height+":color=white:t=fill").join(",");
 run(["-hide_banner","-loglevel","error","-y","-f","lavfi","-i","color=c=black:s="+spec.output.width+"x"+spec.output.height,"-vf","format=gray,"+filters,"-frames:v","1",mask],"mask generation");
-console.log(JSON.stringify({ok:true,template,mask,width:spec.output.width,height:spec.output.height,regions:spec.regions.length},null,2));
+const cleanFilters=spec.regions.map(r=>"delogo=x="+r.x+":y="+r.y+":w="+r.width+":h="+r.height+":show=0").join(",");
+run(["-hide_banner","-loglevel","error","-y","-i",template,"-vf",cleanFilters,"-frames:v","1",cleanTemplate],"clean-template generation");
+console.log(JSON.stringify({ok:true,template,mask,cleanTemplate,width:spec.output.width,height:spec.output.height,regions:spec.regions.length,cleaning:"FFmpeg delogo interpolation over dynamic regions"},null,2));
