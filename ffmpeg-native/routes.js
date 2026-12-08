@@ -17,8 +17,11 @@ async function cacheAvatar(url,key){
 }
 function englishDescription(channel){const candidate=String(channel?.descriptionEnglish||channel?.description||channel?.englishDescription||channel?.descriptionEn||"").trim(),original=String(channel?.descriptionOriginal||"").trim(),language=String(channel?.language||"").toLowerCase();if(!candidate)return "English description unavailable";if(language&&language!=="en"&&original&&candidate===original)return "English translation unavailable";return candidate;}
 function wrapDescription(value){
- const words=String(value||"").trim().split(/\s+/),lines=["",""];let row=0;
- for(const word of words){const next=(lines[row]+" "+word).trim();if(next.length>20&&row===0)row=1;if(row===1&&next.length>20){lines[row]=lines[row].slice(0,19).trimEnd()+"…";break;}lines[row]=next;}
+ const words=String(value||"").trim().split(/\s+/).filter(Boolean),lines=[];let line="";
+ for(const word of words){const next=(line?line+" ":"")+word;if(next.length>21&&line){lines.push(line);line=word;}else line=next;}
+ if(line)lines.push(line);
+ if(lines.length>4){lines.length=4;let last=lines[3];while(last.length>2&&last.length+1>21)last=last.slice(0,-1);lines[3]=last.replace(/[.,;: -]+$/g,"")+"…";}
+ while(lines.length<4)lines.push("");
  return lines;
 }
 function dashboardData(snapshot){
@@ -26,7 +29,7 @@ function dashboardData(snapshot){
  const fmt=v=>v===null||v===undefined||v===""?"0":Number.isFinite(Number(v))?Math.round(Number(v)).toLocaleString("en-US"):String(v),description=wrapDescription(englishDescription(l.channel));
  return {
   heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"● LIVE",crown:"♛",channelCrown:"♛",mainLabel:"LUCAN · LIVE SUBSCRIBERS (LINEAR ESTIMATE)",gainLabel:"SUBSCRIBERS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING TO 60M",sourceTitle:"DATA SOURCES",connected:"● CONNECTED",sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",
-  profileName:l.channel?.name||"Lucan Pevidor",profileHandle:l.channel?.handle||"@LucanPevidor",descriptionLine1:description[0],descriptionLine2:description[1],roadBadge:"ROAD TO 60M",profileAvatarUrl:l.channel?.avatar||"",channelTitle:"MY CHANNEL",
+  profileName:l.channel?.name||"Lucan Pevidor",profileHandle:l.channel?.handle||"@LucanPevidor",descriptionLine1:description[0],descriptionLine2:description[1],descriptionLine3:description[2],descriptionLine4:description[3],typeLabel:"TYPE",roadBadge:"ROAD TO 60M",profileAvatarUrl:l.channel?.avatar||"",channelTitle:"MY CHANNEL",
   mineName:m.channel?.name||"VYStats",mineHandle:m.channel?.handle||"@vystatsyt",mineAvatarUrl:m.channel?.avatar||"",
   lucanSubscribers:fmt(ls.linearSubscribers??ls.estSubscribers??ls.apiSubscribers),
   estimate:fmt(ls.linearSubscribers??ls.estSubscribers),hourly:fmt(ls.hourly),daily:fmt(ls.daily),hourlyLabel:"HOURLY GAIN",dailyLabel:"DAILY GAIN",liveAverageLabel:"LIVE AVERAGE",progressLabel:"SUBSCRIBERS LEFT",gainPerMinute:fmt(ls.hourly?Number(ls.hourly)/60:75)+"/min",progressPercent:(Number(ls.linearSubscribers??ls.estSubscribers??0)/60000000*100).toFixed(1)+"%",
