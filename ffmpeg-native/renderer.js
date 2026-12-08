@@ -31,7 +31,7 @@ let filterCache=null,backgroundReady=false,lastProgressValue=null;
 const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/g,"\\'").replace(/,/g,"\\,").replace(/%/g,"\\%");
 function ensureTextFile(key){fs.mkdirSync(DATA_DIR,{recursive:true});const file=path.join(DATA_DIR,key+".txt");if(!fs.existsSync(file))fs.writeFileSync(file,String(sample[key]??" "),"utf8");return file;}
 function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){const file=ensureTextFile(key),ff=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x);return "drawtext=fontfile='"+esc(ff)+"':textfile='"+esc(file)+"':reload=1:expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=0:shadowcolor=black@0.22:shadowx=0:shadowy=1:line_spacing=2:fix_bounds=1";}
-function glyph(key,x,y,size,color,width=40,align="left"){const file=ensureTextFile(key),px=align==="center"?x+"+("+width+"-text_w)/2":String(x);return "drawtext=fontfile='"+esc(symbolFont)+"':textfile='"+esc(file)+"':reload=1:expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":shadowcolor="+color+"@0.45:shadowx=0:shadowy=0:fix_bounds=1";}
+function glyph(key,x,y,size,color,width=40,align="left"){const file=ensureTextFile(key),px=align==="center"?x+"+("+width+"-text_w)/2":String(x);return "drawtext=fontfile='"+esc(symbolFont)+"':textfile='"+esc(file)+"':reload=1:expansion=none:x="+px+":y="+y+":fontsize="+Math.round(size*1.18)+":fontcolor="+color+":shadowcolor="+color+"@0.62:shadowx=0:shadowy=0:fix_bounds=1";}
 function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
  const f=[],add=(k,x,y,s,c,w,b=true,a="left")=>f.push(text(k,x,y,s,c,w,b,a)),ico=(k,x,y,s,c,w=40)=>f.push(glyph(k,x,y,s,c,w));
