@@ -38,7 +38,7 @@ function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
  const f=[],add=(k,x,y,s,c,w,b=true,a="left")=>f.push(text(k,x,y,s,c,w,b,a)),ico=(k,x,y,s,c,w=40)=>f.push(glyph(k,x,y,s,c,w));
  // Fresh FFmpeg-only panel surfaces; the previous generated screenshot-derived background is no longer used.
- f.push("drawbox=x=9:y=69:w=329:h=220:color=0x8b36ff@0.42:t=1","drawbox=x=10:y=70:w=327:h=218:color=0x080d22@0.56:t=fill","drawbox=x=347:y=69:w=334:h=416:color=0x27a9ff@0.42:t=1","drawbox=x=348:y=70:w=332:h=414:color=0x080d22@0.56:t=fill","drawbox=x=689:y=69:w=286:h=416:color=0x8b36ff@0.42:t=1","drawbox=x=690:y=70:w=284:h=414:color=0x080d22@0.56:t=fill","drawbox=x=984:y=69:w=287:h=416:color=0x8b36ff@0.42:t=1","drawbox=x=985:y=70:w=285:h=414:color=0x080d22@0.56:t=fill","drawbox=x=9:y=328:w=329:h=159:color=0x27a9ff@0.42:t=1","drawbox=x=10:y=329:w=327:h=157:color=0x080d22@0.56:t=fill","drawbox=x=9:y=498:w=1262:h=164:color=0x8b36ff@0.42:t=1","drawbox=x=10:y=499:w=1260:h=162:color=0x080d22@0.56:t=fill");
+ // Panel backgrounds are composited behind avatars in composeBackground().
  // Animated neon ribbons remain above the clean base and behind dashboard text.
  f.push("drawbox=x='25+110*sin(t*0.09)':y='62+42*sin(t*0.16)':w=1190:h=34:color=0x00cfff@0.040:t=fill","drawbox=x='25+110*sin(t*0.09)':y='72+42*sin(t*0.16)':w=1190:h=15:color=0x00eaff@0.045:t=fill","drawbox=x='25+110*sin(t*0.09)':y='77+42*sin(t*0.16)':w=1190:h=3:color=0xc8ffff@0.060:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='205+52*sin(t*0.13+0.7)':w=1080:h=38:color=0x176bff@0.038:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='216+52*sin(t*0.13+0.7)':w=1080:h=16:color=0x258cff@0.045:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='222+52*sin(t*0.13+0.7)':w=1080:h=3:color=0xb5eaff@0.055:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='402+46*sin(t*0.12+1.5)':w=1160:h=36:color=0xb51cff@0.040:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='412+46*sin(t*0.12+1.5)':w=1160:h=15:color=0xf02dff@0.045:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='418+46*sin(t*0.12+1.5)':w=1160:h=3:color=0xffc8ff@0.060:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='570+34*sin(t*0.15+2)':w=1100:h=34:color=0x087dff@0.035:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='580+34*sin(t*0.15+2)':w=1100:h=14:color=0x00cfff@0.045:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='585+34*sin(t*0.15+2)':w=1100:h=3:color=0xc4faff@0.055:t=fill");
  // HEADER — scaled to the supplied 1672x941 reference
@@ -112,9 +112,18 @@ function ensureBackground(){
  if(!fs.existsSync(BG_FILE)||report?.version!==BG_VERSION)throw Error("FFmpeg background version verification failed; expected "+BG_VERSION+".");
  backgroundReady=true;return BG_FILE;
 }
+const PANEL_BACKGROUND_FILTER="drawbox=x=9:y=69:w=329:h=220:color=0x8b36ff@0.42:t=1,drawbox=x=10:y=70:w=327:h=218:color=0x080d22@0.56:t=fill,drawbox=x=347:y=69:w=334:h=416:color=0x27a9ff@0.42:t=1,drawbox=x=348:y=70:w=332:h=414:color=0x080d22@0.56:t=fill,drawbox=x=689:y=69:w=286:h=416:color=0x8b36ff@0.42:t=1,drawbox=x=690:y=70:w=284:h=414:color=0x080d22@0.56:t=fill,drawbox=x=984:y=69:w=287:h=416:color=0x8b36ff@0.42:t=1,drawbox=x=985:y=70:w=285:h=414:color=0x080d22@0.56:t=fill,drawbox=x=9:y=328:w=329:h=159:color=0x27a9ff@0.42:t=1,drawbox=x=10:y=329:w=327:h=157:color=0x080d22@0.56:t=fill,drawbox=x=9:y=498:w=1262:h=164:color=0x8b36ff@0.42:t=1,drawbox=x=10:y=499:w=1260:h=162:color=0x080d22@0.56:t=fill";
+function ensurePanelBackground(base){
+ const signature=crypto.createHash("sha1").update(BG_VERSION+"|panel-backgrounds-before-avatars-v1").digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-panels-"+signature+".png");
+ if(fs.existsSync(out)&&fs.statSync(out).size>0)return out;
+ fs.mkdirSync(DATA_DIR,{recursive:true});
+ const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-i",base,"-vf",PANEL_BACKGROUND_FILTER,"-frames:v","1","-y",out],{encoding:"utf8",timeout:20000,maxBuffer:1024*1024});
+ if(result.error||result.status!==0||!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg panel-background composition failed: "+(result.stderr||result.error?.message||"empty output").slice(-1200));
+ probeStage(out,"00b-panel-backgrounds-behind-avatars");return out;
+}
 function composeBackground(lucanAvatar,mineAvatar){
  const avatars=[{file:lucanAvatar,x:12,y:78,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:28,y:346,size:68,start:[0,215,255],end:[35,105,255]}].filter(a=>a.file&&fs.existsSync(a.file));
- const base=ensureBackground();probeStage(base,"00-background-template");if(!avatars.length)return base;
+ const template=ensureBackground();probeStage(template,"00-background-template");const base=ensurePanelBackground(template);if(!avatars.length)return base;
  const signature=crypto.createHash("sha1").update("avatar-ring-original-resize-gbrp-v6|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0){probeStage(out,"99-composited-avatar-cache");return out;}
  fs.mkdirSync(DATA_DIR,{recursive:true});
