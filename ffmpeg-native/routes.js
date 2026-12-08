@@ -55,16 +55,9 @@ function attach(app,controlAuth,getData,getStreamStatus){
   let child;
   try{
    const data=dashboardData(getData());renderer.writeData(data);
-   const filter=renderer.buildFilter(),background=renderer.ensureBackground();
-   const [avatar1,avatar2]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);
-   const args=["-hide_banner","-loglevel","error","-i",background],chain=[];
-   if(avatar1){args.push("-i",avatar1);chain.push("[1:v]scale=156:156:force_original_aspect_ratio=increase,crop=156:156,format=yuva444p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),6084),255,0)',format=rgba[a1]");}
-   if(avatar2){args.push("-i",avatar2);chain.push("["+(avatar1?2:1)+":v]scale=68:68:force_original_aspect_ratio=increase,crop=68:68,format=yuva444p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),1156),255,0)',format=rgba[a2]");}
-   if(avatar1){chain.push("[0:v][a1]overlay=15:104[tmp1]");}
-   if(avatar2){chain.push((avatar1?"[tmp1]":"[0:v]")+"[a2]overlay=75:337[base]");}
-   if(chain.length){chain.push((avatar2?"[base]":"[tmp1]")+filter+"[vout]");args.push("-filter_complex",chain.join(";"),"-map","[vout]");}
-   else args.push("-vf",filter);
-   args.push("-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1");
+   const filter=renderer.buildFilter(),background=renderer.ensureBackground(),mask=path.join(__dirname,"template","generated","dashboard-mask.png");
+   if(!fs.existsSync(mask))throw Error("Screenshot mask missing: "+mask);
+   const args=["-hide_banner","-loglevel","error","-loop","1","-framerate","10","-i",background,"-loop","1","-framerate","10","-i",mask,"-f","lavfi","-i","color=c=black@0.0:s=1280x720:r=10,format=rgba","-filter_complex","[2:v]"+filter+"[paint];[paint][1:v]alphamerge[masked];[0:v][masked]overlay=0:0[vout]","-map","[vout]","-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"];
    child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
    const chunks=[];let stderr="";
    child.stdout.on("data",b=>chunks.push(b));
@@ -73,7 +66,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
    if(code!==0)throw Error(stderr.trim()||"FFmpeg preview exited with code "+code);
    const png=Buffer.concat(chunks);
    if(png.length<100)throw Error("FFmpeg returned an empty preview image");
-   r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg filtergraph"});
+   r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg screenshot template + mask-clipped overlays"});
    r.send(png);
   }catch(e){if(child&&!child.killed)child.kill("SIGKILL");if(!r.headersSent)r.status(500).json({ok:false,error:e.message});}
  });
