@@ -6,10 +6,12 @@ const specPath=path.join(__dirname,"mask-coordinates.json");
 const spec=JSON.parse(fs.readFileSync(specPath,"utf8"));
 const args=process.argv.slice(2);
 function arg(name,fallback){const i=args.indexOf(name);return i>=0?args[i+1]:fallback;}
-const source=arg("--source",process.env.DASHBOARD_REFERENCE_IMAGE||"");
+const requestedSource=arg("--source",process.env.DASHBOARD_REFERENCE_IMAGE||"");
+const sourceCandidates=[requestedSource,path.join(__dirname,"reference.png"),path.join(__dirname,"..","reference.png")].filter(Boolean).map(p=>path.resolve(p));
+const source=sourceCandidates.find(p=>fs.existsSync(p))||requestedSource;
 const outDir=path.resolve(arg("--out-dir",path.join(__dirname,"generated")));
 const ffmpeg=process.env.FFMPEG_PATH||"ffmpeg";
-if(!source||!fs.existsSync(source)){console.error("Usage: node ffmpeg-native/template/build-template.js --source <reference.png> [--out-dir <directory>]");console.error("Set DASHBOARD_REFERENCE_IMAGE to the original 1672x941 screenshot.");process.exit(2);}
+if(!source||!fs.existsSync(source)){console.error("Usage: node ffmpeg-native/template/build-template.js --source <reference.png> [--out-dir <directory>]");console.error("Checked: "+sourceCandidates.join(", "));console.error("Set DASHBOARD_REFERENCE_IMAGE to the original screenshot if it is stored elsewhere.");process.exit(2);}
 fs.mkdirSync(outDir,{recursive:true});
 const template=path.join(outDir,"dashboard-template.png");
 const mask=path.join(outDir,"dashboard-mask.png");
