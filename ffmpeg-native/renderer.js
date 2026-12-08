@@ -36,7 +36,7 @@ function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
  const f=[],add=(k,x,y,s,c,w,b=true,a="left")=>f.push(text(k,x,y,s,c,w,b,a)),ico=(k,x,y,s,c,w=40)=>f.push(glyph(k,x,y,s,c,w));
  // Subtle frame-driven neon aurora ribbons sit behind all dashboard text and cards.
- f.push("drawbox=x='400+360*sin(n*0.008)':y='92+68*sin(n*0.034)':w=520:h=3:color=0xa52cff@0.20:t=fill","drawbox=x='400+360*sin(n*0.008)':y='98+68*sin(n*0.034)':w=520:h=1:color=0xd88cff@0.34:t=fill","drawbox=x='400-360*sin(n*0.007)':y='430+82*sin(n*0.027+1.2)':w=480:h=3:color=0x7d36ff@0.17:t=fill","drawbox=x='400-360*sin(n*0.007)':y='436+82*sin(n*0.027+1.2)':w=480:h=1:color=0x9f7aff@0.30:t=fill","drawbox=x='440+360*sin(n*0.006)':y='610+26*sin(n*0.042+2)':w=400:h=2:color=0x9c2cff@0.14:t=fill");
+ f.push("drawbox=x='400+360*sin(t*0.08)':y='92+68*sin(t*0.34)':w=520:h=3:color=0xa52cff@0.20:t=fill","drawbox=x='400+360*sin(t*0.08)':y='98+68*sin(t*0.34)':w=520:h=1:color=0xd88cff@0.34:t=fill","drawbox=x='400-360*sin(t*0.07)':y='430+82*sin(t*0.27+1.2)':w=480:h=3:color=0x7d36ff@0.17:t=fill","drawbox=x='400-360*sin(t*0.07)':y='436+82*sin(t*0.27+1.2)':w=480:h=1:color=0x9f7aff@0.30:t=fill","drawbox=x='440+360*sin(t*0.06)':y='610+26*sin(t*0.42+2)':w=400:h=2:color=0x9c2cff@0.14:t=fill");
  // HEADER — scaled to the supplied 1672x941 reference
  f.push("drawbox=x=14:y=14:w=55:h=40:color=0x762cff@0.28:t=fill","drawbox=x=16:y=16:w=51:h=36:color=0x6d16ff@0.98:t=fill","drawbox=x=18:y=18:w=47:h=32:color=0x862cff@0.98:t=fill");ico("youtubeMark",31,18,22,"#ffffff",30);
  add("headingName",82,16,44,"#f0f3ff",350,true);f.push("drawbox=x=445:y=22:w=3:h=30:color=0xa000ff@0.98:t=fill");add("headingGoal",471,16,44,"#a000ff",360,true);
