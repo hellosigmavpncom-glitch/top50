@@ -55,9 +55,8 @@ function attach(app,controlAuth,getData,getStreamStatus){
   let child;
   try{
    const data=dashboardData(getData());renderer.writeData(data);
-   const filter=renderer.buildFilter(),background=renderer.ensureBackground(),mask=path.join(__dirname,"template","generated","dashboard-mask.png");
-   if(!fs.existsSync(mask))throw Error("Screenshot mask missing: "+mask);
-   const args=["-hide_banner","-loglevel","error","-loop","1","-framerate","10","-i",background,"-loop","1","-framerate","10","-i",mask,"-f","lavfi","-i","color=c=black@0.0:s=1280x720:r=10,format=rgba","-filter_complex","[2:v]"+filter+"[paint];[paint]split[paint_rgb][paint_alpha_src];[paint_alpha_src]alphaextract[paint_alpha];[paint_alpha][1:v]blend=all_mode=multiply[clipped_alpha];[paint_rgb][clipped_alpha]alphamerge[masked];[0:v][masked]overlay=0:0:format=auto[vout]","-map","[vout]","-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"];
+   const filter=renderer.buildFilter(),background=renderer.ensureBackground();
+   const args=["-hide_banner","-loglevel","error","-loop","1","-framerate","10","-i",background,"-f","lavfi","-i","color=c=black@0.0:s=1280x720:r=10,format=rgba","-filter_complex","[1:v]"+filter+"[paint];[0:v][paint]overlay=0:0:format=auto[vout]","-map","[vout]","-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"];
    child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
    const chunks=[];let stderr="";
    child.stdout.on("data",b=>chunks.push(b));
@@ -66,7 +65,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
    if(code!==0)throw Error(stderr.trim()||"FFmpeg preview exited with code "+code);
    const png=Buffer.concat(chunks);
    if(png.length<100)throw Error("FFmpeg returned an empty preview image");
-   r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg screenshot template + mask-clipped overlays"});
+   r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg-only dynamic-region repaint"});
    r.send(png);
   }catch(e){if(child&&!child.killed)child.kill("SIGKILL");if(!r.headersSent)r.status(500).json({ok:false,error:e.message});}
  });
