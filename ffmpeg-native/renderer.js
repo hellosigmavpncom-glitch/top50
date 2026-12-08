@@ -124,7 +124,7 @@ function composeBackground(lucanAvatar,mineAvatar){
   parts.push("[avatarRaw"+i+"]geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte("+d+","+(inner+0.15)+"),255,0)'[avatar"+i+"]");
   parts.push("[ringRaw"+i+"]geq=r='"+mix(a.start[0],a.end[0])+"':g='"+mix(a.start[1],a.end[1])+"':b='"+mix(a.start[2],a.end[2])+"':a='if(between("+d+","+inner+","+outer+"),245*max(0,min(1,min("+d+"-"+inner+"+0.55,"+outer+"-"+d+"+0.55))),0)'[ring"+i+"]");
   parts.push("[ring"+i+"]split=2[glowRaw"+i+"][ringCore"+i+"]");
-  parts.push("[glowRaw"+i+"]gblur=sigma=5:steps=2[glow"+i+"]");
+  parts.push("[glowRaw"+i+"]null[glow"+i+"]");
   const glow="[mixGlow"+i+"]",withAvatar="[mixAvatar"+i+"]",next="[mix"+i+"]";
   parts.push(current+"[glow"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+glow);
   parts.push(glow+"[avatar"+i+"]overlay="+a.x+":"+a.y+":format=gbrp"+withAvatar);
