@@ -21,10 +21,10 @@ function panel(x,y,w,h,accent,secondary){
  rect(x-6,y-6,w+12,h+12,accent+"@0.22",6);
  rect(x-3,y-3,w+6,h+6,secondary+"@0.38",3);
  rect(x-1,y-1,w+2,h+2,accent+"@0.90",2);
- rect(x,y,w,h,"0x080b22@0.97");
+ rect(x,y,w,h,"0x090b25@0.93");
  const ca=parseInt(accent.slice(2),16),cb=parseInt(secondary.slice(2),16),ar=(ca>>16)&255,ag=(ca>>8)&255,ab=ca&255,br=(cb>>16)&255,bg=(cb>>8)&255,bb=cb&255;
- for(let i=0;i<24;i++){const t=i/23,r=Math.round(ar+(br-ar)*t),g=Math.round(ag+(bg-ag)*t),bl=Math.round(ab+(bb-ab)*t),hex="0x"+[r,g,bl].map(v=>v.toString(16).padStart(2,"0")).join("");rect(x+Math.floor(i*w/24),y,Math.ceil(w/24)+1,h,hex+"@0.12");}
- rect(x+2,y+2,w-4,h-4,"0x07112b@0.94",1);
+ for(let i=0;i<24;i++){const t=i/23,r=Math.round(ar+(br-ar)*t),g=Math.round(ag+(bg-ag)*t),bl=Math.round(ab+(bb-ab)*t),hex="0x"+[r,g,bl].map(v=>v.toString(16).padStart(2,"0")).join("");rect(x+Math.floor(i*w/24),y,Math.ceil(w/24)+1,h,hex+"@0.20");}
+ rect(x+2,y+2,w-4,h-4,"0x080d27@0.90",1);
  rect(x+3,y+3,w-6,2,secondary+"@0.95",1);
  rect(x+3,y+h-5,w-6,2,accent+"@0.92",1);
 }
@@ -56,7 +56,7 @@ for(let i=0;i<4;i++){const x=181+i*270;rect(x,534,266,25,"0x0a1740",1);rect(x,53
 for(let r=0;r<3;r++)for(let c=0;c<4;c++){const x=181+c*270,y=559+r*28;rect(x,y,266,26,"0x030a1b@0.95",1);rect(x,y,266,1,"0x253968@0.8",1);}
 for(let x=450;x<680;x+=23)rect(x,0,1,66,"0x14234b@0.4");
 const base=path.join(outDir,"dashboard-base.png");
-run(["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=0x020513:s=1280x720:d=1","-vf","format=rgb24,geq=r='8+23*X/W+9*Y/H':g='7+7*X/W+19*Y/H':b='24+22*(1-X/W)+17*Y/H',"+draw.join(","),"-frames:v","1","-y",base],"FFmpeg gradient background drawing");
+run(["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=0x020513:s=1280x720:d=1","-vf","format=rgb24,geq=r='8+34*(1-X/W)+18*Y/H+28*exp(-pow((X-W*0.18)/(W*0.24),2)-pow((Y-H*0.30)/(H*0.30),2))':g='5+12*X/W+12*Y/H+7*exp(-pow((X-W*0.48)/(W*0.34),2)-pow((Y-H*0.52)/(H*0.38),2))':b='22+26*X/W+32*(1-Y/H)+24*exp(-pow((X-W*0.82)/(W*0.28),2)-pow((Y-H*0.28)/(H*0.34),2))',"+draw.join(","),"-frames:v","1","-y",base],"FFmpeg gradient background drawing");
 run(["-hide_banner","-loglevel","error","-i",base,"-frames:v","1","-y",background],"FFmpeg background generation");
 const report={schema:"ffmpeg-native-redrawn-background-v3",sourceReference:source||null,width:1280,height:720,renderer:"FFmpeg only",background,referenceUsage:"No profile photos are cut from the reference screenshot. Live channel avatars are downloaded from the URLs supplied by server.js and composited by FFmpeg at runtime.",redrawn:["neon gradient navy canvas","neon panel frames and glow","all panel backgrounds","chart plots and separators","source table cells","header and footer surfaces"],dynamicRedraw:"All labels, values, charts, bars, progress fill, badges, status indicators and both profile photos are drawn or composited by FFmpeg at runtime.",ocr:false,skiaCanvas:false,opencv:false};
 fs.writeFileSync(reportFile,JSON.stringify(report,null,2));
