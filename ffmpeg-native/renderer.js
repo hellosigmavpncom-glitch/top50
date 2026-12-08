@@ -83,17 +83,17 @@ function buildFilter(){
  add("lucanSubscribers",365,198,39,"#ffffff",290,true,"center");
  // Repaint the line chart only inside its screenshot-defined dynamic region.
  const pts=[[370,390],[405,378],[440,365],[475,350],[510,339],[545,325],[580,309],[615,291],[651,275]];
- for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=xx-x;for(let j=0;j<steps;j+=3){const py=Math.round(y+(yy-y)*j/steps);f.push(box(x+j,py,3,2,"0x20e5cf@0.88",1));}}
- for(const [x,y] of pts)f.push(box(x-2,y-2,5,5,"0xc8ffff@0.95",3));
+ for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=xx-x;for(let j=0;j<steps;j+=3){const py=Math.round(y+(yy-y)*j/steps);f.push(box(x+j,py,3,2,"0x20e5cf@0.88"));}}
+ for(const [x,y] of pts)f.push(box(x-2,y-2,5,5,"0xc8ffff@0.95"));
  add("estimate",370,427,13,"#24e5b8",86,true,"center");
  add("hourly",469,427,13,"#24e5b8",86,true,"center");
  add("daily",565,427,13,"#24e5b8",86,true,"center");
  add("gainPerSecond",700,202,42,"#ffffff",245,true,"center");
  const bars=[25,37,31,48,61,46,70,82,59,88,99,78,108,119,91,112];
- for(let i=0;i<bars.length;i++){const x=690+i*16,h=bars[i];f.push(box(x,405-h,10,h,"0x8b36ff@0.84",1),box(x+2,405-h,6,h,"0xc879ff@0.56",1));}
+ for(let i=0;i<bars.length;i++){const x=690+i*16,h=bars[i];f.push(box(x,405-h,10,h,"0x8b36ff@0.84"),box(x+2,405-h,6,h,"0xc879ff@0.56"));}
  add("remaining",990,201,39,"#ffffff",270,true,"center");
- f.push(box(996,309,250,12,"0x17254d@0.95",6));
- if(progress>0)f.push(box(996,309,Math.max(2,Math.round(250*progress/100)),12,"0x8b36ff@0.98",6));
+ f.push(box(996,309,250,12,"0x17254d@0.95"));
+ if(progress>0)f.push(box(996,309,Math.max(2,Math.round(250*progress/100)),"12","0x8b36ff@0.98"));
  add("progressPercent",1187,286,12,"#dce7ff",70,true,"center");
  const sourceKeys=["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"];
  const sourceX=[188,458,728,998],sourceY=[570,598,626];
