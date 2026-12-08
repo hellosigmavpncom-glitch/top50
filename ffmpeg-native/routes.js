@@ -17,10 +17,11 @@ async function cacheAvatar(url,key){
 }
 function englishDescription(channel){return String(channel?.descriptionEnglish||channel?.englishDescription||channel?.descriptionEn||channel?.descriptionOriginal||channel?.description||"").trim()||"Channel description unavailable";}
 function wrapDescription(value){
- const words=String(value||"").trim().split(/\s+/).filter(Boolean),lines=[];let line="";
- for(const word of words){const next=(line?line+" ":"")+word;if(next.length>17&&line){lines.push(line);line=word;}else line=next;}
- if(line)lines.push(line);
- return lines.slice(0,6);
+ const words=String(value||"").trim().split(/\s+/).filter(Boolean),lines=[];let line="",truncated=false;
+ for(let i=0;i<words.length;i++){const word=words[i],next=(line?line+" ":"")+word;if(next.length>17&&line){lines.push(line);line=word;}else line=next;if(lines.length===4&&i<words.length-1){truncated=true;break;}}
+ if(line&&lines.length<5)lines.push(line);
+ if(truncated&&lines.length)lines[lines.length-1]=lines[lines.length-1].replace(/[.,;:!?]?$/,"…");
+ return lines.slice(0,5);
 }
 function dashboardData(snapshot){
  const l=snapshot?.lucan||{},m=snapshot?.mine||{},ls=l.sctools||{},lf=l.freewebtools||{},ms=m.sctools||{},mf=m.freewebtools||{};
