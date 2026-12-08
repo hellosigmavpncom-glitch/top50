@@ -12,7 +12,7 @@ function selectFont(candidates){for(const file of candidates)if(usableFont(file)
 const PROJECT_ROOT=path.resolve(ROOT,"..");
 const BUNDLED_REGULAR=path.join(PROJECT_ROOT,"node_modules","@krizaka","fonts","files","native","Inter-Regular.ttf");
 const BUNDLED_BOLD=path.join(PROJECT_ROOT,"node_modules","@krizaka","fonts","files","native","Inter-Bold.ttf");
-function selectFontPair(){const pairs=[{regular:process.env.FFMPEG_FONT,bold:process.env.FFMPEG_BOLD_FONT},{regular:BUNDLED_REGULAR,bold:BUNDLED_BOLD},{regular:"/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",bold:"/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"},{regular:"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",bold:"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"},{regular:"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",bold:"/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"},{regular:"/usr/share/fonts/truetype/lato/Lato-Regular.ttf",bold:"/usr/share/fonts/truetype/lato/Lato-Bold.ttf"}];for(const pair of pairs)if(pair.regular&&pair.bold&&usableFont(pair.regular)&&usableFont(pair.bold))return pair;throw Error("No matched regular/bold FFmpeg font family found. Bundled candidates: "+BUNDLED_REGULAR+"; "+BUNDLED_BOLD);}
+function selectFontPair(){const pairs=[{regular:process.env.FFMPEG_FONT,bold:process.env.FFMPEG_BOLD_FONT},{regular:"/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Regular.ttf",bold:"/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Bold.ttf"},{regular:"/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",bold:"/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf"},{regular:BUNDLED_REGULAR,bold:BUNDLED_BOLD},{regular:"/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",bold:"/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"},{regular:"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",bold:"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"},{regular:"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",bold:"/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"},{regular:"/usr/share/fonts/truetype/lato/Lato-Regular.ttf",bold:"/usr/share/fonts/truetype/lato/Lato-Bold.ttf"}];for(const pair of pairs)if(pair.regular&&pair.bold&&usableFont(pair.regular)&&usableFont(pair.bold))return pair;throw Error("No matched regular/bold FFmpeg font family found. Bundled candidates: "+BUNDLED_REGULAR+"; "+BUNDLED_BOLD);}
 const {regular:font,bold:boldFont}=selectFontPair();
 const symbolFont=selectFont([process.env.FFMPEG_SYMBOL_FONT,BUNDLED_REGULAR,"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf","/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf","/usr/share/fonts/truetype/noto/NotoSansSymbols-Regular.ttf","/usr/share/fonts/truetype/freefont/FreeSerif.ttf","/usr/share/fonts/truetype/unifont/unifont.ttf","/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"].filter(Boolean));
 const sample={heading:"LUCAN PEVIDOR  |  ROAD TO 60M",live:"LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS\n(LINEAR ESTIMATE)",descriptionLine1:"Jesus te ama! Espero te",descriptionLine2:"alegrar com cada video!",descriptionLine3:" ",descriptionLine4:" ",descriptionLine5:" ",descriptionLine6:" ",descriptionLine7:" ",descriptionLine8:" ",typeLabel:"TYPE",roadBadge:"ROAD TO 60M",hourlyLabel:"HOURLY GAIN",dailyLabel:"DAILY GAIN",liveAverageLabel:"LIVE AVERAGE",progressLabel:"SUBSCRIBERS LEFT",gainLabel:"SUBS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING\nTO 60,000,000",sourceTitle:"DATA SOURCES",connected:"CONNECTED",sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",profileName:"Lucan\nPevidor",profileHandle:"@LucanPevidor",channelTitle:"MY CHANNEL",mineName:"VYStats",mineHandle:"@vystatsyt",lucanSubscribers:"50,548,463",gainPerSecond:"+1.25",remaining:"9,451,537",estimate:"50,548,463",hourly:"2,990",daily:"90,880",hourlyFwt:"2,990",dailyFwt:"90,880",progressPercent:"85.1%",gainPerMinute:"LIVE AVERAGE",mineSubscribers:"219",mineViews:"69",mineVideos:"0",mineApiSubscribers:"219",mineApiViews:"0",mineApiVideos:"3",sourceEstSubscribers:"50,548,463",sourceApiSubscribers:"50,500,000",freeEstSubscribers:"50,510,069",freeApiSubscribers:"50,500,000",sourceEstViews:"18,558,039,970",sourceApiViews:"0",freeEstViews:"0",freeApiViews:"18,558,039,970",sourceEstVideos:"0",sourceApiVideos:"2,545",freeEstVideos:"0",freeEstVideos:"2,546",updated:"UPDATED 4:58:23 PM",growth:"Growth Rate: 1.246083/sec",youtubeMark:"▶",verifiedLucan:"✓",verifiedMine:"✓",crown:"♛",channelCrown:"♛",trendIcon:"↗",bolt:"⚡",pulseIcon:"〰",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"↻",providerStatus:"LIVE · BOTH PROVIDERS",estimateLabel:"LINEAR ESTIMATE",perMinute:"75/min",perHour:"4,486/hour",perDay:"107,662/day",sourceEstHourly:" ",sourceApiHourly:" ",freeEstHourly:" ",freeApiHourly:" ",sourceEstDaily:" ",sourceApiDaily:" ",freeEstDaily:" ",freeApiDaily:" "};
@@ -42,7 +42,8 @@ function buildFilter(){
   box(1137,14,126,38,"0x050a1d"),
   box(188,111,145,145,"0x071027"),
   box(188,240,140,38,"0x24104e"),
-  box(20,405,312,78,"0x071027"),
+  box(166,338,155,55,"0x071027"),
+  box(20,400,312,77,"0x071027"),
   box(356,176,320,91,"0x071027"),
   box(356,267,320,140,"0x071027"),
   box(356,408,320,50,"0x071027"),
@@ -61,44 +62,44 @@ function buildFilter(){
  }
  f.push(box(356,457,320,1,"0x263a67"),box(697,280,272,1,"0x263a67"),box(987,278,279,1,"0x263a67"));
  add("live",1142,24,15,"#ff4267",112,true,"center");
- add("profileName",192,119,20,"#ffffff",142,true);
- add("verifiedLucan",337,122,15,"#38b6ff",22,true);
- add("profileHandle",192,151,13,"#b8c9f0",180,false);
- for(let i=0;i<8;i++)add("descriptionLine"+(i+1),192,172+i*10,10,"#d4def5",178,false);
+ add("profileName",194,116,25,"#ffffff",130,true);
+ add("verifiedLucan",290,140,17,"#38b6ff",22,true);
+ add("profileHandle",194,176,15,"#b8c9f0",180,false);
+ for(let i=0;i<2;i++)add("descriptionLine"+(i+1),194,202+i*16,12,"#d4def5",178,false);
  add("roadBadge",194,250,12,"#ffffff",130,true,"center");
- add("mineName",111,416,19,"#ffffff",180,true);
- add("verifiedMine",286,419,14,"#38b6ff",22,true);
- add("mineHandle",111,440,12,"#b8c9f0",180,false);
- const metricLabels=[["channelSubscribersLabel",40],["channelViewsLabel",163],["channelVideosLabel",285]];
- for(const [key,x] of metricLabels)add(key,x,441,9,"#b9c9ee",112,false,"center");
- add("channelEstLabel",31,458,9,"#8da6dc",36,false);
- add("channelApiLabel",31,475,9,"#8da6dc",36,false);
- for(const [key,x] of [["mineSubscribers",70],["mineViews",190],["mineVideos",307]])add(key,x,458,12,"#ffffff",82,true,"center");
- for(const [key,x] of [["mineApiSubscribers",70],["mineApiViews",190],["mineApiVideos",307]])add(key,x,475,11,"#ffffff",82,true,"center");
- add("lucanSubscribers",365,198,39,"#ffffff",290,true,"center");
+ add("mineName",170,344,22,"#ffffff",115,true);
+ add("verifiedMine",286,347,16,"#38b6ff",22,true);
+ add("mineHandle",170,373,14,"#b8c9f0",145,false);
+ const metricLabels=[["channelSubscribersLabel",28],["channelViewsLabel",158],["channelVideosLabel",270]];
+ for(const [key,x] of metricLabels)add(key,x,405,12,"#b9c9ee",112,false,"center");
+ add("channelEstLabel",23,431,11,"#8da6dc",36,false);
+ add("channelApiLabel",23,463,11,"#8da6dc",36,false);
+ for(const [key,x] of [["mineSubscribers",70],["mineViews",190],["mineVideos",307]])add(key,x,428,17,"#ffffff",82,true,"center");
+ for(const [key,x] of [["mineApiSubscribers",70],["mineApiViews",190],["mineApiVideos",307]])add(key,x,460,16,"#ffffff",82,true,"center");
+ add("lucanSubscribers",365,187,56,"#ffffff",300,true,"center");
  // Repaint the line chart only inside its screenshot-defined dynamic region.
  const pts=[[370,390],[405,378],[440,365],[475,350],[510,339],[545,325],[580,309],[615,291],[651,275]];
  for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=xx-x;for(let j=0;j<steps;j+=3){const py=Math.round(y+(yy-y)*j/steps);f.push(box(x+j,py,3,2,"0x20e5cf@0.88"));}}
  for(const [x,y] of pts)f.push(box(x-2,y-2,5,5,"0xc8ffff@0.95"));
- add("estimate",370,427,13,"#24e5b8",86,true,"center");
- add("hourly",469,427,13,"#24e5b8",86,true,"center");
- add("daily",565,427,13,"#24e5b8",86,true,"center");
- add("gainPerSecond",700,202,42,"#ffffff",245,true,"center");
+ add("estimate",370,416,16,"#24e5b8",86,true,"center");
+ add("hourly",469,416,16,"#24e5b8",86,true,"center");
+ add("daily",565,416,16,"#24e5b8",86,true,"center");
+ add("gainPerSecond",700,174,72,"#ffffff",260,true,"center");
  const bars=[25,37,31,48,61,46,70,82,59,88,99,78,108,119,91,112];
  for(let i=0;i<bars.length;i++){const x=690+i*16,h=bars[i];f.push(box(x,405-h,10,h,"0x8b36ff@0.84"),box(x+2,405-h,6,h,"0xc879ff@0.56"));}
- add("remaining",990,201,39,"#ffffff",270,true,"center");
- f.push(box(996,309,250,12,"0x17254d@0.95"));
- if(progress>0)f.push(box(996,309,Math.max(2,Math.round(250*progress/100)),12,"0x8b36ff@0.98"));
- add("progressPercent",1187,286,12,"#dce7ff",70,true,"center");
+ add("remaining",990,187,56,"#ffffff",270,true,"center");
+ f.push(box(1008,280,238,30,"0x17254d@0.95"));
+ if(progress>0)f.push(box(1008,280,Math.max(2,Math.round(238*progress/100)),30,"0x8b36ff@0.98"));
+ add("progressPercent",1202,288,17,"#dce7ff",65,true,"center");
  const sourceKeys=["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"];
  const sourceX=[188,458,728,998],sourceY=[570,598,626];
- for(let row=0;row<3;row++)for(let col=0;col<4;col++)add(sourceKeys[row*4+col],sourceX[col]+10,sourceY[row],11,col%2===0?"#24e5b8":"#f5f7ff",245,true);
- add("updated",38,681,12,"#dce6ff",220,true);
- add("growth",276,681,12,"#e879f9",250,true);
- add("perMinute",546,681,12,"#f5f7ff",95,true);
- add("perHour",656,681,12,"#f5f7ff",125,true);
- add("perDay",796,681,12,"#f5f7ff",135,true);
- add("connected",1150,682,11,"#42f5b8",115,true);
+ for(let row=0;row<3;row++)for(let col=0;col<4;col++)add(sourceKeys[row*4+col],sourceX[col]+10,sourceY[row],18,col%2===0?"#24e5b8":"#f5f7ff",245,true);
+ add("updated",38,681,16,"#dce6ff",250,true);
+ add("growth",346,681,17,"#e879f9",250,true);
+ add("perMinute",608,681,16,"#f5f7ff",95,true);
+ add("perHour",715,681,16,"#f5f7ff",125,true);
+ add("perDay",848,681,16,"#f5f7ff",135,true);
+ add("connected",1150,681,15,"#42f5b8",115,true);
  filterCache=f.join(",");
  return filterCache;
 }
@@ -110,7 +111,7 @@ function ensureBackground(){
 function writeData(data){
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const progressValue=String(data.progressPercent??sample.progressPercent);if(lastProgressValue!==progressValue){filterCache=null;lastProgressValue=progressValue;}
- for(const key of fields){let raw=data[key]??sample[key]??" ";if(key==="live"||key==="connected"||key==="providerStatus")raw=String(raw).replace(/^[●■▪•\s]+/,"");if(key==="gainPerSecond"&&Number.isFinite(Number(String(raw).replace(/^\+/,""))))raw=(String(raw).trim().startsWith("+")?"+":"")+Number(String(raw).replace(/^\+/,"")).toFixed(2);const sanitized=String(raw).replace(/[\r\n]/g," ").slice(0,160),value=sanitized.trim().length?sanitized:" ",file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file)&&fs.statSync(file).size>0)continue;const tmp=file+"."+process.pid+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value,"utf8");fs.renameSync(tmp,file);lastValues.set(key,value);}
+ for(const key of fields){let raw=data[key]??sample[key]??" ";if(key==="live"||key==="connected"||key==="providerStatus")raw=String(raw).replace(/^[●■▪•\s]+/,"");if(key==="gainPerSecond"&&Number.isFinite(Number(String(raw).replace(/^\+/,""))))raw=(String(raw).trim().startsWith("+")?"+":"")+Number(String(raw).replace(/^\+/,"")).toFixed(2);const sanitized=String(raw).replace(/\r\n?/g,"\n").replace(/[\t ]+/g," ").slice(0,160),value=sanitized.trim().length?sanitized:" ",file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file)&&fs.statSync(file).size>0)continue;const tmp=file+"."+process.pid+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value,"utf8");fs.renameSync(tmp,file);lastValues.set(key,value);}
 }
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";}return out;}
 async function run(){
