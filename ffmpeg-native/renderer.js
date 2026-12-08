@@ -26,38 +26,6 @@ function panelGlow(f,x,y,w,h,accent,secondary="0x27a9ff"){
  f.push(box(x+2,y+2,w-4,2,secondary+"@0.90",1),box(x+2,y+2,2,h-4,accent+"@0.85",1),box(x+w-4,y+2,2,h-4,secondary+"@0.68",1),box(x+2,y+h-4,w-4,2,accent+"@0.85",1));
  f.push(box(x+14,y+6,Math.max(36,Math.floor(w*.26)),2,secondary+"@0.75",1));
 }
-function backgroundFilter(){
- const f=["format=gbrp,geq=r='1+7*exp(-((X-640)*(X-640)+(Y-25)*(Y-25))/140000)+6*exp(-((X-1060)*(X-1060)+(Y-320)*(Y-320))/160000)+4*exp(-((X-130)*(X-130)+(Y-210)*(Y-210))/130000)':g='2+4*exp(-((X-640)*(X-640)+(Y-25)*(Y-25))/140000)+3*exp(-((X-1060)*(X-1060)+(Y-320)*(Y-320))/160000)+3*exp(-((X-130)*(X-130)+(Y-210)*(Y-210))/130000)':b='6+20*exp(-((X-640)*(X-640)+(Y-25)*(Y-25))/140000)+14*exp(-((X-1060)*(X-1060)+(Y-320)*(Y-320))/160000)+16*exp(-((X-130)*(X-130)+(Y-210)*(Y-210))/130000)',format=rgb24"];
- f.push(box(0,0,W,56,"0x030610@0.96"),box(0,54,W,1,"0x8b36ff@0.70"),box(0,56,W,2,"0x27a9ff@0.88"));
- panelGlow(f,14,64,324,312,"0x995cff","0x27a9ff");
- panelGlow(f,14,386,324,196,"0x27a9ff","0x995cff");
- panelGlow(f,348,64,310,518,"0x2489ff","0x00dfff");
- panelGlow(f,668,64,294,518,"0x995cff","0x3b82f6");
- panelGlow(f,972,64,294,518,"0x2489ff","0xb833ff");
- f.push(box(188,324,132,32,"0x9d26ff@0.95",10),box(190,326,128,28,"0x6b21ff@0.90",8),box(194,328,120,2,"0xffffff@0.25",1));
- f.push(box(122,422,202,1,"0x385896@0.75"),box(28,496,296,1,"0x274074@0.65"));
- for(const gy of [266,298,330,362,394])f.push(box(366,gy,274,1,"0x4e75b5@0.20"));
- for(let gx=380;gx<=626;gx+=30)f.push(box(gx,258,1,144,"0x4e75b5@0.12"));
- const pts=[[362,376],[395,362],[428,350],[462,336],[496,324],[530,310],[564,294],[598,276],[632,250]];
- for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=Math.max(1,xx-x);for(let j=0;j<steps;j+=3){const lineY=Math.round(y+(yy-y)*j/steps);f.push(box(x+j,lineY,3,Math.max(1,400-lineY),"0x14968c@0.12"));}}
- for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=Math.max(1,xx-x);for(let j=0;j<steps;j+=2){const py=Math.round(y+(yy-y)*j/steps);f.push(box(x+j-2,py-3,7,7,"0x00e5ff@0.16"),box(x+j-1,py-1,4,4,"0x5ef2ff@0.32"),box(x+j,py,2,2,"0xc8ffff@0.92"));}}
- for(const [x,y] of pts.slice(1))f.push(box(x-4,y-4,9,9,"0x00e5ff@0.24",4),box(x-2,y-2,5,5,"0xe8ffff",2));
- f.push(box(364,418,278,1,"0x2f4d84@0.85"),box(454,430,1,138,"0x2f4d84@0.75"),box(556,430,1,138,"0x2f4d84@0.75"));
- const bars=[22,34,28,46,58,42,68,78,54,84,96,74,106,118,88,112];
- for(let i=0;i<bars.length;i++){const x=682+i*16,h=bars[i];f.push(box(x,400-h,11,h,"0x8b28ff@0.82"),box(x+2,400-h,7,h,"0xc24dff@0.55"),box(x,400-h,11,2,"0xf0b8ff@0.85"));}
- f.push(box(682,402,260,2,"0x5a3b96@0.75"));
- f.push(box(686,428,252,64,"0x8b20ff@0.35",24),box(688,430,248,60,"0x2a145c@0.94",22),box(692,432,240,2,"0xd87aff@0.45",1));
- f.push(box(990,328,200,28,"0x17254d@0.95",12),box(992,330,196,24,"0x0a1229@0.95",10));
- f.push(box(990,404,258,1,"0x2f4d84@0.85"));
- f.push(box(990,430,258,62,"0x7b2cbf@0.42",24),box(992,432,254,58,"0x261357@0.94",22),box(996,434,246,2,"0xc084fc@0.45",1));
- panelGlow(f,14,590,1252,92,"0x2489ff","0x995cff");
- const x0=26,y0=614,widths=[156,270,270,270,270];
- for(let i=1,x=x0+widths[0];i<5;i++,x+=widths[i])f.push(box(x+6,y0,widths[i]-12,13,"0x122147",4));
- for(let row=0;row<3;row++){const y=y0+14+row*16;let x=x0+widths[0];for(let col=0;col<4;col++){f.push(box(x+6,y,widths[col+1]-12,14,"0x070d20",3));x+=widths[col+1];}}
- f.push(box(24,627,1232,1,"0x284378@0.65"),box(24,643,1232,1,"0x284378@0.65"),box(24,659,1232,1,"0x284378@0.65"));
- f.push(box(0,686,W,34,"0x030610@0.98"),box(0,685,W,1,"0x27a9ff@0.35"));
- return f.join(",");
-}
 function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
  const f=[],live=(key,fallback)=>lastValues.get(key)||fallback||" ";
@@ -69,7 +37,7 @@ function buildFilter(){
  add("profileName",192,119,23,"#ffffff",180,true);
  add("verifiedLucan",340,122,15,"#38b6ff",22,true);
  add("profileHandle",192,151,13,"#b8c9f0",180,false);
- for(let i=0;i<8;i++)add("descriptionLine"+(i+1),192,174+i*13,10,"#d4def5",178,false);
+ for(let i=0;i<8;i++)add("descriptionLine"+(i+1),192,172+i*10,10,"#d4def5",178,false);
  add("roadBadge",194,250,12,"#ffffff",130,true,"center");
  add("mineName",111,416,19,"#ffffff",180,true);
  add("verifiedMine",286,419,14,"#38b6ff",22,true);
@@ -118,17 +86,15 @@ function writeData(data){
  const progressValue=String(data.progressPercent??sample.progressPercent);if(lastProgressValue!==progressValue){filterCache=null;lastProgressValue=progressValue;}
  for(const key of fields){let raw=data[key]??sample[key]??" ";if(key==="live"||key==="connected"||key==="providerStatus")raw=String(raw).replace(/^[●■▪•\s]+/,"");if(key==="gainPerSecond"&&Number.isFinite(Number(String(raw).replace(/^\+/,""))))raw=(String(raw).trim().startsWith("+")?"+":"")+Number(String(raw).replace(/^\+/,"")).toFixed(2);const sanitized=String(raw).replace(/[\r\n]/g," ").slice(0,160),value=sanitized.trim().length?sanitized:" ",file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file)&&fs.statSync(file).size>0)continue;const tmp=file+"."+process.pid+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value,"utf8");fs.renameSync(tmp,file);lastValues.set(key,value);}
 }
-function parseArgs(argv){const out={seconds:60,output:"",dataFile:"",lucanAvatar:"",mineAvatar:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";else if(argv[i]==="--lucan-avatar")out.lucanAvatar=argv[++i]||"";else if(argv[i]==="--mine-avatar")out.mineAvatar=argv[++i]||"";}return out;}
+function parseArgs(argv){const out={seconds:60,output:"",dataFile:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";}return out;}
 async function run(){
  const args=parseArgs(process.argv.slice(2));let data={...sample};
  if(args.dataFile){try{data={...data,...JSON.parse(fs.readFileSync(args.dataFile,"utf8"))};}catch(e){throw Error("Cannot read --data-file: "+e.message);}}
  writeData(data);let dataTimer=null;
  if(args.dataFile)dataTimer=setInterval(()=>{try{data={...data,...JSON.parse(fs.readFileSync(args.dataFile,"utf8"))};writeData(data);}catch(e){console.error("[FFMPEG-NATIVE] data update: "+e.message);}},250);
  const bg=ensureBackground(),output=args.output?path.resolve(args.output):"NUL",isNull=!args.output;
- const argsFF=["-hide_banner","-loglevel","error","-loop","1","-framerate",String(FPS),"-i",bg,"-loop","1","-framerate",String(FPS),"-i",MASK_FILE,"-f","lavfi","-i","color=c=black@0.0:s="+W+"x"+H+":r="+FPS+",format=rgba"],chain=[];let nextInput=3;
- for(const [file,label,size,radius,x,y] of [[args.lucanAvatar,"lucan",156,78,15,104],[args.mineAvatar,"mine",68,34,75,337]]){if(!file||!fs.existsSync(file))continue;argsFF.push("-loop","1","-framerate",String(FPS),"-i",file);const input=nextInput++;chain.push("["+input+":v]scale="+size+":"+size+":force_original_aspect_ratio=increase,crop="+size+":"+size+",format=yuva444p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),"+(radius*radius)+"),255,0)',format=rgba["+label+"]");}
- let base="[0:v]";for(const label of ["lucan","mine"]){if(chain.some(s=>s.endsWith("["+label+"]"))){const out="base"+(label==="lucan"?"1":"2");chain.push(base+"["+label+"]overlay="+(label==="lucan"?"23:111":"74:436")+"["+out+"]");base="["+out+"]";}}
- chain.push("[2:v]"+buildFilter()+"[paint]","[paint][1:v]alphamerge[masked]",base+"[masked]overlay=0:0[vout]");argsFF.push("-filter_complex",chain.join(";"),"-map","[vout]","-t",String(args.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats");
+ const argsFF=["-hide_banner","-loglevel","error","-loop","1","-framerate",String(FPS),"-i",bg,"-loop","1","-framerate",String(FPS),"-i",MASK_FILE,"-f","lavfi","-i","color=c=black@0.0:s="+W+"x"+H+":r="+FPS+",format=rgba"],chain=[];
+ chain.push("[2:v]"+buildFilter()+"[paint]","[paint][1:v]alphamerge[masked]","[0:v][masked]overlay=0:0[vout]");argsFF.push("-filter_complex",chain.join(";"),"-map","[vout]","-t",String(args.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats");
  if(isNull)argsFF.push("-f","null","-");else argsFF.push("-y",output);
  console.log("[FFMPEG-NATIVE] Cached background + dynamic FFmpeg overlays | "+W+"x"+H+" @ "+FPS+" FPS | "+args.seconds+"s");
  const start=performance.now(),samples=[];let frames=0,dupFrames=0,dropFrames=0,stderr="";
@@ -143,4 +109,4 @@ async function run(){
  console.log(JSON.stringify(result,null,2));if(code!==0)process.exitCode=1;
 }
 if(require.main===module)run().catch(e=>{console.error("[FFMPEG-NATIVE] "+e.stack);process.exitCode=1;});
-module.exports={buildFilter,backgroundFilter,ensureBackground,writeData,run,BG_FILE};
+module.exports={buildFilter,ensureBackground,writeData,run,BG_FILE};
