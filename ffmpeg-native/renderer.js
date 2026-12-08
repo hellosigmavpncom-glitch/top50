@@ -41,30 +41,30 @@ function buildFilter(){
  // LUCAN PROFILE CARD
  ico("crown",166,88,29,"#36baff",40);add("profileName",166,116,22,"#ffffff",126,true);ico("verifiedLucan",286,144,25,"#168cff",29);
  add("profileHandle",166,174,13,"#d8e5ff",158,false);
- for(let i=1;i<=5;i++)add("descriptionLine"+i,166,195+(i-1)*14,13,"#ffffff",158,true);
- add("roadBadge",166,265,12,"#ffffff",158,true,"center");
+ for(let i=1;i<=6;i++)add("descriptionLine"+i,166,195+(i-1)*12,13,"#ffffff",158,true);
+ add("roadBadge",166,273,12,"#ffffff",158,true,"center");
  // MY CHANNEL HEADER + CARD
  ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
- add("mineName",170,344,22,"#ffffff",118,true);ico("verifiedMine",286,346,20,"#168cff",24);add("mineHandle",170,374,14,"#d8e5ff",140,false);
+ add("mineName",116,350,22,"#ffffff",164,true);ico("verifiedMine",282,350,24,"#168cff",30);add("mineHandle",116,380,14,"#d8e5ff",164,false);
  const channelCols=[{x:23,w:98,label:"channelSubscribersLabel",est:"mineSubscribers",api:"mineApiSubscribers"},{x:128,w:98,label:"channelViewsLabel",est:"mineViews",api:"mineApiViews"},{x:232,w:98,label:"channelVideosLabel",est:"mineVideos",api:"mineApiVideos"}];
- for(const c of channelCols){add(c.label,c.x,405,13,"#dce7ff",c.w,true,"center");}
- add("channelEstLabel",22,431,12,"#aabce8",35,true);add("channelApiLabel",22,461,12,"#aabce8",35,true);
- for(const c of channelCols){add(c.est,c.x+30,428,16,"#ffffff",66,true,"center");add(c.api,c.x+30,458,16,"#ffffff",66,true,"center");}
+ for(const c of channelCols){add(c.label,c.x,418,12,"#dce7ff",c.w,true,"center");}
+ add("channelEstLabel",22,444,11,"#aabce8",35,true);add("channelApiLabel",22,469,11,"#aabce8",35,true);
+ for(const c of channelCols){add(c.est,c.x+30,441,15,"#ffffff",66,true,"center");add(c.api,c.x+30,466,15,"#ffffff",66,true,"center");}
  f.push("drawbox=x=122:y=400:w=1:h=75:color=0x29416e@0.9:t=1","drawbox=x=226:y=400:w=1:h=75:color=0x29416e@0.9:t=1");
  // MAIN SUBSCRIBER PANEL
  ico("trendIcon",365,91,35,"#18dfff",42);add("mainLabel",408,96,16,"#eaf3ff",264,true);add("mainSubLabel",408,117,14,"#eaf3ff",264,true);
  add("lucanSubscribers",365,183,51,"#ffffff",298,true,"center");
  const pts=[[370,370],[405,358],[440,345],[475,330],[510,319],[545,305],[580,289],[615,275],[651,265]];
- for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=xx-x;for(let j=0;j<steps;j+=5){const py="("+y+(yy-y)*j/steps+"+2.2*sin(t*1.7+"+(i*.73+j*.055).toFixed(3)+"))";f.push("drawbox=x="+(x+j)+":y="+py+":w=5:h=3:color=0x20e5cf@0.92:t=fill");}}
+ for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=xx-x;for(let j=0;j<steps;j+=5){const py="("+y+(yy-y)*j/steps+"+3.2*sin(t*1.7+"+(i*.73+j*.055).toFixed(3)+"))";f.push("drawbox=x="+(x+j-2)+":y=("+py+"-2):w=9:h=7:color=0x20e5cf@0.18:t=fill","drawbox=x="+(x+j)+":y="+py+":w=5:h=4:color=0x20e5cf@0.98:t=fill");}}
  for(let i=0;i<pts.length;i++){const [x,y]=pts[i],py="("+y+"+2.2*sin(t*1.7+"+(i*.73).toFixed(3)+"))";f.push("drawbox=x="+(x-3)+":y="+py+":w=6:h=6:color=0xc8ffff@0.98:t=fill");}
  f.push("drawbox=x=365:y=376:w=294:h=1:color=0x34517f@0.9:t=1","drawbox=x=464:y=393:w=1:h=61:color=0x29416e@0.9:t=1","drawbox=x=560:y=393:w=1:h=61:color=0x29416e@0.9:t=1");
- add("estimateLabel",367,393,12,"#dce7ff",94,true,"center");add("hourlyLabel",467,393,12,"#dce7ff",90,true,"center");add("dailyLabel",563,393,12,"#dce7ff",90,true,"center");
+ add("estimateLabel",367,393,10,"#dce7ff",94,true,"center");add("hourlyLabel",467,393,10,"#dce7ff",90,true,"center");add("dailyLabel",563,393,10,"#dce7ff",90,true,"center");
  add("estimate",367,420,19,"#25e5c0",94,true,"center");add("hourly",467,420,19,"#25e5c0",90,true,"center");add("daily",563,420,19,"#25e5c0",90,true,"center");
  // GAIN PER SECOND PANEL: chart is confined to y=275..380.
  ico("bolt",713,90,39,"#16dfff",44);add("gainLabel",757,103,16,"#eaf3ff",207,true);
  add("gainPerSecond",700,174,66,"#ffffff",264,true,"center");
- const bars=[25,37,31,48,61,46,70,82,59,88,99,78,108,112,91,104];
- for(let i=0;i<bars.length;i++){const x=704+i*15,phase=(i*.61).toFixed(3),height="("+bars[i]+"+3*sin(t*2.1+"+phase+"))",top="(380-"+height+")";f.push("drawbox=x="+(x-2)+":y=("+top+"-2):w=12:h=("+height+"+4):color=0xb026ff@0.10:t=fill","drawbox=x="+x+":y="+top+":w=8:h=("+height+"*0.30):color=0xff36d5@0.96:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.30)):w=8:h=("+height+"*0.30):color=0xd12cff@0.96:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.60)):w=8:h=("+height+"*0.40):color=0x8237ff@0.96:t=fill");}
+ const bars=[32,48,40,62,76,58,86,99,72,108,121,96,130,136,110,126];
+ for(let i=0;i<bars.length;i++){const x=704+i*15,phase=(i*.61).toFixed(3),height="("+bars[i]+"+5*sin(t*2.1+"+phase+"))",top="(380-"+height+")";f.push("drawbox=x="+(x-4)+":y=("+top+"-4):w=16:h=("+height+"+8):color=0xb026ff@0.20:t=fill","drawbox=x="+x+":y="+top+":w=8:h=("+height+"*0.30):color=0xff36d5@0.96:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.30)):w=8:h=("+height+"*0.30):color=0xd12cff@0.96:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.60)):w=8:h=("+height+"*0.40):color=0x8237ff@0.96:t=fill");}
  f.push("drawbox=x=700:y=383:w=264:h=1:color=0x3c3975@0.9:t=1","drawbox=x=708:y=399:w=248:h=62:color=0x9b20ff@0.20:t=fill","drawbox=x=712:y=403:w=240:h=52:color=0x9b20ff@0.26:t=fill","drawbox=x=715:y=405:w=234:h=48:color=0x260b58@0.98:t=fill","drawbox=x=715:y=405:w=234:h=48:color=0x8b22ff@0.98:t=3","drawbox=x=718:y=408:w=228:h=2:color=0xe45cff@0.85:t=fill");
  ico("pulseIcon",738,412,31,"#d27cff",42);add("liveAverageLabel",786,420,17,"#f5d8ff",155,true);
  // REMAINING PANEL
