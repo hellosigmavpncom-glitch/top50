@@ -54,10 +54,10 @@ function attach(app,controlAuth,getData,getStreamStatus){
    const filter=renderer.buildFilter(),background=renderer.ensureBackground();
    const [avatar1,avatar2]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);
    const args=["-hide_banner","-loglevel","error","-i",background],chain=[];
-   if(avatar1){args.push("-i",avatar1);chain.push("[1:v]scale=160:160:force_original_aspect_ratio=increase,crop=160:160,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),6400),255,0)'[a1]");}
-   if(avatar2){args.push("-i",avatar2);chain.push("["+(avatar1?2:1)+":v]scale=80:80:force_original_aspect_ratio=increase,crop=80:80,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),1600),255,0)'[a2]");}
-   if(avatar1){chain.push("[0:v][a1]overlay=20:105[tmp1]");}
-   if(avatar2){chain.push((avatar1?"[tmp1]":"[0:v]")+"[a2]overlay=119:345[base]");}
+   if(avatar1){args.push("-i",avatar1);chain.push("[1:v]scale=150:150:force_original_aspect_ratio=increase,crop=150:150,format=yuva444p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),5329),255,0)',format=rgba[a1]");}
+   if(avatar2){args.push("-i",avatar2);chain.push("["+(avatar1?2:1)+":v]scale=76:76:force_original_aspect_ratio=increase,crop=76:76,format=yuva444p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),1296),255,0)',format=rgba[a2]");}
+   if(avatar1){chain.push("[0:v][a1]overlay=45:108[tmp1]");}
+   if(avatar2){chain.push((avatar1?"[tmp1]":"[0:v]")+"[a2]overlay=104:350[base]");}
    if(chain.length){chain.push((avatar2?"[base]":"[tmp1]")+filter+"[vout]");args.push("-filter_complex",chain.join(";"),"-map","[vout]");}
    else args.push("-vf",filter);
    args.push("-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1");
