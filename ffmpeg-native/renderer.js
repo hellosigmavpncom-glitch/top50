@@ -33,6 +33,8 @@ function backgroundFilter(){
  for(let row=0;row<5;row++){const y=y0+21+row*21;let x=x0+widths[0];for(let col=0;col<4;col++){f.push(box(x+5,y,widths[col+1]-10,19,"0x070c1b","1"));x+=widths[col+1];}}
  f.push(box(24,550,1240,1,"0x344a80@0.8"),box(24,571,1240,1,"0x26386c@0.55"),box(24,592,1240,1,"0x26386c@0.55"),box(24,613,1240,1,"0x26386c@0.55"),box(24,634,1240,1,"0x26386c@0.55"),box(24,655,1240,1,"0x26386c@0.55"));
  f.push(box(195,323,145,2,"0x9b55ff@0.95"),box(53,436,268,1,"0x34466e"),box(53,463,268,1,"0x34466e"));
+ // Soft chart grid and a faint baseline restore the original dashboard's plotted-data feel.
+ for(const gy of [324,344,364,384,404])f.push(box(360,gy,306,1,"0x5574a8@0.17"));
  // Exact chart region geometry from render.js: trend plot and rate bars.
  const pts=[[360,405],[397,395],[434,382],[471,369],[508,357],[545,345],[582,333],[619,320],[656,307]];
  for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1];const steps=Math.max(1,xx-x);for(let j=0;j<steps;j+=2)f.push(box(x+j,Math.round(y+(yy-y)*j/steps),2,2,"0x00eaff@0.9"));}
@@ -53,6 +55,9 @@ function buildFilter(){
  if(pw)f.push(box(1001,298,pw,18,"0x8b20ff",9),box(1001,298,Math.round(pw*.58),18,"0x00bfff@0.98",9));
  // Header coordinates and typography follow render.js base layer.
  f.push(text("youtubeMark",22,17,22,"#ffffff",34),text("heading",75,16,29,"#f5f7ff",900),text("live",1192,18,20,"#ff4267",70));
+ // Neon circular avatar rings are drawn after the circular portrait overlays.
+ f.push("drawtext=fontfile='"+esc(boldFont)+"':text='◯':x=3:y=92:fontsize=160:fontcolor=#27a9ff@0.96:borderw=1.1:bordercolor=0x8b36ff@0.78:shadowcolor=0x27a9ff@0.7:shadowx=0:shadowy=0");
+ f.push("drawtext=fontfile='"+esc(boldFont)+"':text='◯':x=66:y=328:fontsize=76:fontcolor=#27a9ff@0.96:borderw=0.8:bordercolor=0x8b36ff@0.72:shadowcolor=0x27a9ff@0.65:shadowx=0:shadowy=0");
  // Lucan profile: circular portrait at 15,104,156x156; text starts at x=186.
  f.push(text("profileName",186,118,20,"#f5f7ff",119),text("verifiedLucan",310,118,14,"#00bfff",20),text("profileHandle",186,173,13,"#c4d2f3",138,false),text("descriptionLine1",186,202,11,"#e4ebff",136,false),text("descriptionLine2",186,216,11,"#e4ebff",136,false),text("descriptionLine3",186,230,11,"#e4ebff",136,false),text("roadBadge",220,263,11,"#ffffff",100,true,"center"));
  // Actual MY CHANNEL crown is drawn as geometric FFmpeg boxes, not a missing font glyph.
