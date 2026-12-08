@@ -41,6 +41,7 @@ function dashboardData(snapshot){
   freeEstViews:fmt(lf.estimatedViews),freeApiViews:fmt(lf.viewCount),
   sourceEstVideos:fmt(ls.estVideos),sourceApiVideos:fmt(ls.apiVideos),
   freeEstVideos:fmt(lf.estimatedVideos),freeApiVideos:fmt(lf.videoCount),
+  sourceEstHourly:fmt(ls.hourly),sourceApiHourly:"",freeEstHourly:fmt(lf.hourly),freeApiHourly:"",sourceEstDaily:fmt(ls.daily),sourceApiDaily:"",freeEstDaily:fmt(lf.daily),freeApiDaily:"",
   updated:"UPDATED "+new Date().toLocaleTimeString("en-US"),growth:(Number.isFinite(Number(ls.hourly))?Number(ls.hourly)/3600:1.25).toFixed(3)+" / sec",
   connected:"● CONNECTED",youtubeMark:"▶",verifiedLucan:"✓",verifiedMine:"✓",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"◴",providerStatus:"● LIVE · BOTH PROVIDERS",estimateLabel:"LINEAR ESTIMATE",perMinute:(Number.isFinite(Number(ls.hourly))?Math.round(Number(ls.hourly)/60):75).toLocaleString("en-US")+"/min",perHour:fmt(ls.hourly)+"/hour",perDay:fmt(ls.daily)+"/day"
  };
@@ -54,10 +55,10 @@ function attach(app,controlAuth,getData,getStreamStatus){
    const filter=renderer.buildFilter(),background=renderer.ensureBackground();
    const [avatar1,avatar2]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);
    const args=["-hide_banner","-loglevel","error","-i",background],chain=[];
-   if(avatar1){args.push("-i",avatar1);chain.push("[1:v]scale=150:150:force_original_aspect_ratio=increase,crop=150:150,format=yuva444p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),5329),255,0)',format=rgba[a1]");}
-   if(avatar2){args.push("-i",avatar2);chain.push("["+(avatar1?2:1)+":v]scale=76:76:force_original_aspect_ratio=increase,crop=76:76,format=yuva444p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),1296),255,0)',format=rgba[a2]");}
-   if(avatar1){chain.push("[0:v][a1]overlay=45:108[tmp1]");}
-   if(avatar2){chain.push((avatar1?"[tmp1]":"[0:v]")+"[a2]overlay=104:350[base]");}
+   if(avatar1){args.push("-i",avatar1);chain.push("[1:v]scale=156:156:force_original_aspect_ratio=increase,crop=156:156,format=yuva444p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),6084),255,0)',format=rgba[a1]");}
+   if(avatar2){args.push("-i",avatar2);chain.push("["+(avatar1?2:1)+":v]scale=68:68:force_original_aspect_ratio=increase,crop=68:68,format=yuva444p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),1156),255,0)',format=rgba[a2]");}
+   if(avatar1){chain.push("[0:v][a1]overlay=15:104[tmp1]");}
+   if(avatar2){chain.push((avatar1?"[tmp1]":"[0:v]")+"[a2]overlay=75:337[base]");}
    if(chain.length){chain.push((avatar2?"[base]":"[tmp1]")+filter+"[vout]");args.push("-filter_complex",chain.join(";"),"-map","[vout]");}
    else args.push("-vf",filter);
    args.push("-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1");
