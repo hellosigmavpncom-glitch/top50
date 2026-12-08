@@ -18,9 +18,9 @@ async function cacheAvatar(url,key){
 function englishDescription(channel){return String(channel?.descriptionEnglish||channel?.englishDescription||channel?.descriptionEn||channel?.descriptionOriginal||channel?.description||"").trim()||"Channel description unavailable";}
 function wrapDescription(value){
  const words=String(value||"").trim().split(/\s+/).filter(Boolean),lines=[];let line="";
- for(const word of words){const next=(line?line+" ":"")+word;if(next.length>19&&line){lines.push(line);line=word;}else line=next;}
+ for(const word of words){const next=(line?line+" ":"")+word;if(next.length>14&&line){lines.push(line);line=word;}else line=next;}
  if(line)lines.push(line);
- if(lines.length>3){lines.length=3;let last=lines[2];while(last.length>2&&last.length+1>19)last=last.slice(0,-1);lines[2]=last.replace(/[.,;: -]+$/g,"")+"…";}
+ if(lines.length>3){lines.length=3;let last=lines[2];while(last.length>13)last=last.slice(0,-1);lines[2]=last.replace(/[.,;: -]+$/g,"")+"…";}
  while(lines.length<3)lines.push("");
  return lines;
 }
