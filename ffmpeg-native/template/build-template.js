@@ -18,6 +18,7 @@ if(!source||!fs.existsSync(source)){console.error("Usage: node ffmpeg-native/tem
 fs.mkdirSync(outDir,{recursive:true});
 const template=path.join(outDir,"dashboard-template.png");
 const maskFile=path.join(outDir,"dashboard-mask.png");
+const cleanMaskFile=path.join(outDir,"dashboard-clean-mask.png");
 const cleanTemplate=path.join(outDir,"dashboard-clean-template.png");
 const reportFile=path.join(outDir,"dashboard-ocr-report.json");
 function run(argv,label){const r=spawnSync(ffmpeg,argv,{encoding:"utf8",maxBuffer:4*1024*1024});if(r.error||r.status!==0)throw Error(label+": "+(r.stderr||r.error?.message||"FFmpeg failed"));}
@@ -29,22 +30,24 @@ async function main(){
  const worker=await createWorker("eng");
  let words=[];
  try{await worker.setParameters({tessedit_pageseg_mode:"11"});const result=await worker.recognize(template);words=(result.data.words||[]).filter(w=>w.text&&w.confidence>=30&&w.bbox&&w.bbox.x1>w.bbox.x0&&w.bbox.y1>w.bbox.y0);}finally{await worker.terminate();}
- const maskPixels=new Uint8Array(width*height),report={schema:"dashboard-ocr-inpainting-v1",source,width,height,ocrEngine:"Tesseract.js eng sparse-text",inpainting:"OpenCV Telea",regions:[],detectedWords:words.length};
- function markRect(x0,y0,x1,y1){x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(width,Math.ceil(x1));y1=Math.min(height,Math.ceil(y1));for(let y=y0;y<y1;y++)maskPixels.fill(255,y*width+x0,y*width+x1);}
+ const maskPixels=new Uint8Array(width*height),overlayMaskPixels=new Uint8Array(width*height),report={schema:"dashboard-ocr-inpainting-v1",source,width,height,ocrEngine:"Tesseract.js eng sparse-text",inpainting:"OpenCV Telea",regions:[],detectedWords:words.length};
+ function markRect(target,x0,y0,x1,y1){x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(width,Math.ceil(x1));y1=Math.min(height,Math.ceil(y1));for(let y=y0;y<y1;y++)target.fill(255,y*width+x0,y*width+x1);}
  for(const region of spec.regions){
-  if(region.mode==="graphics"){markRect(region.x,region.y,region.x+region.width,region.y+region.height);report.regions.push({id:region.id,mode:"graphics",maskedPixels:region.width*region.height});continue;}
-  const found=words.filter(w=>insideRegion(w,region));for(const word of found){const b=word.bbox,pad=3;markRect(b.x0-pad,b.y0-pad,b.x1+pad,b.y1+pad);}
+  markRect(overlayMaskPixels,region.x,region.y,region.x+region.width,region.y+region.height);
+  if(region.mode==="graphics"){markRect(maskPixels,region.x,region.y,region.x+region.width,region.y+region.height);report.regions.push({id:region.id,mode:"graphics",maskedPixels:region.width*region.height});continue;}
+  const found=words.filter(w=>insideRegion(w,region));for(const word of found){const b=word.bbox,pad=3;markRect(maskPixels,b.x0-pad,b.y0-pad,b.x1+pad,b.y1+pad);}
   report.regions.push({id:region.id,mode:"ocr-text",words:found.map(w=>({text:w.text,confidence:Number(w.confidence.toFixed(1)),bbox:w.bbox})),wordCount:found.length});
  }
  const totalMasked=maskPixels.reduce((n,v)=>n+(v?1:0),0);if(!totalMasked)throw Error("No dynamic pixels were detected; refusing to produce a clean template.");
- const maskCanvas=new Canvas(width,height),maskCtx=maskCanvas.getContext("2d"),maskImage=maskCtx.createImageData(width,height);for(let i=0;i<maskPixels.length;i++){const v=maskPixels[i],p=i*4;maskImage.data[p]=v;maskImage.data[p+1]=v;maskImage.data[p+2]=v;maskImage.data[p+3]=255;}maskCtx.putImageData(maskImage,0,0);fs.writeFileSync(maskFile,await maskCanvas.toBuffer("png"));
+ async function writeMask(pixels,file){const c=new Canvas(width,height),cctx=c.getContext("2d"),im=cctx.createImageData(width,height);for(let i=0;i<pixels.length;i++){const v=pixels[i],p=i*4;im.data[p]=v;im.data[p+1]=v;im.data[p+2]=v;im.data[p+3]=255;}cctx.putImageData(im,0,0);fs.writeFileSync(file,await c.toBuffer("png"));}
+ await writeMask(overlayMaskPixels,maskFile);await writeMask(maskPixels,cleanMaskFile);
  const cv=await getOpenCV();let rgba=null,rgb=null,mask=null,repaired=null,repairedRgba=null;
  try{
   rgba=cv.matFromImageData(image);rgb=new cv.Mat();mask=new cv.Mat(height,width,cv.CV_8UC1);mask.data.set(maskPixels);repaired=new cv.Mat();repairedRgba=new cv.Mat();
   cv.cvtColor(rgba,rgb,cv.COLOR_RGBA2RGB);cv.inpaint(rgb,mask,repaired,3,cv.INPAINT_TELEA);cv.cvtColor(repaired,repairedRgba,cv.COLOR_RGB2RGBA);
   image.data.set(repairedRgba.data);ctx.putImageData(image,0,0);fs.writeFileSync(cleanTemplate,await canvas.toBuffer("png"));
  }finally{for(const mat of [rgba,rgb,mask,repaired,repairedRgba])if(mat)mat.delete();}
- report.maskedPixels=totalMasked;report.maskedPercent=Number((totalMasked/(width*height)*100).toFixed(2));report.cleanTemplate=cleanTemplate;report.mask=maskFile;fs.writeFileSync(reportFile,JSON.stringify(report,null,2));
- console.log(JSON.stringify({ok:true,template,mask:maskFile,cleanTemplate,report:reportFile,width,height,regions:spec.regions.length,detectedWords:words.length,maskedPixels:totalMasked,maskedPercent:report.maskedPercent,cleaning:"Tesseract word boxes + explicit chart masks + OpenCV Telea inpainting"},null,2));
+ report.maskedPixels=totalMasked;report.overlayMask=maskFile;report.cleanMask=cleanMaskFile;report.maskedPercent=Number((totalMasked/(width*height)*100).toFixed(2));report.cleanTemplate=cleanTemplate;report.mask=maskFile;fs.writeFileSync(reportFile,JSON.stringify(report,null,2));
+ console.log(JSON.stringify({ok:true,template,overlayMask:maskFile,cleanMask:cleanMaskFile,cleanTemplate,report:reportFile,width,height,regions:spec.regions.length,detectedWords:words.length,maskedPixels:totalMasked,maskedPercent:report.maskedPercent,cleaning:"Tesseract word boxes + explicit chart masks + OpenCV Telea inpainting"},null,2));
 }
 main().catch(e=>{console.error("[TEMPLATE] OCR/inpainting failed: "+(e.stack||e));process.exit(1);});
