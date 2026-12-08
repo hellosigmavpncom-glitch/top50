@@ -120,7 +120,7 @@ function composeBackground(lucanAvatar,mineAvatar){
  avatars.forEach((a,i)=>{
   args.push("-i",a.file);
   const radius=(a.size-1)/2,center=(a.size-1)/2,inner=radius-3.5,outer=radius-0.2,d="sqrt(pow(X-"+center+",2)+pow(Y-"+center+",2))",t="(X/"+(a.size-1)+")",mix=(from,to)=>"("+from+"+("+to+"-"+from+")*"+t+")";
-  parts.push("["+(i+1)+":v]scale="+a.size+":"+a.size+":force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_int,pad="+a.size+":"+a.size+":(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba,split=2[avatarRaw"+i+"][ringRaw"+i+"]");
+  parts.push("["+(i+1)+":v]format=rgba,scale="+a.size+":"+a.size+":force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_int,pad="+a.size+":"+a.size+":(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba,split=2[avatarRaw"+i+"][ringRaw"+i+"]");
   parts.push("[avatarRaw"+i+"]geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte("+d+","+(inner+0.15)+"),255,0)'[avatar"+i+"]");
   parts.push("[ringRaw"+i+"]geq=r='"+mix(a.start[0],a.end[0])+"':g='"+mix(a.start[1],a.end[1])+"':b='"+mix(a.start[2],a.end[2])+"':a='if(between("+d+","+inner+","+outer+"),245*max(0,min(1,min("+d+"-"+inner+"+0.55,"+outer+"-"+d+"+0.55))),0)'[ring"+i+"]");
   parts.push("[ring"+i+"]split=2[glowRaw"+i+"][ringCore"+i+"]");
