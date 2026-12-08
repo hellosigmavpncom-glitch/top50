@@ -109,24 +109,28 @@ function ensureBackground(){
  backgroundReady=true;return BG_FILE;
 }
 function composeBackground(lucanAvatar,mineAvatar){
- const base=ensureBackground(),avatars=[{file:lucanAvatar,x:12,y:78,size:180,color:[39,190,255]},{file:mineAvatar,x:28,y:346,size:68,color:[190,65,255]}].filter(a=>a.file&&fs.existsSync(a.file));
- if(!avatars.length)return base;
- const signature=crypto.createHash("sha1").update(avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
+ const avatars=[{file:lucanAvatar,x:12,y:78,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:28,y:346,size:68,start:[0,215,255],end:[35,105,255]}].filter(a=>a.file&&fs.existsSync(a.file));
+ const base=ensureBackground();if(!avatars.length)return base;
+ const signature=crypto.createHash("sha1").update("avatar-ring-soft-glow-v2|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0)return out;
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const args=["-hide_banner","-loglevel","error","-i",base],parts=[];let current="[0:v]";
  avatars.forEach((a,i)=>{
   args.push("-i",a.file);
-  const radius=(a.size-1)/2,inner=radius-4,center=(a.size-1)/2;
-  const color=a.color;
-  parts.push("["+(i+1)+":v]scale="+a.size+":"+a.size+":force_original_aspect_ratio=decrease,pad="+a.size+":"+a.size+":(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba,geq=r='if(gte(sqrt(pow(X-"+center+",2)+pow(Y-"+center+",2)),"+inner+"),"+color[0]+",r(X,Y))':g='if(gte(sqrt(pow(X-"+center+",2)+pow(Y-"+center+",2)),"+inner+"),"+color[1]+",g(X,Y))':b='if(gte(sqrt(pow(X-"+center+",2)+pow(Y-"+center+",2)),"+inner+"),"+color[2]+",b(X,Y))':a='if(lte(sqrt(pow(X-"+center+",2)+pow(Y-"+center+",2)),"+radius+"),255,0)'[av"+i+"]");
-  const next="[mix"+i+"]";
-  parts.push(current+"[av"+i+"]overlay="+a.x+":"+a.y+":format=auto"+next);
+  const radius=(a.size-1)/2,center=(a.size-1)/2,inner=radius-3.5,outer=radius-0.2,d="sqrt(pow(X-"+center+",2)+pow(Y-"+center+",2))",t="(X/"+(a.size-1)+")",mix=(from,to)=>"("+from+"+("+to+"-"+from+")*"+t+")";
+  parts.push("["+(i+1)+":v]scale="+a.size+":"+a.size+":force_original_aspect_ratio=decrease,pad="+a.size+":"+a.size+":(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba,split=2[avatarRaw"+i+"][ringRaw"+i+"]");
+  parts.push("[avatarRaw"+i+"]geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte("+d+","+(inner+0.15)+"),255,0)'[avatar"+i+"]");
+  parts.push("[ringRaw"+i+"]geq=r='"+mix(a.start[0],a.end[0])+"':g='"+mix(a.start[1],a.end[1])+"':b='"+mix(a.start[2],a.end[2])+"':a='if(between("+d+","+inner+","+outer+"),245*max(0,min(1,min("+d+"-"+inner+"+0.55,"+outer+"-"+d+"+0.55))),0)'[ring"+i+"]");
+  parts.push("[ring"+i+"]split=2[glowRaw"+i+"][ringCore"+i+"]");
+  parts.push("[glowRaw"+i+"]gblur=sigma=5:steps=2[glow"+i+"]");
+  const glow="[mixGlow"+i+"]",withAvatar="[mixAvatar"+i+"]",next="[mix"+i+"]";
+  parts.push(current+"[glow"+i+"]overlay="+a.x+":"+a.y+":format=auto"+glow);
+  parts.push(glow+"[avatar"+i+"]overlay="+a.x+":"+a.y+":format=auto"+withAvatar);
+  parts.push(withAvatar+"[ringCore"+i+"]overlay="+a.x+":"+a.y+":format=auto"+next);
   current=next;
  });
  parts.push(current+"null[out]");
- const graph=parts.join(";");
- args.push("-filter_complex",graph,"-map","[out]","-frames:v","1","-y",out);
+ args.push("-filter_complex",parts.join(";"),"-map","[out]","-frames:v","1","-y",out);
  const result=spawnSync(FFMPEG,args,{encoding:"utf8",timeout:30000,maxBuffer:4*1024*1024});
  if(result.error||result.status!==0)throw Error("FFmpeg live-avatar composition failed: "+(result.stderr||result.error?.message||"unknown error").slice(-1800));
  if(!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg live-avatar composition returned an empty background");
