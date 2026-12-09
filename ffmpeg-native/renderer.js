@@ -191,15 +191,15 @@ function composeOdometers(base,largeValue){
   if(/[0-9,]/.test(char))items.push({kind:"main",char,x:largeX,y:162,spriteW:cropW,spriteH:87,cropSourceW:comma?44:34,cropX:comma?0:5,cropY:comma?22*96:(10+Number(char))*96,viewportX:largeX,viewportY:162,cellW:cropW,cellH:comma?112:87,commaOffset:comma?22:0,motion:comma?null:getOdometerMotion("lucanSubscribers",largeIndex)});
   largeX+=cropW;largeIndex++;
  }
- const charWidth=(c,size)=>/[0-9]/.test(c)?size*.62:c===","||c==="."||c===":"?size*.28:c===" "?size*.32:c==="%"?size*.78:c==="/"?size*.34:c==="+"?size*.56:/[A-Za-z]/.test(c)?size*.53:size*.38;
+ const charWidth=(c,size,key)=>/[0-9]/.test(c)?size*.62:c===","||c==="."||c===":"?size*.28:c===" "?size*.32:c==="%"?size*.78:c==="/"?size*.34:c==="+"?size*(key==="gainPerSecond"?1.8:.56):/[A-Za-z]/.test(c)?size*.53:size*.38;
  for(const field of ODOMETER_LAYOUT){
   const value=String(lastValues.get(field.key)??sample[field.key]??"");
   prepareOdometerMotion(field.key,value);
   if(!/[0-9]/.test(value))continue;
-  const totalWidth=[...value].reduce((sum,c)=>sum+charWidth(c,field.size),0);
+  const totalWidth=[...value].reduce((sum,c)=>sum+charWidth(c,field.size,field.key),0);
   let x=field.align==="center"?field.x+(field.width-totalWidth)/2:field.x,digitIndex=0;
   for(const char of value){
-   const advance=charWidth(char,field.size);
+   const advance=charWidth(char,field.size,field.key);
    if(/[0-9]/.test(char)||(field.key==="gainPerSecond"&&(char==="+"||char==="-"))||char===","){
     const scale=field.size/51,isSign=char==="+"||char==="-",isComma=char===",",plusBoost=isSign&&char==="+"?2.1:1,spriteW=Math.max(6,Math.round((isSign?44:isComma?44:34)*scale*plusBoost)),spriteH=Math.max(12,Math.round(87*scale*(isSign&&char==="+"?1.35:1))),commaOffset=isComma?Math.round(22*scale):0,cellW=Math.max(spriteW,Math.round(field.size*(isSign?0.56:isComma?0.34:0.62))),cellH=isSign?Math.max(104,Math.round(spriteH+10)):isComma?Math.max(14,Math.round(spriteH+commaOffset+3)):Math.max(14,Math.round(field.size*1.42)),boxX=Math.round(x+(advance-cellW)/2),boxY=Math.round(field.y-2),cropY=isSign?(char==="+"?23:24)*96:isComma?22*96:(10+Number(char))*96;
     items.push({kind:"small",field,char,x:Math.round(x+(advance-spriteW)/2),y:Math.round(field.y-21*scale+(isSign?8:0)),spriteW,spriteH,cropSourceW:isSign||isComma?44:34,cropX:isSign||isComma?0:5,cropY,viewportX:boxX,viewportY:boxY,cellW,cellH,boxX,boxY,color:isSign&&char==="+"?"#25e5c0":field.color,signOffset:isSign?8:0,commaOffset,motion:isSign||isComma?null:getOdometerMotion(field.key,digitIndex)});
