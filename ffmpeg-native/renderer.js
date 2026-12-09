@@ -167,7 +167,7 @@ function ensurePanelBackground(base){
 }
 function ensureOdometerAtlas(){
  stageMemory("odometer-atlas-enter");
- const fontStat=fs.statSync(boldFont),signature=crypto.createHash("sha1").update(boldFont+"|"+fontStat.size+"|"+fontStat.mtimeMs+"|inter-odometer-atlas-v2-cell96").digest("hex").slice(0,16),out=path.join(DATA_DIR,"odometer-digits-"+signature+".png");
+ const fontStat=fs.statSync(boldFont),signature=crypto.createHash("sha1").update(boldFont+"|"+fontStat.size+"|"+fontStat.mtimeMs+"|inter-odometer-atlas-v3-cell96-sign-glyphs").digest("hex").slice(0,16),out=path.join(DATA_DIR,"odometer-digits-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>100)return out;
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const filters=[],cellH=96;
@@ -185,8 +185,8 @@ function composeOdometers(base,largeValue){
  const large=String(largeValue??sample.lucanSubscribers).replace(/[^0-9,]/g,""),largeChars=[...large],largeDigitW=34,largeCommaW=14,largeWidth=largeChars.reduce((sum,c)=>sum+(c===","?largeCommaW:largeDigitW),0);
  let largeX=365+Math.round((298-largeWidth)/2),largeIndex=0;
  for(const char of largeChars){
-  const comma=char===",",cropW=comma?largeCommaW:largeDigitW;
-  if(/[0-9,]/.test(char))items.push({kind:"main",char,x:largeX,y:162,spriteW:cropW,spriteH:87,cropSourceW:comma?44:34,cropX:comma?0:5,cropY:comma?22*96:(10+Number(char))*96,viewportX:largeX,viewportY:162,cellW:cropW,cellH:comma?108:87,commaOffset:comma?17:0,motion:comma?null:getOdometerMotion("lucanSubscribers",largeIndex)});
+  const comma=char===",",cropW=comma?22:largeDigitW;
+  if(/[0-9,]/.test(char))items.push({kind:"main",char,x:largeX,y:162,spriteW:cropW,spriteH:87,cropSourceW:comma?44:34,cropX:comma?0:5,cropY:comma?22*96:(10+Number(char))*96,viewportX:largeX,viewportY:162,cellW:cropW,cellH:comma?112:87,commaOffset:comma?22:0,motion:comma?null:getOdometerMotion("lucanSubscribers",largeIndex)});
   largeX+=cropW;largeIndex++;
  }
  const charWidth=(c,size)=>/[0-9]/.test(c)?size*.62:c===","||c==="."||c===":"?size*.28:c===" "?size*.32:c==="%"?size*.78:c==="/"?size*.34:c==="+"?size*.56:/[A-Za-z]/.test(c)?size*.53:size*.38;
@@ -214,7 +214,7 @@ function composeOdometers(base,largeValue){
   const left=Math.min(...group.map(v=>v.viewportX)),top=Math.min(...group.map(v=>v.viewportY)),right=Math.max(...group.map(v=>v.viewportX+v.cellW)),bottom=Math.max(...group.map(v=>v.viewportY+v.cellH));
   regions.push({key,items:group,x:left,y:top,width:right-left,height:bottom-top});
  }
- const stat=fs.statSync(base),signature=crypto.createHash("sha1").update("ffmpeg-native-regional-odometer-compositor-v5-comma-baseline-sign|"+base+"|"+stat.size+"|"+stat.mtimeMs+"|"+JSON.stringify(items.map(v=>[v.kind,v.field?.key||"",v.char,v.x,v.y,v.spriteW,v.spriteH,v.color||"white",v.boxX??null,v.boxY??null,v.motion||null]))).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-odometers-"+signature+".png");
+ const stat=fs.statSync(base),signature=crypto.createHash("sha1").update("ffmpeg-native-regional-odometer-compositor-v6-comma-size-sign-center|"+base+"|"+stat.size+"|"+stat.mtimeMs+"|"+JSON.stringify(items.map(v=>[v.kind,v.field?.key||"",v.char,v.x,v.y,v.spriteW,v.spriteH,v.color||"white",v.boxX??null,v.boxY??null,v.motion||null]))).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-odometers-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>100)return out;
  const graph=[],spriteOffsetByItem=new Map();let spriteCount=0;for(const item of items){spriteOffsetByItem.set(item,spriteCount);spriteCount+=item.motion?2:1;}const branches=Array.from({length:spriteCount},(_,i)=>"[atlas"+i+"]");
  graph.push("[1:v]split="+spriteCount+branches.join(""));
