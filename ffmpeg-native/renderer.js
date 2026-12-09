@@ -223,10 +223,11 @@ function composeOdometers(base,largeValue){
   const boxes=region.items.filter(v=>v.boxX!==undefined).map(v=>"drawbox=x="+(v.boxX-region.x)+":y="+(v.boxY-region.y)+":w="+v.cellW+":h="+v.cellH+":color=0x050b1d@0.90:t=fill").join(",");
   if(boxes)graph.push("[regionBase"+ri+"]"+boxes+"[regionBoxed"+ri+"]");
   else graph.push("[regionBase"+ri+"]null[regionBoxed"+ri+"]");
-  let current="[regionBoxed"+ri+"]",spriteIndex=0,layerIndex=0;
+  let current="[regionBoxed"+ri+"]",layerIndex=0;
   region.items.forEach(item=>{
+   let itemLayer=0;
    const addDigitLayer=(digit,relativeY)=>{
-    const index=spriteOffsetByItem.get(item)+(item.motion&&layerIndex%2===1?1:0),label="odometerDigit"+index,sourceY=/^[0-9]$/.test(digit)?(10+Number(digit))*53-18:item.cropY;
+    const index=spriteOffsetByItem.get(item)+itemLayer++,label="odometerDigit"+index,sourceY=/^[0-9]$/.test(digit)?(10+Number(digit))*53-18:item.cropY;
     let filters="crop="+(item.kind==="main"?item.spriteW:34)+":87:"+item.cropX+":"+sourceY;
     if(item.kind==="small"){
      const hex=String(item.color||"#ffffff").replace("#",""),r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
