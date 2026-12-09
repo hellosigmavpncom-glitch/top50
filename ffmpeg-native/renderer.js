@@ -40,7 +40,7 @@ const ODOMETER_LAYOUT=[
  {key:"daily",x:563,y:429,size:18,color:"#25e5c0",width:90,align:"center"},
  {key:"gainPerSecond",x:700,y:174,size:66,color:"#ffffff",width:264,align:"center"},
  {key:"remaining",x:990,y:185,size:50,color:"#ffffff",width:270,align:"center"},
- {key:"progressPercent",x:1207,y:286,size:17,color:"#ffffff",width:68,align:"center"},
+ {key:"progressPercent",x:1160,y:286,size:17,color:"#ffffff",width:86,align:"center"},
  {key:"mineSubscribers",x:53,y:441,size:15,color:"#ffffff",width:66,align:"center"},
  {key:"mineViews",x:158,y:441,size:15,color:"#ffffff",width:66,align:"center"},
  {key:"mineVideos",x:262,y:441,size:15,color:"#ffffff",width:66,align:"center"},
