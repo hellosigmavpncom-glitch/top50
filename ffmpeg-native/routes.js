@@ -61,6 +61,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
    return {stage,containerMB:containerMB===null?null:Number(containerMB.toFixed(1)),containerPeakMB:peakMB===null?null:Number(peakMB.toFixed(1)),nodeRSSMB:Number((process.memoryUsage().rss/1048576).toFixed(1)),childPid:child?.pid||null,topProcesses:processes};
   };
   const logMemory=(label)=>{stage=label;const m=readMemory();console.log("[FFMPEG-PREVIEW-MEMORY] "+JSON.stringify({requestId,...m}));};
+  monitor=setInterval(()=>{samples++;const m=readMemory();if(samples%4===0)console.log("[FFMPEG-PREVIEW-MEMORY] "+JSON.stringify({requestId,...m}));},250);
   console.log("[FFMPEG-PREVIEW] "+JSON.stringify({requestId,event:"started",url:q.originalUrl||q.url}));
   try{
    logMemory("before-dashboard-data");
@@ -78,7 +79,6 @@ function attach(app,controlAuth,getData,getStreamStatus){
    child.stdout.on("data",b=>{chunks.push(b);pngBytes+=b.length;});
    child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-5000);});
    logMemory("final-ffmpeg-started");
-   monitor=setInterval(()=>{samples++;const m=readMemory();if(samples%4===0)console.log("[FFMPEG-PREVIEW-MEMORY] "+JSON.stringify({requestId,...m,pngBytes}));},250);
    const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});
    clearInterval(monitor);monitor=null;
    logMemory("final-ffmpeg-exited");
