@@ -59,18 +59,18 @@ const ODOMETER_LAYOUT=[
  {key:"sourceApiVideos",x:458,y:626,size:17,color:"#e9eaff",width:245,align:"left"},
  {key:"freeEstVideos",x:728,y:626,size:17,color:"#25e5c0",width:245,align:"left"},
  {key:"freeApiVideos",x:998,y:626,size:17,color:"#e9eaff",width:245,align:"left"},
- {key:"updated",x:30,y:659,size:25,color:"#f5f7ff",width:195,align:"left"},
-  {key:"growth",x:255,y:661,size:27,color:"#e8a0ff",width:260,align:"left"},
-  {key:"perMinute",x:555,y:650,size:22,color:"#ffffff",width:130,align:"center"},
-  {key:"perHour",x:710,y:650,size:22,color:"#ffffff",width:145,align:"center"},
-  {key:"perDay",x:875,y:650,size:22,color:"#ffffff",width:165,align:"center"}
+ {key:"updated",x:30,y:671,size:25,color:"#f5f7ff",width:195,align:"center"},
+  {key:"growth",x:255,y:671,size:27,color:"#e8a0ff",width:260,align:"center"},
+  {key:"perMinute",x:555,y:651,size:22,color:"#ffffff",width:130,align:"center"},
+  {key:"perHour",x:710,y:651,size:22,color:"#ffffff",width:145,align:"center"},
+  {key:"perDay",x:875,y:651,size:22,color:"#ffffff",width:165,align:"center"}
 ];
 const ODOMETER_KEYS=new Set(ODOMETER_LAYOUT.map(v=>v.key));
 const odometerPreviousValues=new Map(),odometerAnimations=new Map(),ODOMETER_ROLL_MS=650;
 function prepareOdometerMotion(key,value){const current=String(value??""),previous=odometerPreviousValues.get(key);if(previous!==undefined&&previous!==current){for(const animationKey of odometerAnimations.keys())if(animationKey.startsWith(key+":"))odometerAnimations.delete(animationKey);const previousDigits=[...previous].map((char,index)=>/[0-9]/.test(char)?{char,index}:null).filter(Boolean),currentDigits=[...current].map((char,index)=>/[0-9]/.test(char)?{char,index}:null).filter(Boolean),a=Number(previousDigits.map(v=>v.char).join("")),b=Number(currentDigits.map(v=>v.char).join(""));if(Number.isFinite(a)&&Number.isFinite(b)&&a!==b){const direction=b>a?-1:1,started=Date.now(),count=Math.min(previousDigits.length,currentDigits.length);for(let offset=1;offset<=count;offset++){const from=previousDigits[previousDigits.length-offset],to=currentDigits[currentDigits.length-offset];if(from.char!==to.char)odometerAnimations.set(key+":"+to.index,{from:from.char,direction,started});}}}odometerPreviousValues.set(key,current);}
 function getOdometerMotion(key,index){const motion=odometerAnimations.get(key+":"+index);if(!motion)return null;const progress=Math.min(1,(Date.now()-motion.started)/ODOMETER_ROLL_MS);if(progress>=1){odometerAnimations.delete(key+":"+index);return null;}return {from:motion.from,direction:motion.direction,progress:Number(progress.toFixed(3))};}
 function odometerTextFile(key){
- const file=path.join(DATA_DIR,key+".odometer.txt"),value=String(lastValues.get(key)??sample[key]??" "),masked=value.replace(key==="gainPerSecond"?/[0-9,+\-]/g:/[0-9,]/g,String.fromCharCode(0x2007));
+ const file=path.join(DATA_DIR,key+".odometer.txt"),value=String(lastValues.get(key)??sample[key]??" "),figureSpace=String.fromCharCode(0x2007);let masked=value.replace(key==="gainPerSecond"?/[0-9,+\-]/g:/[0-9,]/g,figureSpace);if(key==="gainPerSecond")masked=masked.replace(/\./g,"\u2009");
  if(!fs.existsSync(file)||fs.readFileSync(file,"utf8")!==masked)fs.writeFileSync(file,masked,"utf8");
  return file;
 }
@@ -89,12 +89,12 @@ function buildFilter(){
  ico("liveDot",1136,22,16,"#ff315c",24);add("live",1165,18,27,"#ff315c",100,true);
  // LUCAN PROFILE CARD
  ico("crown",191,87,24,"#36baff",34);add("profileName",192,115,19,"#ffffff",115,true);ico("verifiedLucan",282,140,21,"#168cff",24);
- add("profileHandle",192,171,13,"#d8e5ff",140,false);
- add("descriptionLine1",192,192,10,"#f5efff",140,false);add("descriptionLine2",192,204,10,"#f5efff",140,false);add("descriptionLine3",192,216,10,"#f5efff",140,false);add("descriptionLine4",192,228,10,"#f5efff",140,false);
+ add("profileHandle",192,171,14,"#d8e5ff",140,true);
+ add("descriptionLine1",192,192,12,"#f5efff",140,true);add("descriptionLine2",192,206,12,"#f5efff",140,true);add("descriptionLine3",192,220,12,"#f5efff",140,true);add("descriptionLine4",192,234,12,"#f5efff",140,true);
  f.push("drawbox=x=187:y=243:w=132:h=35:color=0x7d2cff@0.28:t=fill","drawbox=x=190:y=245:w=126:h=31:color=0xb45cff@0.98:t=2","drawbox=x=193:y=248:w=120:h=25:color=0x160b27@0.99:t=fill","drawbox=x=196:y=249:w=114:h=2:color=0xe0a0ff@0.95:t=fill","drawbox=x=196:y=270:w=114:h=2:color=0x7d35ff@0.98:t=fill");ico("roadIcon",198,250,17,"#a000ff",22);add("roadBadge",222,252,15,"#ffffff",91,true,"center");
  // MY CHANNEL HEADER + CARD
  f.push("drawbox=x=8:y=272:w=15:h=26:color=0xff174d@0.52:t=fill","drawbox=x=12:y=260:w=12:h=35:color=0xff315c@0.92:t=fill","drawbox=x=14:y=267:w=9:h=27:color=0xff6a1b@0.99:t=fill","drawbox=x=16:y=274:w=6:h=19:color=0xffb52b@0.99:t=fill","drawbox=x=18:y=281:w=4:h=11:color=0xffffc2@0.99:t=fill","drawbox=x=24:y=256:w=17:h=40:color=0xff174d@0.58:t=fill","drawbox=x=28:y=250:w=13:h=44:color=0xff315c@0.94:t=fill","drawbox=x=30:y=258:w=10:h=36:color=0xff6a1b@0.99:t=fill","drawbox=x=32:y=267:w=7:h=26:color=0xffb52b@0.99:t=fill","drawbox=x=34:y=277:w=4:h=15:color=0xffffc2@0.99:t=fill","drawbox=x=41:y=266:w=15:h=30:color=0xff174d@0.52:t=fill","drawbox=x=44:y=260:w=11:h=35:color=0xff315c@0.92:t=fill","drawbox=x=46:y=268:w=8:h=26:color=0xff6a1b@0.99:t=fill","drawbox=x=48:y=277:w=5:h=15:color=0xffffc2@0.99:t=fill");ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
- add("mineName",128,350,22,"#ffffff",150,true);ico("verifiedMine",282,350,24,"#168cff",30);add("mineHandle",128,380,14,"#d8e5ff",150,false);
+ add("mineName",128,350,22,"#ffffff",150,true);ico("verifiedMine",282,350,24,"#168cff",30);add("mineHandle",128,380,15,"#d8e5ff",150,true);
  const channelCols=[{x:23,w:98,label:"channelSubscribersLabel",est:"mineSubscribers",api:"mineApiSubscribers"},{x:128,w:98,label:"channelViewsLabel",est:"mineViews",api:"mineApiViews"},{x:232,w:98,label:"channelVideosLabel",est:"mineVideos",api:"mineApiVideos"}];
  for(const c of channelCols){add(c.label,c.x,418,12,"#dce7ff",c.w,true,"center");}
  add("channelEstLabel",22,444,11,"#aabce8",35,true);add("channelApiLabel",22,469,11,"#aabce8",35,true);
@@ -136,11 +136,11 @@ function buildFilter(){
  const keys=[["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers"],["sourceEstViews","sourceApiViews","freeEstViews","freeApiViews"],["sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]];
  for(let r=0;r<3;r++)for(let c=0;c<4;c++)add(keys[r][c],[188,458,728,998][c],570+r*28,17,c%2===0?"#25e5c0":"#e9eaff",245,true);
  // FOOTER — grouped labels and bold values; conversions are subordinate to the growth-rate group.
- add("updatedLabel",30,637,13,"#aabce8",195,true);add("updated",30,659,25,"#f5f7ff",195,true);
- add("growthLabel",255,637,14,"#c99bff",260,true);add("growth",255,661,27,"#e8a0ff",260,true);
- add("perMinute",555,650,22,"#ffffff",130,true,"center");add("perMinuteLabel",555,679,13,"#aabce8",130,true,"center");
- add("perHour",710,650,22,"#ffffff",145,true,"center");add("perHourLabel",710,679,13,"#aabce8",145,true,"center");
- add("perDay",875,650,22,"#ffffff",165,true,"center");add("perDayLabel",875,679,13,"#aabce8",165,true,"center");
+ add("updatedLabel",30,648,14,"#aabce8",195,true,"center");add("updated",30,671,25,"#f5f7ff",195,true,"center");
+ add("growthLabel",255,648,15,"#c99bff",260,true,"center");add("growth",255,671,27,"#e8a0ff",260,true,"center");
+ add("perMinute",555,651,22,"#ffffff",130,true,"center");add("perMinuteLabel",555,691,13,"#aabce8",130,true,"center");
+ add("perHour",710,651,22,"#ffffff",145,true,"center");add("perHourLabel",710,691,13,"#aabce8",145,true,"center");
+ add("perDay",875,651,22,"#ffffff",165,true,"center");add("perDayLabel",875,691,13,"#aabce8",165,true,"center");
  ico("connectedDot",1082,669,25,"#55b7ff",28);add("connected",1115,675,18,"#69baff",140,true);
  filterCache=f.join(",");return filterCache;
 }
@@ -170,7 +170,7 @@ function ensurePanelBackground(base){
 }
 function ensureOdometerAtlas(){
  stageMemory("odometer-atlas-enter");
- const fontStat=fs.statSync(boldFont),signature=crypto.createHash("sha1").update(boldFont+"|"+fontStat.size+"|"+fontStat.mtimeMs+"|inter-odometer-atlas-v5-cell96-sign-comma-glyphs").digest("hex").slice(0,16),out=path.join(DATA_DIR,"odometer-digits-"+signature+".png");
+ const fontStat=fs.statSync(boldFont),signature=crypto.createHash("sha1").update(boldFont+"|"+fontStat.size+"|"+fontStat.mtimeMs+"|inter-odometer-atlas-v6-cell96-sign-comma-period-glyphs").digest("hex").slice(0,16),out=path.join(DATA_DIR,"odometer-digits-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>100)return out;
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const filters=[],cellH=96;
@@ -178,7 +178,8 @@ function ensureOdometerAtlas(){
  filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='\\,':x=(w-text_w)/2:y="+(22*cellH+3)+":fontsize=51:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
  filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='+':x=(w-text_w)/2:y="+(23*cellH+3)+":fontsize=51:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
  filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='-':x=(w-text_w)/2:y="+(24*cellH+3)+":fontsize=51:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
- const source="nullsrc=s=44x2400,format=rgba,geq=r=0:g=0:b=0:a=0";
+ filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='.':x=(w-text_w)/2:y="+(25*cellH+3)+":fontsize=51:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
+ const source="nullsrc=s=44x2496,format=rgba,geq=r=0:g=0:b=0:a=0";
  const result=runFfmpegSync("odometer-atlas-ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i",source,"-vf",filters.join(","),"-frames:v","1","-threads","1","-y",out],{encoding:"utf8",timeout:20000,maxBuffer:1024*1024});
  if(result.error||result.status!==0||!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg odometer digit atlas generation failed: "+(result.stderr||result.error?.message||"empty atlas").slice(-1200));
  stageMemory("odometer-atlas-ready",{fileBytes:fs.statSync(out).size,cellHeight:cellH,digitCropHeight:87});return out;
@@ -203,9 +204,9 @@ function composeOdometers(base,largeValue){
   let x=field.align==="center"?field.x+(field.width-totalWidth)/2:field.x,digitIndex=0;
   for(const char of value){
    const advance=charWidth(char,field.size,field.key);
-   if(/[0-9]/.test(char)||(field.key==="gainPerSecond"&&(char==="+"||char==="-"))||char===","){
-    const scale=field.size/51,isSign=char==="+"||char==="-",isComma=char===",",plusBoost=isSign&&char==="+"?2.1:1,spriteW=Math.max(6,Math.round(isComma?field.size*.34:(isSign?44:34)*scale*plusBoost)),spriteH=Math.max(12,Math.round(87*scale*(isSign&&char==="+"?1.35:1))),commaOffset=isComma?Math.round(22*scale):0,cellW=Math.max(spriteW,Math.round(field.size*(isSign?0.56:isComma?0.34:0.62))),cellH=isSign?Math.max(104,Math.round(spriteH+10)):isComma?Math.max(14,Math.round(spriteH+commaOffset+3)):Math.max(14,Math.round(field.size*1.42)),boxX=Math.round(x+(advance-cellW)/2),boxY=Math.round(field.y-2),cropY=isSign?(char==="+"?23:24)*96:isComma?22*96:(10+Number(char))*96;
-    items.push({kind:"small",field,char,x:Math.round(x+(advance-spriteW)/2),y:Math.round(field.y-21*scale+(isSign?8:0)),spriteW,spriteH,cropSourceW:isSign||isComma?44:34,cropX:isSign||isComma?0:5,cropY,viewportX:boxX,viewportY:boxY,cellW,cellH,boxX,boxY,color:isSign&&char==="+"?"#25e5c0":field.color,signOffset:isSign?8:0,commaOffset,motion:isSign||isComma?null:getOdometerMotion(field.key,digitIndex)});
+   if(/[0-9]/.test(char)||(field.key==="gainPerSecond"&&(char==="+"||char==="-"||char==="."))||char===","){
+    const scale=field.size/51,isSign=char==="+"||char==="-",isComma=char===",",isPeriod=char==".",plusBoost=isSign&&char==="+"?2.1:1,spriteW=Math.max(isPeriod?3:6,Math.round(isPeriod?field.size*.28:isComma?field.size*.34:(isSign?44:34)*scale*plusBoost)),spriteH=Math.max(isPeriod?3:12,Math.round((isPeriod?18:87)*scale*(isSign&&char==="+"?1.35:1))),commaOffset=isComma?Math.round(22*scale):0,periodOffset=isPeriod?Math.round(38*scale):0,cellW=Math.max(spriteW,Math.round(field.size*(isSign?0.56:isComma||isPeriod?0.34:0.62))),cellH=isSign?Math.max(104,Math.round(spriteH+18)):isComma?Math.max(14,Math.round(spriteH+commaOffset+3)):isPeriod?Math.max(14,Math.round(periodOffset+spriteH+3)):Math.max(14,Math.round(spriteH+3)),boxX=Math.round(x+(advance-cellW)/2),boxY=Math.round(field.y-2),cropY=isSign?(char==="+"?23:24)*96:isComma?22*96:isPeriod?25*96+38:(10+Number(char))*96;
+    items.push({kind:"small",field,char,x:Math.round(x+(advance-spriteW)/2),y:Math.round(field.y-21*scale+(isSign?8:0)),spriteW,spriteH,cropSourceW:isSign||isComma||isPeriod?44:34,cropHeight:isPeriod?18:87,cropX:isSign||isComma||isPeriod?0:5,cropY,viewportX:boxX,viewportY:boxY,cellW,cellH,boxX,boxY,color:isSign&&char==="+"?"#25e5c0":field.color,signOffset:isSign?8:0,commaOffset,relativeY:periodOffset,motion:isSign||isComma||isPeriod?null:getOdometerMotion(field.key,digitIndex)});
    }
    x+=advance;digitIndex++;
   }
@@ -234,7 +235,7 @@ function composeOdometers(base,largeValue){
    graph.push("color=c=black@0:s="+item.cellW+"x"+item.cellH+":r=1:d=0.04,format=rgba"+cellCurrent);
    const addDigitLayer=(digit,relativeY)=>{
     const index=spriteOffsetByItem.get(item)+itemLayer++,label="odometerDigit"+index,sourceY=/^[0-9]$/.test(digit)?(10+Number(digit))*96:item.cropY;
-    let filters="crop="+(item.cropSourceW||item.spriteW)+":87:"+item.cropX+":"+sourceY;
+    let filters="crop="+(item.cropSourceW||item.spriteW)+":"+(item.cropHeight||87)+":"+item.cropX+":"+sourceY;
     if(item.kind==="small"||item.cropSourceW!==item.spriteW){
      filters+=",scale="+item.spriteW+":"+item.spriteH+":flags=lanczos";
      if(item.kind==="small"){
@@ -251,7 +252,7 @@ function composeOdometers(base,largeValue){
     const p=item.motion.progress,dir=item.motion.direction,h=item.spriteH;
     addDigitLayer(item.motion.from,Math.round(dir*p*h));
     addDigitLayer(item.char,Math.round(-dir*(1-p)*h));
-   }else addDigitLayer(item.char,item.signOffset||item.commaOffset||0);
+   }else addDigitLayer(item.char,item.relativeY||item.signOffset||item.commaOffset||0);
    const cellDone="[odometerCellDone"+ri+"_"+itemIndex+"]";
    graph.push(cellCurrent+"null"+cellDone);
    const next="[regionDrum"+(layerIndex++)+"]";
