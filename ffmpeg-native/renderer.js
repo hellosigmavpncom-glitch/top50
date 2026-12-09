@@ -27,7 +27,7 @@ const sample={
  sourceEstSubscribers:"50,548,463",sourceApiSubscribers:"50,500,000",freeEstSubscribers:"50,510,069",freeApiSubscribers:"50,500,000",
  sourceEstViews:"18,558,039,970",sourceApiViews:"0",freeEstViews:"0",freeApiViews:"18,558,039,970",
  sourceEstVideos:"0",sourceApiVideos:"2,545",freeEstVideos:"0",freeApiVideos:"2,546",
- updated:"UPDATED 4:58:23 PM",growth:"Growth Rate: 1.246083 / sec",perMinute:"75/min",perHour:"4,486/hour",perDay:"107,662/day",
+ updated:"4:58 PM",updatedLabel:"UPDATED",growth:"1.246 / sec",growthLabel:"GROWTH RATE",perMinute:"75",perMinuteLabel:"Per minute",perHour:"4,486",perHourLabel:"Per hour",perDay:"107,662",perDayLabel:"Per day",
  youtubeMark:"▶",roadIcon:"▶",verifiedLucan:"✓",verifiedMine:"✓",crown:"♛",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"↻",liveDot:"●",connectedDot:"●"
 };
 const fields=Object.keys(sample),lastValues=new Map();
@@ -59,11 +59,11 @@ const ODOMETER_LAYOUT=[
  {key:"sourceApiVideos",x:458,y:626,size:17,color:"#e9eaff",width:245,align:"left"},
  {key:"freeEstVideos",x:728,y:626,size:17,color:"#25e5c0",width:245,align:"left"},
  {key:"freeApiVideos",x:998,y:626,size:17,color:"#e9eaff",width:245,align:"left"},
- {key:"updated",x:44,y:675,size:18,color:"#eaf1ff",width:245,align:"left"},
- {key:"growth",x:300,y:675,size:19,color:"#e08cff",width:270,align:"left"},
- {key:"perMinute",x:585,y:675,size:18,color:"#f5f7ff",width:105,align:"left"},
- {key:"perHour",x:705,y:675,size:18,color:"#f5f7ff",width:145,align:"left"},
- {key:"perDay",x:865,y:675,size:18,color:"#f5f7ff",width:170,align:"left"}
+ {key:"updated",x:30,y:659,size:25,color:"#f5f7ff",width:195,align:"left"},
+  {key:"growth",x:255,y:661,size:27,color:"#e8a0ff",width:260,align:"left"},
+  {key:"perMinute",x:555,y:650,size:22,color:"#ffffff",width:130,align:"center"},
+  {key:"perHour",x:710,y:650,size:22,color:"#ffffff",width:145,align:"center"},
+  {key:"perDay",x:875,y:650,size:22,color:"#ffffff",width:165,align:"center"}
 ];
 const ODOMETER_KEYS=new Set(ODOMETER_LAYOUT.map(v=>v.key));
 const odometerPreviousValues=new Map(),odometerAnimations=new Map(),ODOMETER_ROLL_MS=650;
@@ -135,9 +135,12 @@ function buildFilter(){
  for(const [ic,k,x,y,c] of rowLabels){ico(ic,x,y-2,21,c,28);add(k,x+31,y,14,"#a9bcff",135,true);}
  const keys=[["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers"],["sourceEstViews","sourceApiViews","freeEstViews","freeApiViews"],["sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]];
  for(let r=0;r<3;r++)for(let c=0;c<4;c++)add(keys[r][c],[188,458,728,998][c],570+r*28,17,c%2===0?"#25e5c0":"#e9eaff",245,true);
- // FOOTER
- ico("updatedIcon",12,669,27,"#eaf1ff",32);add("updated",44,675,18,"#eaf1ff",245,true);add("growth",300,675,19,"#e08cff",270,true);
- add("perMinute",585,675,18,"#ffffff",105,true);add("perHour",705,675,18,"#ffffff",145,true);add("perDay",865,675,18,"#ffffff",170,true);
+ // FOOTER — grouped labels and bold values; conversions are subordinate to the growth-rate group.
+ add("updatedLabel",30,637,13,"#aabce8",195,true);add("updated",30,659,25,"#f5f7ff",195,true);
+ add("growthLabel",255,637,14,"#c99bff",260,true);add("growth",255,661,27,"#e8a0ff",260,true);
+ add("perMinute",555,650,22,"#ffffff",130,true,"center");add("perMinuteLabel",555,679,13,"#aabce8",130,true,"center");
+ add("perHour",710,650,22,"#ffffff",145,true,"center");add("perHourLabel",710,679,13,"#aabce8",145,true,"center");
+ add("perDay",875,650,22,"#ffffff",165,true,"center");add("perDayLabel",875,679,13,"#aabce8",165,true,"center");
  ico("connectedDot",1082,669,25,"#55b7ff",28);add("connected",1115,675,18,"#69baff",140,true);
  filterCache=f.join(",");return filterCache;
 }
@@ -305,7 +308,7 @@ function composeBackground(lucanAvatar,mineAvatar){
  stageMemory("compose-background-ready");
  return result;
 }
-function writeData(data){fs.mkdirSync(DATA_DIR,{recursive:true});const progress=String(data.progressPercent??sample.progressPercent);if(lastProgressValue!==progress){filterCache=null;lastProgressValue=progress;}for(const key of fields){let raw=data[key]??sample[key]??" ";if(key==="gainPerSecond"){const numeric=Number(String(raw).trim().replace(/^\+/,""));if(Number.isFinite(numeric))raw=(numeric>0?"+":numeric<0?"-":"")+Math.abs(numeric).toFixed(2);}let value=String(raw).replace(/\r\n?/g,"\n");if(key==="headingName")value=value.replace(/\s*\|+\s*/g," ").trim();if(key==="headingGoal")value=value.replace(/^\s*\|+\s*/,"").trim();if(key==="descriptionLine1")value=value.replace(/\s+/g," ").trim();value=value.replace(/[\t ]+/g," ").slice(0,160).trim()||" ";const file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file))continue;const tmp=file+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value,"utf8");fs.renameSync(tmp,file);lastValues.set(key,value);}filterCache=null;}
+function writeData(data){fs.mkdirSync(DATA_DIR,{recursive:true});const progress=String(data.progressPercent??sample.progressPercent);if(lastProgressValue!==progress){filterCache=null;lastProgressValue=progress;}for(const key of fields){let raw=data[key]??sample[key]??" ";if(key==="gainPerSecond"){const numeric=Number(String(raw).trim().replace(/^\+/,""));if(Number.isFinite(numeric))raw=(numeric>0?"+":numeric<0?"-":"")+Math.abs(numeric).toFixed(2);}if(key==="updated")raw=String(raw).replace(/^UPDATED\s*/i,"").replace(/(\d{1,2}:\d{2}):\d{2}(\s*[AP]M)/i,"$1$2");if(key==="growth")raw=String(raw).replace(/^Growth Rate:\s*/i,"");if(key==="perMinute")raw=String(raw).replace(/\s*\/\s*min$/i,"");if(key==="perHour")raw=String(raw).replace(/\s*\/\s*hour$/i,"");if(key==="perDay")raw=String(raw).replace(/\s*\/\s*day$/i,"");let value=String(raw).replace(/\r\n?/g,"\n");if(key==="headingName")value=value.replace(/\s*\|+\s*/g," ").trim();if(key==="headingGoal")value=value.replace(/^\s*\|+\s*/,"").trim();if(key==="descriptionLine1")value=value.replace(/\s+/g," ").trim();value=value.replace(/[\t ]+/g," ").slice(0,160).trim()||" ";const file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file))continue;const tmp=file+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value,"utf8");fs.renameSync(tmp,file);lastValues.set(key,value);}filterCache=null;}
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:"",lucanAvatar:"",mineAvatar:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";else if(argv[i]==="--lucan-avatar")out.lucanAvatar=argv[++i]||"";else if(argv[i]==="--mine-avatar")out.mineAvatar=argv[++i]||"";}return out;}
 async function run(){const opts=parseArgs(process.argv.slice(2));let data={...sample};if(opts.dataFile)data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);let timer=null;if(opts.dataFile)timer=setInterval(()=>{try{data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);}catch(e){console.error("[FFMPEG-NATIVE] data update: "+e.message);}},250);const bg=composeBackground(opts.lucanAvatar,opts.mineAvatar),output=opts.output?path.resolve(opts.output):"NUL",args=["-hide_banner","-loglevel","error","-loop","1","-framerate",String(FPS),"-i",bg,"-vf",buildFilter(),"-t",String(opts.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats"];if(opts.output)args.push("-y",output);else args.push("-f","null","-");console.log("[FFMPEG-NATIVE] Full FFmpeg redraw, no screenshot background | "+W+"x"+H+" @ "+FPS+" FPS");const start=performance.now();let frames=0,stderr="";const child=spawn(FFMPEG,args,{stdio:["ignore","pipe","pipe"]});child.stdout.setEncoding("utf8");let pending="";child.stdout.on("data",chunk=>{pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop();for(const line of lines){const i=line.indexOf("=");if(i>0&&line.slice(0,i)==="frame")frames=Number(line.slice(i+1))||frames;}});child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-8000);});const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});if(timer)clearInterval(timer);const elapsed=(performance.now()-start)/1000,result={ok:code===0,renderer:"FFmpeg-only full redraw on generated background",resolution:W+"x"+H,targetFPS:FPS,frames,elapsedSeconds:Number(elapsed.toFixed(2)),achievedFPS:Number((frames/Math.max(.001,elapsed)).toFixed(2)),backgroundVersion:BG_VERSION,backgroundTemplate:TEMPLATE_FILE,referenceScreenshotUsedAsBackground:false,output:opts.output?output:null,error:code===0?null:stderr.trim()||"FFmpeg exited with code "+code};console.log(JSON.stringify(result,null,2));if(code!==0)process.exitCode=1;}
 if(require.main===module)run().catch(e=>{console.error("[FFMPEG-NATIVE] "+e.stack);process.exitCode=1;});
