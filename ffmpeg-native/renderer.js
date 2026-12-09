@@ -61,9 +61,9 @@ const ODOMETER_LAYOUT=[
  {key:"freeApiVideos",x:998,y:626,size:17,color:"#e9eaff",width:245,align:"left"},
  {key:"updated",x:30,y:671,size:25,color:"#f5f7ff",width:195,align:"center"},
   {key:"growth",x:255,y:671,size:27,color:"#e8a0ff",width:260,align:"center"},
-  {key:"perMinute",x:555,y:651,size:22,color:"#ffffff",width:130,align:"center"},
-  {key:"perHour",x:710,y:651,size:22,color:"#ffffff",width:145,align:"center"},
-  {key:"perDay",x:875,y:651,size:22,color:"#ffffff",width:165,align:"center"}
+  {key:"perMinute",x:555,y:671,size:22,color:"#ffffff",width:130,align:"center"},
+  {key:"perHour",x:710,y:671,size:22,color:"#ffffff",width:145,align:"center"},
+  {key:"perDay",x:875,y:671,size:22,color:"#ffffff",width:165,align:"center"}
 ];
 const ODOMETER_KEYS=new Set(ODOMETER_LAYOUT.map(v=>v.key));
 const odometerPreviousValues=new Map(),odometerAnimations=new Map(),ODOMETER_ROLL_MS=650;
@@ -138,9 +138,9 @@ function buildFilter(){
  // FOOTER — grouped labels and bold values; conversions are subordinate to the growth-rate group.
  add("updatedLabel",30,648,14,"#aabce8",195,true,"center");add("updated",30,671,25,"#f5f7ff",195,true,"center");
  add("growthLabel",255,648,15,"#c99bff",260,true,"center");add("growth",255,671,27,"#e8a0ff",260,true,"center");
- add("perMinute",555,651,22,"#ffffff",130,true,"center");add("perMinuteLabel",555,691,13,"#aabce8",130,true,"center");
- add("perHour",710,651,22,"#ffffff",145,true,"center");add("perHourLabel",710,691,13,"#aabce8",145,true,"center");
- add("perDay",875,651,22,"#ffffff",165,true,"center");add("perDayLabel",875,691,13,"#aabce8",165,true,"center");
+ add("perMinute",555,671,22,"#ffffff",130,true,"center");add("perMinuteLabel",555,700,13,"#aabce8",130,true,"center");
+ add("perHour",710,671,22,"#ffffff",145,true,"center");add("perHourLabel",710,700,13,"#aabce8",145,true,"center");
+ add("perDay",875,671,22,"#ffffff",165,true,"center");add("perDayLabel",875,700,13,"#aabce8",165,true,"center");
  ico("connectedDot",1082,669,25,"#55b7ff",28);add("connected",1115,675,18,"#69baff",140,true);
  filterCache=f.join(",");return filterCache;
 }
