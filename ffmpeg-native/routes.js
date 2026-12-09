@@ -54,7 +54,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
    const readMB=file=>{try{const v=fs.readFileSync("/sys/fs/cgroup/"+file,"utf8").trim();return v==="max"?null:Number(v)/1048576;}catch{return null;}};
    const containerMB=readMB("memory.current"),peakMB=readMB("memory.peak");
    let processes=[];
-   try{processes=fs.readdirSync("/proc").filter(x=>/^\\d+$/.test(x)).map(pid=>{try{const d="/proc/"+pid,s=fs.readFileSync(d+"/status","utf8"),rss=Number((s.match(/^VmRSS:\\s+(\\d+)/m)||[])[1]||0)/1024,name=(s.match(/^Name:\\s+(.+)/m)||[])[1]||"?";return {pid:Number(pid),name,rssMB:Number(rss.toFixed(1))};}catch{return null;}}).filter(Boolean).sort((a,b)=>b.rssMB-a.rssMB).slice(0,6);}catch{}
+   try{processes=fs.readdirSync("/proc").filter(x=>/^\d+$/.test(x)).map(pid=>{try{const d="/proc/"+pid,s=fs.readFileSync(d+"/status","utf8"),rss=Number((s.match(/^VmRSS:\s+(\d+)/m)||[])[1]||0)/1024,name=(s.match(/^Name:\s+(.+)/m)||[])[1]||"?";return {pid:Number(pid),name,rssMB:Number(rss.toFixed(1))};}catch{return null;}}).filter(Boolean).sort((a,b)=>b.rssMB-a.rssMB).slice(0,6);}catch{}
    const childRows=processes.filter(p=>child&&p.pid===child.pid);
    if(containerMB!==null)maxContainerMB=Math.max(maxContainerMB,containerMB);
    for(const p of childRows)maxChildRSSMB=Math.max(maxChildRSSMB,p.rssMB);
@@ -84,7 +84,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
    logMemory("final-ffmpeg-exited");
    if(code!==0)throw Error(stderr.trim()||"FFmpeg preview exited with code "+code);
    const png=Buffer.concat(chunks);
-   if(process.env.FFMPEG_NATIVE_STAGE_LOG==="1"){for(const line of stderr.split(/\\r?\\n/))if(line.includes("showinfo"))console.log("[FFMPEG-STAGE] "+line);console.log("[FFMPEG-STAGE] "+JSON.stringify({stage:"final-preview-png",bytes:png.length,sha1:crypto.createHash("sha1").update(png).digest("hex")}));}
+   if(process.env.FFMPEG_NATIVE_STAGE_LOG==="1"){for(const line of stderr.split(/\r?\n/))if(line.includes("showinfo"))console.log("[FFMPEG-STAGE] "+line);console.log("[FFMPEG-STAGE] "+JSON.stringify({stage:"final-preview-png",bytes:png.length,sha1:crypto.createHash("sha1").update(png).digest("hex")}));}
    if(png.length<100)throw Error("FFmpeg returned an empty preview image");
    r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg-only direct drawbox/drawtext repaint","X-Background-Version":renderer.BG_VERSION});
    r.send(png);
