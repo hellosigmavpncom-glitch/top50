@@ -274,6 +274,23 @@ function composeOdometers(base,largeValue){
  stageMemory("odometer-composition-ready",{itemCount:items.length,regionCount:regions.length,regionSizes:regions.map(v=>({name:v.key,width:v.width,height:v.height,pixels:v.width*v.height})),fileBytes:fs.statSync(out).size});
  return out;
 }
+
+function ensureOdometerOverlayBase(){
+ fs.mkdirSync(DATA_DIR,{recursive:true});
+ const file=path.join(DATA_DIR,"live-odometer-transparent-base.png");
+ if(fs.existsSync(file)&&fs.statSync(file).size>100)return file;
+ const result=runFfmpegSync("live-odometer-transparent-base",["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black@0:s="+W+"x"+H+":r=1,format=rgba","-frames:v","1","-threads","1","-pix_fmt","rgba","-y",file],{encoding:"utf8",timeout:10000,maxBuffer:1024*1024});
+ if(result.error||result.status!==0||!fs.existsSync(file)||fs.statSync(file).size<100)throw Error("Could not create transparent live-odometer input: "+(result.stderr||result.error?.message||"empty PNG").slice(-1200));
+ return file;
+}
+function renderOdometerFrame(data){
+ if(data&&typeof data==="object")writeData(data);
+ const base=ensureOdometerOverlayBase(),file=composeOdometers(base,lastValues.get("lucanSubscribers")||sample.lucanSubscribers);
+ const buffer=fs.readFileSync(file);
+ if(buffer.length<100)throw Error("Live odometer input frame is empty");
+ return{buffer,width:W,height:H,format:"image/png",renderedAt:Date.now()};
+}
+
 function composeBackground(lucanAvatar,mineAvatar){
  stageMemory("compose-background-enter",{lucanAvatar:!!lucanAvatar,mineAvatar:!!mineAvatar});
  const avatars=[{file:lucanAvatar,x:12,y:78,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:28,y:346,size:68,start:[0,215,255],end:[35,105,255]}].filter(a=>a.file&&fs.existsSync(a.file));
@@ -345,9 +362,9 @@ function createLiveSession(options={}){
  }
  async function start(){if(!stopped&&timer)return snapshot();stopped=false;await refresh();timer=setInterval(()=>{refresh().catch(e=>console.error("[FFMPEG-NATIVE LIVE SESSION] "+(e?.stack||e)));},LIVE_UPDATE_INTERVAL_MS);timer.unref?.();return snapshot();}
  async function stop(){stopped=true;if(timer){clearInterval(timer);timer=null;}if(refreshing)try{await refreshing;}catch{}return snapshot();}
- return{start,stop,refresh,getState:snapshot,getBackground:()=>lastBackground,getFilter:()=>filterGraph||buildFilter(),intervalMs:LIVE_UPDATE_INTERVAL_MS};
+ return{start,stop,refresh,getState:snapshot,getBackground:()=>lastBackground,getFilter:()=>filterGraph||buildFilter(),getOdometerFrame:()=>({...renderOdometerFrame(),revision}),intervalMs:LIVE_UPDATE_INTERVAL_MS};
 }
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:"",lucanAvatar:"",mineAvatar:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";else if(argv[i]==="--lucan-avatar")out.lucanAvatar=argv[++i]||"";else if(argv[i]==="--mine-avatar")out.mineAvatar=argv[++i]||"";}return out;}
 async function run(){const opts=parseArgs(process.argv.slice(2));let data={...sample};if(opts.dataFile)data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);let timer=null;if(opts.dataFile)timer=setInterval(()=>{try{data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);}catch(e){console.error("[FFMPEG-NATIVE] data update: "+e.message);}},250);const bg=composeBackground(opts.lucanAvatar,opts.mineAvatar),output=opts.output?path.resolve(opts.output):"NUL",args=["-hide_banner","-loglevel","error","-loop","1","-framerate",String(FPS),"-i",bg,"-vf",buildFilter(),"-t",String(opts.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats"];if(opts.output)args.push("-y",output);else args.push("-f","null","-");console.log("[FFMPEG-NATIVE] Full FFmpeg redraw, no screenshot background | "+W+"x"+H+" @ "+FPS+" FPS");const start=performance.now();let frames=0,stderr="";const child=spawn(FFMPEG,args,{stdio:["ignore","pipe","pipe"]});child.stdout.setEncoding("utf8");let pending="";child.stdout.on("data",chunk=>{pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop();for(const line of lines){const i=line.indexOf("=");if(i>0&&line.slice(0,i)==="frame")frames=Number(line.slice(i+1))||frames;}});child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-8000);});const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});if(timer)clearInterval(timer);const elapsed=(performance.now()-start)/1000,result={ok:code===0,renderer:"FFmpeg-only full redraw on generated background",resolution:W+"x"+H,targetFPS:FPS,frames,elapsedSeconds:Number(elapsed.toFixed(2)),achievedFPS:Number((frames/Math.max(.001,elapsed)).toFixed(2)),backgroundVersion:BG_VERSION,backgroundTemplate:TEMPLATE_FILE,referenceScreenshotUsedAsBackground:false,output:opts.output?output:null,error:code===0?null:stderr.trim()||"FFmpeg exited with code "+code};console.log(JSON.stringify(result,null,2));if(code!==0)process.exitCode=1;}
 if(require.main===module)run().catch(e=>{console.error("[FFMPEG-NATIVE] "+e.stack);process.exitCode=1;});
-module.exports={buildFilter,ensureBackground,composeBackground,writeData,createLiveSession,LIVE_UPDATE_INTERVAL_MS,run,BG_FILE,BG_VERSION};
+module.exports={buildFilter,ensureBackground,composeBackground,writeData,renderOdometerFrame,createLiveSession,LIVE_UPDATE_INTERVAL_MS,run,BG_FILE,BG_VERSION};
