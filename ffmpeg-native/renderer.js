@@ -5,6 +5,7 @@ const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
 const STAGE_DIAGNOSTICS=process.env.FFMPEG_NATIVE_STAGE_LOG==="1";
+function stageMemory(stage,extra={}){if(process.env.FFMPEG_NATIVE_STAGE_LOG!=="1")return;const mb=file=>{try{const v=fs.readFileSync("/sys/fs/cgroup/"+file,"utf8").trim();return v==="max"?null:Number((Number(v)/1048576).toFixed(1));}catch{return null;}};const m=process.memoryUsage();console.log("[FFMPEG-RENDERER-MEMORY] "+JSON.stringify({stage,containerMB:mb("memory.current"),containerPeakMB:mb("memory.peak"),nodeRSSMB:Number((m.rss/1048576).toFixed(1)),nodeHeapMB:Number((m.heapUsed/1048576).toFixed(1)),...extra}));}
 function probeStage(file,label){if(!STAGE_DIAGNOSTICS||!file||!fs.existsSync(file))return;const p=spawnSync(process.env.FFPROBE_PATH||"ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=codec_name,width,height,pix_fmt,color_range,color_space,color_primaries,color_transfer,bits_per_raw_sample","-of","json",file],{encoding:"utf8",timeout:5000,maxBuffer:1024*1024});let stream=null;try{stream=JSON.parse(p.stdout||"{}").streams?.[0]||null;}catch{}console.log("[FFMPEG-STAGE] "+JSON.stringify({stage:label,file:path.basename(file),probeOk:p.status===0,stream,error:p.error?.message||p.stderr?.trim()||null}));}
 const BG_VERSION="ffmpeg-neon-aurora-v11";
 const TEMPLATE_FILE=path.join(ROOT,"template","generated","dashboard-template.png");
@@ -137,6 +138,7 @@ function buildFilter(){
  filterCache=f.join(",");return filterCache;
 }
 function ensureBackground(){
+ stageMemory("ensure-background-enter");
  const reportFile=path.join(path.dirname(BG_FILE),"dashboard-ocr-report.json");
  let report=null;try{report=JSON.parse(fs.readFileSync(reportFile,"utf8"));}catch{}
  if(backgroundReady&&fs.existsSync(BG_FILE)&&report?.version===BG_VERSION)return BG_FILE;
@@ -147,18 +149,20 @@ function ensureBackground(){
   try{report=JSON.parse(fs.readFileSync(reportFile,"utf8"));}catch{throw Error("FFmpeg background rebuild did not produce its version report.");}
  }
  if(!fs.existsSync(BG_FILE)||report?.version!==BG_VERSION)throw Error("FFmpeg background version verification failed; expected "+BG_VERSION+".");
- backgroundReady=true;return BG_FILE;
+ backgroundReady=true;stageMemory("ensure-background-ready",{fileBytes:fs.statSync(BG_FILE).size});return BG_FILE;
 }
 const PANEL_BACKGROUND_FILTER="drawbox=x=9:y=69:w=329:h=220:color=0x8b36ff@0.42:t=1,drawbox=x=10:y=70:w=327:h=218:color=0x080d22@0.56:t=fill,drawbox=x=347:y=69:w=334:h=416:color=0x27a9ff@0.42:t=1,drawbox=x=348:y=70:w=332:h=414:color=0x080d22@0.56:t=fill,drawbox=x=689:y=69:w=286:h=416:color=0x8b36ff@0.42:t=1,drawbox=x=690:y=70:w=284:h=414:color=0x080d22@0.56:t=fill,drawbox=x=984:y=69:w=287:h=416:color=0x8b36ff@0.42:t=1,drawbox=x=985:y=70:w=285:h=414:color=0x080d22@0.56:t=fill,drawbox=x=9:y=328:w=329:h=159:color=0x27a9ff@0.42:t=1,drawbox=x=10:y=329:w=327:h=157:color=0x080d22@0.56:t=fill,drawbox=x=9:y=498:w=1262:h=164:color=0x8b36ff@0.42:t=1,drawbox=x=10:y=499:w=1260:h=162:color=0x080d22@0.56:t=fill";
 function ensurePanelBackground(base){
+ stageMemory("panel-background-enter");
  const signature=crypto.createHash("sha1").update(BG_VERSION+"|panel-backgrounds-before-avatars-v1").digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-panels-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0)return out;
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-i",base,"-vf",PANEL_BACKGROUND_FILTER,"-frames:v","1","-y",out],{encoding:"utf8",timeout:20000,maxBuffer:1024*1024});
  if(result.error||result.status!==0||!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg panel-background composition failed: "+(result.stderr||result.error?.message||"empty output").slice(-1200));
- probeStage(out,"00b-panel-backgrounds-behind-avatars");return out;
+ probeStage(out,"00b-panel-backgrounds-behind-avatars");stageMemory("panel-background-ready",{fileBytes:fs.statSync(out).size});return out;
 }
 function ensureOdometerAtlas(){
+ stageMemory("odometer-atlas-enter");
  const fontStat=fs.statSync(boldFont),signature=crypto.createHash("sha1").update(boldFont+"|"+fontStat.size+"|"+fontStat.mtimeMs+"|inter-odometer-atlas-v1").digest("hex").slice(0,16),out=path.join(DATA_DIR,"odometer-digits-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>100)return out;
  fs.mkdirSync(DATA_DIR,{recursive:true});
@@ -168,9 +172,10 @@ function ensureOdometerAtlas(){
  const source="nullsrc=s=44x1272,format=rgba,geq=r=0:g=0:b=0:a=0";
  const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-f","lavfi","-i",source,"-vf",filters.join(","),"-frames:v","1","-threads","1","-y",out],{encoding:"utf8",timeout:20000,maxBuffer:1024*1024});
  if(result.error||result.status!==0||!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg odometer digit atlas generation failed: "+(result.stderr||result.error?.message||"empty atlas").slice(-1200));
- return out;
+ stageMemory("odometer-atlas-ready",{fileBytes:fs.statSync(out).size});return out;
 }
 function composeOdometer(base,value){
+ stageMemory("large-odometer-enter");
  const formatted=String(value??sample.lucanSubscribers).replace(/[^0-9,]/g,""),chars=formatted.split("");
  if(!chars.length||!chars.some(c=>/[0-9]/.test(c)))return base;
  const digitW=34,commaW=14,totalW=chars.reduce((sum,c)=>sum+(c===","?commaW:digitW),0),startX=365+Math.round((298-totalW)/2),atlas=ensureOdometerAtlas(),baseStat=fs.statSync(base),signature=crypto.createHash("sha1").update("ffmpeg-static-odometer-v1|"+base+"|"+baseStat.size+"|"+baseStat.mtimeMs+"|"+formatted+"|"+atlas).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-odometer-"+signature+".png");
@@ -188,9 +193,11 @@ function composeOdometer(base,value){
  const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-i",base,"-i",atlas,"-filter_complex",graph.join(";"),"-map","[out]","-frames:v","1","-threads","1","-y",out],{encoding:"utf8",timeout:25000,maxBuffer:1024*1024});
  if(result.error||result.status!==0||!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg odometer composition failed: "+(result.stderr||result.error?.message||"empty output").slice(-1500));
  probeStage(out,"98-ffmpeg-odometer-preview");
+ stageMemory("large-odometer-ready",{fileBytes:fs.statSync(out).size});
  return out;
 }
 function composeSmallOdometers(base){
+ stageMemory("small-odometers-enter");
  const atlas=ensureOdometerAtlas(),items=[];
  const charWidth=(c,size)=>/[0-9]/.test(c)?size*.62:c===","||c==="."||c===":"?size*.28:c===" "?size*.32:c==="%"?size*.78:c==="/"?size*.34:c==="+"?size*.56:/[A-Za-z]/.test(c)?size*.53:size*.38;
  for(const field of ODOMETER_LAYOUT){
@@ -225,13 +232,15 @@ function composeSmallOdometers(base){
  const result=spawnSync(FFMPEG,["-hide_banner","-loglevel","error","-i",base,"-i",atlas,"-filter_complex",graph.join(";"),"-map","[out]","-frames:v","1","-threads","1","-y",out],{encoding:"utf8",timeout:30000,maxBuffer:2*1024*1024});
  if(result.error||result.status!==0||!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg all-numeric odometer composition failed: "+(result.stderr||result.error?.message||"empty output").slice(-1800));
  probeStage(out,"98b-all-numeric-odometer-preview");
+ stageMemory("small-odometers-ready",{itemCount:items.length,fileBytes:fs.statSync(out).size});
  return out;
 }
 function composeBackground(lucanAvatar,mineAvatar){
+ stageMemory("compose-background-enter",{lucanAvatar:!!lucanAvatar,mineAvatar:!!mineAvatar});
  const avatars=[{file:lucanAvatar,x:12,y:78,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:28,y:346,size:68,start:[0,215,255],end:[35,105,255]}].filter(a=>a.file&&fs.existsSync(a.file));
- const template=ensureBackground();probeStage(template,"00-background-template");const base=ensurePanelBackground(template);if(!avatars.length)return composeSmallOdometers(composeOdometer(base,lastValues.get("lucanSubscribers")||sample.lucanSubscribers));
+ const template=ensureBackground();stageMemory("compose-background-template-ready");probeStage(template,"00-background-template");const base=ensurePanelBackground(template);stageMemory("compose-background-panels-ready");if(!avatars.length){const result=composeSmallOdometers(composeOdometer(base,lastValues.get("lucanSubscribers")||sample.lucanSubscribers));stageMemory("compose-background-no-avatars-ready");return result;}
  const signature=crypto.createHash("sha1").update("avatar-ring-original-resize-gbrp-v6|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
- if(fs.existsSync(out)&&fs.statSync(out).size>0){probeStage(out,"99-composited-avatar-cache");return composeSmallOdometers(composeOdometer(out,lastValues.get("lucanSubscribers")||sample.lucanSubscribers));}
+ if(fs.existsSync(out)&&fs.statSync(out).size>0){probeStage(out,"99-composited-avatar-cache");stageMemory("avatar-composition-cache-hit",{fileBytes:fs.statSync(out).size});const result=composeSmallOdometers(composeOdometer(out,lastValues.get("lucanSubscribers")||sample.lucanSubscribers));stageMemory("compose-background-cache-hit-ready");return result;}
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const args=["-hide_banner","-loglevel",STAGE_DIAGNOSTICS?"info":"error","-i",base],parts=[];let current="[0:v]";
  if(STAGE_DIAGNOSTICS){parts.push("[0:v]showinfo@stage_background[stage_background]");current="[stage_background]";}
@@ -256,7 +265,10 @@ function composeBackground(lucanAvatar,mineAvatar){
  if(result.error||result.status!==0)throw Error("FFmpeg live-avatar composition failed: "+(result.stderr||result.error?.message||"unknown error").slice(-1800));
  if(!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg live-avatar composition returned an empty background");
  probeStage(out,"99-composited-avatar-output");
- return composeSmallOdometers(composeOdometer(out,lastValues.get("lucanSubscribers")||sample.lucanSubscribers));
+ stageMemory("avatar-composition-ready",{fileBytes:fs.statSync(out).size});
+ const result=composeSmallOdometers(composeOdometer(out,lastValues.get("lucanSubscribers")||sample.lucanSubscribers));
+ stageMemory("compose-background-ready");
+ return result;
 }
 function writeData(data){fs.mkdirSync(DATA_DIR,{recursive:true});const progress=String(data.progressPercent??sample.progressPercent);if(lastProgressValue!==progress){filterCache=null;lastProgressValue=progress;}for(const key of fields){let raw=data[key]??sample[key]??" ";if(key==="gainPerSecond"&&Number.isFinite(Number(String(raw).replace(/^\+/,""))))raw=(String(raw).trim().startsWith("+")?"+":"")+Number(String(raw).replace(/^\+/,"")).toFixed(2);let value=String(raw).replace(/\r\n?/g,"\n");if(key==="headingName")value=value.replace(/\s*\|+\s*/g," ").trim();if(key==="headingGoal")value=value.replace(/^\s*\|+\s*/,"").trim();if(key==="descriptionLine1")value=value.replace(/\s+/g," ").trim();value=value.replace(/[\t ]+/g," ").slice(0,160).trim()||" ";const file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file))continue;const tmp=file+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value,"utf8");fs.renameSync(tmp,file);lastValues.set(key,value);}filterCache=null;}
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:"",lucanAvatar:"",mineAvatar:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";else if(argv[i]==="--lucan-avatar")out.lucanAvatar=argv[++i]||"";else if(argv[i]==="--mine-avatar")out.mineAvatar=argv[++i]||"";}return out;}
