@@ -27,7 +27,7 @@ const sample={
  sourceEstSubscribers:"50,548,463",sourceApiSubscribers:"50,500,000",freeEstSubscribers:"50,510,069",freeApiSubscribers:"50,500,000",
  sourceEstViews:"18,558,039,970",sourceApiViews:"0",freeEstViews:"0",freeApiViews:"18,558,039,970",
  sourceEstVideos:"0",sourceApiVideos:"2,545",freeEstVideos:"0",freeApiVideos:"2,546",
- updated:"4:58 PM",updatedLabel:"UPDATED",growth:"1.246 / sec",growthLabel:"GROWTH RATE",perMinute:"75",perMinuteLabel:"Per minute",perHour:"4,486",perHourLabel:"Per hour",perDay:"107,662",perDayLabel:"Per day",
+ updated:"3:58 PM",updatedLabel:"UPDATED",growth:"0.172 / sec",growthLabel:"GROWTH RATE",perMinute:"10",perMinuteLabel:"Per minute",perHour:"619",perHourLabel:"Per hour",perDay:"14,861",perDayLabel:"Per day",
  youtubeMark:"▶",roadIcon:"▶",verifiedLucan:"✓",verifiedMine:"✓",crown:"♛",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"↻",liveDot:"●",connectedDot:"●"
 };
 const fields=Object.keys(sample),lastValues=new Map();
