@@ -126,4 +126,4 @@ function attach(app,controlAuth,getData,getStreamStatus){
 
 
 }
-module.exports={attach,dashboardData};
+module.exports={attach,dashboardData,cacheAvatar};
