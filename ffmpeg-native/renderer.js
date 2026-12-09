@@ -38,7 +38,7 @@ const ODOMETER_LAYOUT=[
  {key:"estimate",x:367,y:429,size:18,color:"#25e5c0",width:94,align:"center"},
  {key:"hourly",x:467,y:429,size:18,color:"#25e5c0",width:90,align:"center"},
  {key:"daily",x:563,y:429,size:18,color:"#25e5c0",width:90,align:"center"},
- {key:"gainPerSecond",x:700,y:174,size:66,color:"#ffffff",width:264,align:"center"},
+ {key:"gainPerSecond",x:682,y:174,size:72,color:"#ffffff",width:300,align:"center"},
  {key:"remaining",x:990,y:185,size:50,color:"#ffffff",width:270,align:"center"},
  {key:"progressPercent",x:1160,y:286,size:17,color:"#ffffff",width:86,align:"center"},
  {key:"mineSubscribers",x:53,y:441,size:15,color:"#ffffff",width:66,align:"center"},
@@ -85,8 +85,8 @@ function buildFilter(){
  f.push("drawbox=x='25+110*sin(t*0.09)':y='62+42*sin(t*0.16)':w=1190:h=34:color=0x00cfff@0.070:t=fill","drawbox=x='25+110*sin(t*0.09)':y='72+42*sin(t*0.16)':w=1190:h=15:color=0x00eaff@0.075:t=fill","drawbox=x='25+110*sin(t*0.09)':y='77+42*sin(t*0.16)':w=1190:h=3:color=0xc8ffff@0.095:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='205+52*sin(t*0.13+0.7)':w=1080:h=38:color=0x176bff@0.038:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='216+52*sin(t*0.13+0.7)':w=1080:h=16:color=0x258cff@0.045:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='222+52*sin(t*0.13+0.7)':w=1080:h=3:color=0xb5eaff@0.055:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='402+46*sin(t*0.12+1.5)':w=1160:h=36:color=0xb51cff@0.040:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='412+46*sin(t*0.12+1.5)':w=1160:h=15:color=0xf02dff@0.045:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='418+46*sin(t*0.12+1.5)':w=1160:h=3:color=0xffc8ff@0.060:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='570+34*sin(t*0.15+2)':w=1100:h=34:color=0x087dff@0.035:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='580+34*sin(t*0.15+2)':w=1100:h=14:color=0x00cfff@0.045:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='585+34*sin(t*0.15+2)':w=1100:h=3:color=0xc4faff@0.055:t=fill");
  // HEADER — scaled to the supplied 1672x941 reference
  f.push("drawbox=x=14:y=14:w=55:h=40:color=0x762cff@0.28:t=fill","drawbox=x=16:y=16:w=51:h=36:color=0x6d16ff@0.98:t=fill","drawbox=x=18:y=18:w=47:h=32:color=0x862cff@0.98:t=fill");ico("youtubeMark",31,18,22,"#ffffff",30);
- add("headingName",82,18,36,"#f0f3ff",320,true);add("headingDivider",397,18,36,"#8000ff",20,true);add("headingGoal",420,18,36,"#b000ff",360,true);
- ico("liveDot",1136,22,16,"#ff315c",24);add("live",1165,18,27,"#ff315c",100,true);
+ add("headingName",82,18,36,"#f0f3ff",320,true);add("headingDivider",397,18,36,"#8000ff",20,true);add("headingGoal",420,18,32,"#b000ff",360,true);
+ ico("liveDot",1132,19,21,"#ff315c",30);add("live",1165,15,32,"#ff315c",105,true);
  // LUCAN PROFILE CARD
  ico("crown",191,87,24,"#36baff",34);add("profileName",192,115,19,"#ffffff",115,true);ico("verifiedLucan",282,140,21,"#168cff",24);
  add("profileHandle",192,171,14,"#d8e5ff",140,true);
@@ -108,10 +108,10 @@ function buildFilter(){
  for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=xx-x;for(let j=0;j<steps;j+=4){const py="("+y+(yy-y)*j/steps+"+2.2*sin(t*1.7+"+(i*.73+j*.055).toFixed(3)+"))";f.push("drawbox=x="+(x+j)+":y="+py+":w=5:h=(376-"+py+"):color=0x11d9df@0.12:t=fill","drawbox=x="+(x+j-3)+":y=("+py+"-4):w=11:h=11:color=0x00dfff@0.22:t=fill","drawbox=x="+(x+j)+":y=("+py+"-1):w=5:h=3:color=0x54ffff@0.98:t=fill");}}
  for(let i=0;i<pts.length;i++){const [x,y]=pts[i],py="("+y+"+2.2*sin(t*1.7+"+(i*.73).toFixed(3)+"))";f.push("drawbox=x="+(x-7)+":y=("+py+"-7):w=14:h=14:color=0x00e6c3@0.22:t=fill","drawbox=x="+(x-3)+":y=("+py+"-3):w=7:h=7:color=0xd5ffff@0.99:t=fill");}
  f.push("drawbox=x=365:y=376:w=294:h=1:color=0x34517f@0.9:t=1","drawbox=x=464:y=393:w=1:h=61:color=0x29416e@0.9:t=1","drawbox=x=560:y=393:w=1:h=61:color=0x29416e@0.9:t=1");
- add("estimateLabel",367,391,12,"#dce7ff",94,true,"center");add("hourlyLabel",467,391,12,"#dce7ff",90,true,"center");add("dailyLabel",563,391,12,"#dce7ff",90,true,"center");
+ add("estimateLabel",367,391,10,"#dce7ff",94,true,"center");add("hourlyLabel",467,391,10,"#dce7ff",90,true,"center");add("dailyLabel",563,391,10,"#dce7ff",90,true,"center");
  add("estimate",367,429,18,"#25e5c0",94,true,"center");add("hourly",467,429,18,"#25e5c0",90,true,"center");add("daily",563,429,18,"#25e5c0",90,true,"center");
  // GAIN PER SECOND PANEL: chart is confined to y=275..380.
- ico("bolt",713,90,39,"#16dfff",44);add("gainLabel",757,103,16,"#eaf3ff",207,true);
+ ico("bolt",713,90,39,"#16dfff",44);add("gainLabel",757,103,17,"#eaf3ff",207,true);
  add("gainPerSecond",700,174,66,"#ffffff",264,true,"center");
  const bars=[34,46,38,58,72,54,78,91,68,94,100,84,96,100,78,92];
  for(let i=0;i<bars.length;i++){const x=700+i*15,phase=(i*.61).toFixed(3),height="("+bars[i]+"+4*sin(t*2.1+"+phase+"))",top="(380-"+height+")";f.push("drawbox=x="+(x-4)+":y=("+top+"-5):w=19:h=("+height+"+10):color=0xc020ff@0.24:t=fill","drawbox=x="+(x-1)+":y=("+top+"-2):w=15:h=("+height+"+4):color=0xff25d4@0.18:t=fill","drawbox=x="+x+":y="+top+":w=11:h=("+height+"*0.34):color=0xff3bdc@0.99:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.34)):w=11:h=("+height+"*0.33):color=0xc72cff@0.99:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.67)):w=11:h=("+height+"*0.33):color=0x783bff@0.99:t=fill");}
@@ -136,8 +136,8 @@ function buildFilter(){
  const keys=[["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers"],["sourceEstViews","sourceApiViews","freeEstViews","freeApiViews"],["sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]];
  for(let r=0;r<3;r++)for(let c=0;c<4;c++)add(keys[r][c],[188,458,728,998][c],570+r*28,17,c%2===0?"#25e5c0":"#e9eaff",245,true);
  // FOOTER — grouped labels and bold values; conversions are subordinate to the growth-rate group.
- add("updatedLabel",30,648,14,"#aabce8",195,true,"center");add("updated",30,671,25,"#f5f7ff",195,true,"center");
- add("growthLabel",255,648,15,"#c99bff",260,true,"center");add("growth",255,671,27,"#e8a0ff",260,true,"center");
+ add("updatedLabel",30,660,14,"#aabce8",195,true,"center");add("updated",30,682,25,"#f5f7ff",195,true,"center");
+ add("growthLabel",255,660,15,"#c99bff",260,true,"center");add("growth",255,682,27,"#e8a0ff",260,true,"center");
  add("perMinute",555,671,22,"#ffffff",130,true,"center");add("perMinuteLabel",555,700,13,"#aabce8",130,true,"center");
  add("perHour",710,671,22,"#ffffff",145,true,"center");add("perHourLabel",710,700,13,"#aabce8",145,true,"center");
  add("perDay",875,671,22,"#ffffff",165,true,"center");add("perDayLabel",875,700,13,"#aabce8",165,true,"center");
@@ -195,7 +195,7 @@ function composeOdometers(base,largeValue){
   if(/[0-9,]/.test(char))items.push({kind:"main",char,x:largeX,y:162,spriteW:cropW,spriteH:87,cropSourceW:comma?44:34,cropX:comma?0:5,cropY:comma?22*96:(10+Number(char))*96,viewportX:largeX,viewportY:162,cellW:cropW,cellH:comma?112:87,commaOffset:comma?22:0,motion:comma?null:getOdometerMotion("lucanSubscribers",largeIndex)});
   largeX+=cropW;largeIndex++;
  }
- const charWidth=(c,size,key)=>/[0-9]/.test(c)?size*.62:c===","||c==="."||c===":"?size*.28:c===" "?size*.32:c==="%"?size*.78:c==="/"?size*.34:c==="+"?size*(key==="gainPerSecond"?1.8:.56):/[A-Za-z]/.test(c)?size*.53:size*.38;
+ const charWidth=(c,size,key)=>/[0-9]/.test(c)?size*.62:c===","||c===":"?size*.28:c==="."?size*.20:c===" "?size*.32:c==="%"?size*.78:c==="/"?size*.34:c==="+"?size*(key==="gainPerSecond"?1.8:.56):/[A-Za-z]/.test(c)?size*.53:size*.38;
  for(const field of ODOMETER_LAYOUT){
   const value=String(lastValues.get(field.key)??sample[field.key]??"");
   prepareOdometerMotion(field.key,value);
@@ -205,7 +205,7 @@ function composeOdometers(base,largeValue){
   for(const char of value){
    const advance=charWidth(char,field.size,field.key);
    if(/[0-9]/.test(char)||(field.key==="gainPerSecond"&&(char==="+"||char==="-"||char==="."))||char===","){
-    const scale=field.size/51,isSign=char==="+"||char==="-",isComma=char===",",isPeriod=char==".",plusBoost=isSign&&char==="+"?2.1:1,spriteW=Math.max(isPeriod?3:6,Math.round(isPeriod?field.size*.28:isComma?field.size*.34:(isSign?44:34)*scale*plusBoost)),spriteH=Math.max(isPeriod?3:12,Math.round((isPeriod?18:87)*scale*(isSign&&char==="+"?1.35:1))),commaOffset=isComma?Math.round(22*scale):0,periodOffset=isPeriod?Math.round(38*scale):0,cellW=Math.max(spriteW,Math.round(field.size*(isSign?0.56:isComma||isPeriod?0.34:0.62))),cellH=isSign?Math.max(104,Math.round(spriteH+18)):isComma?Math.max(14,Math.round(spriteH+commaOffset+3)):isPeriod?Math.max(14,Math.round(periodOffset+spriteH+3)):Math.max(14,Math.round(spriteH+3)),boxX=Math.round(x+(advance-cellW)/2),boxY=Math.round(field.y-2),cropY=isSign?(char==="+"?23:24)*96:isComma?22*96:isPeriod?25*96+38:(10+Number(char))*96;
+    const scale=field.size/51,isSign=char==="+"||char==="-",isComma=char===",",isPeriod=char==".",plusBoost=isSign&&char==="+"?2.1:1,spriteW=Math.max(isPeriod?3:6,Math.round(isPeriod?field.size*.28:isComma?field.size*.34:isPeriod?field.size*.20:(isSign?44:34)*scale*plusBoost)),spriteH=Math.max(isPeriod?3:12,Math.round((isPeriod?18:87)*scale*(isSign&&char==="+"?1.35:1))),commaOffset=isComma?Math.round(22*scale):0,periodOffset=isPeriod?Math.round(38*scale):0,cellW=Math.max(spriteW,Math.round(field.size*(isSign?0.56:isComma?0.34:isPeriod?0.20:0.62))),cellH=isSign?Math.max(104,Math.round(spriteH+18)):isComma?Math.max(14,Math.round(spriteH+commaOffset+3)):isPeriod?Math.max(14,Math.round(periodOffset+spriteH+3)):Math.max(14,Math.round(spriteH+3)),boxX=Math.round(x+(advance-cellW)/2),boxY=Math.round(field.y-2),cropY=isSign?(char==="+"?23:24)*96:isComma?22*96:isPeriod?25*96+38:(10+Number(char))*96;
     items.push({kind:"small",field,char,x:Math.round(x+(advance-spriteW)/2),y:Math.round(field.y-21*scale+(isSign?8:0)),spriteW,spriteH,cropSourceW:isSign||isComma||isPeriod?44:34,cropHeight:isPeriod?18:87,cropX:isSign||isComma||isPeriod?0:5,cropY,viewportX:boxX,viewportY:boxY,cellW,cellH,boxX,boxY,color:isSign&&char==="+"?"#25e5c0":field.color,signOffset:isSign?8:0,commaOffset,relativeY:periodOffset,motion:isSign||isComma||isPeriod?null:getOdometerMotion(field.key,digitIndex)});
    }
    x+=advance;digitIndex++;
