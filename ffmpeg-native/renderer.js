@@ -184,7 +184,7 @@ function composeOdometers(base,largeValue){
  stageMemory("odometer-composition-enter");
  const atlas=ensureOdometerAtlas(),items=[];
  prepareOdometerMotion("lucanSubscribers",largeValue??sample.lucanSubscribers);
- const large=String(largeValue??sample.lucanSubscribers).replace(/[^0-9,]/g,""),largeChars=[...large],largeDigitW=34,largeCommaW=14,largeWidth=largeChars.reduce((sum,c)=>sum+(c===","?largeCommaW:largeDigitW),0);
+ const large=String(largeValue??sample.lucanSubscribers).replace(/[^0-9,]/g,""),largeChars=[...large],largeDigitW=34,largeCommaW=22,largeWidth=largeChars.reduce((sum,c)=>sum+(c===","?largeCommaW:largeDigitW),0);
  let largeX=365+Math.round((298-largeWidth)/2),largeIndex=0;
  for(const char of largeChars){
   const comma=char===",",cropW=comma?22:largeDigitW;
@@ -201,8 +201,8 @@ function composeOdometers(base,largeValue){
   for(const char of value){
    const advance=charWidth(char,field.size);
    if(/[0-9]/.test(char)||(field.key==="gainPerSecond"&&(char==="+"||char==="-"))){
-    const scale=field.size/51,isSign=char==="+"||char==="-",spriteW=Math.max(8,Math.round((isSign?44:34)*scale)),spriteH=Math.max(16,Math.round(87*scale)),cellW=Math.max(spriteW,Math.round(field.size*(isSign?0.56:0.62))),cellH=Math.max(14,Math.round(field.size*1.42)),boxX=Math.round(x+(advance-cellW)/2),boxY=Math.round(field.y-2),cropY=isSign?(char==="+"?23:24)*96:(10+Number(char))*96;
-    items.push({kind:"small",field,char,x:Math.round(x+(advance-spriteW)/2),y:Math.round(field.y-21*scale+(isSign?8:0)),spriteW,spriteH,cropSourceW:isSign?44:34,cropX:isSign?0:5,cropY,viewportX:boxX,viewportY:boxY,cellW,cellH,boxX,boxY,color:field.color,motion:isSign?null:getOdometerMotion(field.key,digitIndex)});
+    const scale=field.size/51,isSign=char==="+"||char==="-",spriteW=Math.max(8,Math.round((isSign?44:34)*scale)),spriteH=Math.max(16,Math.round(87*scale)),cellW=Math.max(spriteW,Math.round(field.size*(isSign?0.56:0.62))),cellH=isSign?104:Math.max(14,Math.round(field.size*1.42)),boxX=Math.round(x+(advance-cellW)/2),boxY=Math.round(field.y-2),cropY=isSign?(char==="+"?23:24)*96:(10+Number(char))*96;
+    items.push({kind:"small",field,char,x:Math.round(x+(advance-spriteW)/2),y:Math.round(field.y-21*scale+(isSign?8:0)),spriteW,spriteH,cropSourceW:isSign?44:34,cropX:isSign?0:5,cropY,viewportX:boxX,viewportY:boxY,cellW,cellH,boxX,boxY,color:field.color,signOffset:isSign?8:0,motion:isSign?null:getOdometerMotion(field.key,digitIndex)});
    }
    x+=advance;digitIndex++;
   }
@@ -216,7 +216,7 @@ function composeOdometers(base,largeValue){
   const left=Math.min(...group.map(v=>v.viewportX)),top=Math.min(...group.map(v=>v.viewportY)),right=Math.max(...group.map(v=>v.viewportX+v.cellW)),bottom=Math.max(...group.map(v=>v.viewportY+v.cellH));
   regions.push({key,items:group,x:left,y:top,width:right-left,height:bottom-top});
  }
- const stat=fs.statSync(base),signature=crypto.createHash("sha1").update("ffmpeg-native-regional-odometer-compositor-v7-comma-size-sign-center|"+base+"|"+stat.size+"|"+stat.mtimeMs+"|"+JSON.stringify(items.map(v=>[v.kind,v.field?.key||"",v.char,v.x,v.y,v.spriteW,v.spriteH,v.color||"white",v.boxX??null,v.boxY??null,v.motion||null]))).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-odometers-"+signature+".png");
+ const stat=fs.statSync(base),signature=crypto.createHash("sha1").update("ffmpeg-native-regional-odometer-compositor-v8-comma-centered-sign-baseline|"+base+"|"+stat.size+"|"+stat.mtimeMs+"|"+JSON.stringify(items.map(v=>[v.kind,v.field?.key||"",v.char,v.x,v.y,v.spriteW,v.spriteH,v.color||"white",v.boxX??null,v.boxY??null,v.motion||null]))).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-odometers-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>100)return out;
  const graph=[],spriteOffsetByItem=new Map();let spriteCount=0;for(const item of items){spriteOffsetByItem.set(item,spriteCount);spriteCount+=item.motion?2:1;}const branches=Array.from({length:spriteCount},(_,i)=>"[atlas"+i+"]");
  graph.push("[1:v]split="+spriteCount+branches.join(""));
@@ -248,7 +248,7 @@ function composeOdometers(base,largeValue){
     const p=item.motion.progress,dir=item.motion.direction,h=item.spriteH;
     addDigitLayer(item.motion.from,Math.round(dir*p*h));
     addDigitLayer(item.char,Math.round(-dir*(1-p)*h));
-   }else addDigitLayer(item.char,item.commaOffset||0);
+   }else addDigitLayer(item.char,item.signOffset||item.commaOffset||0);
    const cellDone="[odometerCellDone"+ri+"_"+itemIndex+"]";
    graph.push(cellCurrent+"null"+cellDone);
    const next="[regionDrum"+(layerIndex++)+"]";
