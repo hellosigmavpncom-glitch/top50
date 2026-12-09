@@ -216,7 +216,7 @@ function composeOdometers(base,largeValue){
  }
  const stat=fs.statSync(base),signature=crypto.createHash("sha1").update("ffmpeg-native-regional-odometer-compositor-v3|"+base+"|"+stat.size+"|"+stat.mtimeMs+"|"+JSON.stringify(items.map(v=>[v.kind,v.field?.key||"",v.char,v.x,v.y,v.spriteW,v.spriteH,v.color||"white",v.boxX??null,v.boxY??null,v.motion||null]))).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-odometers-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>100)return out;
- const graph=[],spriteCount=items.reduce((sum,item)=>sum+(item.motion?2:1),0),branches=Array.from({length:spriteCount},(_,i)=>"[atlas"+i+"]");
+ const graph=[],spriteOffsetByItem=new Map();let spriteCount=0;for(const item of items){spriteOffsetByItem.set(item,spriteCount);spriteCount+=item.motion?2:1;}const branches=Array.from({length:spriteCount},(_,i)=>"[atlas"+i+"]");
  graph.push("[1:v]split="+spriteCount+branches.join(""));
  regions.forEach((region,ri)=>{
   graph.push("color=c=black@0:s="+region.width+"x"+region.height+":r=1:d=0.04,format=rgba[regionBase"+ri+"]");
@@ -226,7 +226,7 @@ function composeOdometers(base,largeValue){
   let current="[regionBoxed"+ri+"]",spriteIndex=0,layerIndex=0;
   region.items.forEach(item=>{
    const addDigitLayer=(digit,relativeY)=>{
-    const index=spriteIndex++,label="odometerDigit"+index,sourceY=(10+Number(digit))*53-18;
+    const index=spriteOffsetByItem.get(item)+(item.motion&&layerIndex%2===1?1:0),label="odometerDigit"+index,sourceY=/^[0-9]$/.test(digit)?(10+Number(digit))*53-18:item.cropY;
     let filters="crop="+(item.kind==="main"?item.spriteW:34)+":87:"+item.cropX+":"+sourceY;
     if(item.kind==="small"){
      const hex=String(item.color||"#ffffff").replace("#",""),r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
