@@ -48,23 +48,54 @@ function dashboardData(snapshot){
 function attach(app,controlAuth,getData,getStreamStatus){
  app.get("/api/ffmpeg-native/calibrate",(q,r)=>r.sendFile(path.join(__dirname,"calibrate.html")));
  app.get("/api/ffmpeg-native/preview.png",async(q,r)=>{
-  let child;
+  const requestId=Date.now().toString(36)+"-"+process.pid;
+  let child=null,monitor=null,stage="request-start",samples=0,maxContainerMB=0,maxChildRSSMB=0;
+  const readMemory=()=>{
+   const readMB=file=>{try{const v=fs.readFileSync("/sys/fs/cgroup/"+file,"utf8").trim();return v==="max"?null:Number(v)/1048576;}catch{return null;}};
+   const containerMB=readMB("memory.current"),peakMB=readMB("memory.peak");
+   let processes=[];
+   try{processes=fs.readdirSync("/proc").filter(x=>/^\\d+$/.test(x)).map(pid=>{try{const d="/proc/"+pid,s=fs.readFileSync(d+"/status","utf8"),rss=Number((s.match(/^VmRSS:\\s+(\\d+)/m)||[])[1]||0)/1024,name=(s.match(/^Name:\\s+(.+)/m)||[])[1]||"?";return {pid:Number(pid),name,rssMB:Number(rss.toFixed(1))};}catch{return null;}}).filter(Boolean).sort((a,b)=>b.rssMB-a.rssMB).slice(0,6);}catch{}
+   const childRows=processes.filter(p=>child&&p.pid===child.pid);
+   if(containerMB!==null)maxContainerMB=Math.max(maxContainerMB,containerMB);
+   for(const p of childRows)maxChildRSSMB=Math.max(maxChildRSSMB,p.rssMB);
+   return {stage,containerMB:containerMB===null?null:Number(containerMB.toFixed(1)),containerPeakMB:peakMB===null?null:Number(peakMB.toFixed(1)),nodeRSSMB:Number((process.memoryUsage().rss/1048576).toFixed(1)),childPid:child?.pid||null,topProcesses:processes};
+  };
+  const logMemory=(label)=>{stage=label;const m=readMemory();console.log("[FFMPEG-PREVIEW-MEMORY] "+JSON.stringify({requestId,...m}));};
+  console.log("[FFMPEG-PREVIEW] "+JSON.stringify({requestId,event:"started",url:q.originalUrl||q.url}));
   try{
+   logMemory("before-dashboard-data");
    const data=dashboardData(getData());renderer.writeData(data);
-   const [lucanAvatar,mineAvatar]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);const filter=renderer.buildFilter(),background=renderer.composeBackground(lucanAvatar,mineAvatar);
+   logMemory("after-dashboard-data");
+   const [lucanAvatar,mineAvatar]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);
+   logMemory("after-avatar-downloads");
+   const filter=renderer.buildFilter();
+   logMemory("after-filter-build");
+   const background=renderer.composeBackground(lucanAvatar,mineAvatar);
+   logMemory("after-background-and-odometer-composition");
    const args=["-hide_banner","-loglevel",process.env.FFMPEG_NATIVE_STAGE_LOG==="1"?"info":"error","-loop","1","-framerate","10","-i",background,"-vf",filter+(process.env.FFMPEG_NATIVE_STAGE_LOG==="1"?",showinfo@stage_final_preview":""),"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"];
    child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
-   const chunks=[];let stderr="";
-   child.stdout.on("data",b=>chunks.push(b));
+   const chunks=[];let stderr="",pngBytes=0;
+   child.stdout.on("data",b=>{chunks.push(b);pngBytes+=b.length;});
    child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-5000);});
+   logMemory("final-ffmpeg-started");
+   monitor=setInterval(()=>{samples++;const m=readMemory();if(samples%4===0)console.log("[FFMPEG-PREVIEW-MEMORY] "+JSON.stringify({requestId,...m,pngBytes}));},250);
    const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});
+   clearInterval(monitor);monitor=null;
+   logMemory("final-ffmpeg-exited");
    if(code!==0)throw Error(stderr.trim()||"FFmpeg preview exited with code "+code);
    const png=Buffer.concat(chunks);
-   if(process.env.FFMPEG_NATIVE_STAGE_LOG==="1"){for(const line of stderr.split(/\r?\n/))if(line.includes("showinfo"))console.log("[FFMPEG-STAGE] "+line);console.log("[FFMPEG-STAGE] "+JSON.stringify({stage:"final-preview-png",bytes:png.length,sha1:crypto.createHash("sha1").update(png).digest("hex")}));}
+   if(process.env.FFMPEG_NATIVE_STAGE_LOG==="1"){for(const line of stderr.split(/\\r?\\n/))if(line.includes("showinfo"))console.log("[FFMPEG-STAGE] "+line);console.log("[FFMPEG-STAGE] "+JSON.stringify({stage:"final-preview-png",bytes:png.length,sha1:crypto.createHash("sha1").update(png).digest("hex")}));}
    if(png.length<100)throw Error("FFmpeg returned an empty preview image");
    r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg-only direct drawbox/drawtext repaint","X-Background-Version":renderer.BG_VERSION});
    r.send(png);
-  }catch(e){if(child&&!child.killed)child.kill("SIGKILL");if(!r.headersSent)r.status(500).json({ok:false,error:e.message});}
+   logMemory("preview-response-sent");
+  }catch(e){
+   if(monitor)clearInterval(monitor);
+   logMemory("preview-error-"+stage);
+   console.error("[FFMPEG-PREVIEW-ERROR] "+JSON.stringify({requestId,stage,error:e.message,maxContainerMB:Number(maxContainerMB.toFixed(1)),maxChildRSSMB:Number(maxChildRSSMB.toFixed(1)),samples}));
+   if(child&&!child.killed)child.kill("SIGKILL");
+   if(!r.headersSent)r.status(500).json({ok:false,error:e.message});
+  }
  });
  app.get("/api/ffmpeg-native/benchmark",controlAuth,async(q,r)=>{
   if(benchmarkBusy)return r.status(409).json({ok:false,error:"An FFmpeg-native benchmark is already running."});
