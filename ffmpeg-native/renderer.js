@@ -66,6 +66,9 @@ const ODOMETER_LAYOUT=[
  {key:"perDay",x:848,y:684,size:15,color:"#f5f7ff",width:135,align:"left"}
 ];
 const ODOMETER_KEYS=new Set(ODOMETER_LAYOUT.map(v=>v.key));
+const odometerPreviousValues=new Map(),odometerAnimations=new Map(),ODOMETER_ROLL_MS=650;
+function prepareOdometerMotion(key,value){const current=String(value??""),previous=odometerPreviousValues.get(key);if(previous!==undefined&&previous!==current&&previous.length===current.length){const a=Number(previous.replace(/[^0-9]/g,"")),b=Number(current.replace(/[^0-9]/g,"")),direction=b>=a?-1:1,started=Date.now();for(let i=0;i<current.length;i++)if(/[0-9]/.test(current[i])&&/[0-9]/.test(previous[i])&&current[i]!==previous[i])odometerAnimations.set(key+":"+i,{from:previous[i],direction,started});}odometerPreviousValues.set(key,current);}
+function getOdometerMotion(key,index){const motion=odometerAnimations.get(key+":"+index);if(!motion)return null;const progress=Math.min(1,(Date.now()-motion.started)/ODOMETER_ROLL_MS);if(progress>=1){odometerAnimations.delete(key+":"+index);return null;}return {from:motion.from,direction:motion.direction,progress:Number(progress.toFixed(3))};}
 function odometerTextFile(key){
  const file=path.join(DATA_DIR,key+".odometer.txt"),value=String(lastValues.get(key)??sample[key]??" "),masked=value.replace(/[0-9]/g,String.fromCharCode(0x2007));
  if(!fs.existsSync(file)||fs.readFileSync(file,"utf8")!==masked)fs.writeFileSync(file,masked,"utf8");
@@ -82,7 +85,7 @@ function buildFilter(){
  f.push("drawbox=x='25+110*sin(t*0.09)':y='62+42*sin(t*0.16)':w=1190:h=34:color=0x00cfff@0.040:t=fill","drawbox=x='25+110*sin(t*0.09)':y='72+42*sin(t*0.16)':w=1190:h=15:color=0x00eaff@0.045:t=fill","drawbox=x='25+110*sin(t*0.09)':y='77+42*sin(t*0.16)':w=1190:h=3:color=0xc8ffff@0.060:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='205+52*sin(t*0.13+0.7)':w=1080:h=38:color=0x176bff@0.038:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='216+52*sin(t*0.13+0.7)':w=1080:h=16:color=0x258cff@0.045:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='222+52*sin(t*0.13+0.7)':w=1080:h=3:color=0xb5eaff@0.055:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='402+46*sin(t*0.12+1.5)':w=1160:h=36:color=0xb51cff@0.040:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='412+46*sin(t*0.12+1.5)':w=1160:h=15:color=0xf02dff@0.045:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='418+46*sin(t*0.12+1.5)':w=1160:h=3:color=0xffc8ff@0.060:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='570+34*sin(t*0.15+2)':w=1100:h=34:color=0x087dff@0.035:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='580+34*sin(t*0.15+2)':w=1100:h=14:color=0x00cfff@0.045:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='585+34*sin(t*0.15+2)':w=1100:h=3:color=0xc4faff@0.055:t=fill");
  // HEADER — scaled to the supplied 1672x941 reference
  f.push("drawbox=x=14:y=14:w=55:h=40:color=0x762cff@0.28:t=fill","drawbox=x=16:y=16:w=51:h=36:color=0x6d16ff@0.98:t=fill","drawbox=x=18:y=18:w=47:h=32:color=0x862cff@0.98:t=fill");ico("youtubeMark",31,18,22,"#ffffff",30);
- add("headingName",82,18,36,"#f0f3ff",320,true);add("headingGoal",420,18,36,"#b65cff",360,true);
+ add("headingName",82,18,36,"#f0f3ff",320,true);add("headingDivider",397,18,36,"#8000ff",20,true);add("headingGoal",420,18,36,"#b000ff",360,true);
  ico("liveDot",1136,22,16,"#ff315c",24);add("live",1165,18,27,"#ff315c",100,true);
  // LUCAN PROFILE CARD
  ico("crown",191,87,24,"#36baff",34);add("profileName",192,115,19,"#ffffff",115,true);ico("verifiedLucan",282,140,21,"#168cff",24);
@@ -178,26 +181,28 @@ function ensureOdometerAtlas(){
 function composeOdometers(base,largeValue){
  stageMemory("odometer-composition-enter");
  const atlas=ensureOdometerAtlas(),items=[];
+ prepareOdometerMotion("lucanSubscribers",largeValue??sample.lucanSubscribers);
  const large=String(largeValue??sample.lucanSubscribers).replace(/[^0-9,]/g,""),largeChars=[...large],largeDigitW=34,largeCommaW=14,largeWidth=largeChars.reduce((sum,c)=>sum+(c===","?largeCommaW:largeDigitW),0);
- let largeX=365+Math.round((298-largeWidth)/2);
+ let largeX=365+Math.round((298-largeWidth)/2),largeIndex=0;
  for(const char of largeChars){
   const comma=char===",",cropW=comma?largeCommaW:largeDigitW;
-  if(/[0-9,]/.test(char))items.push({kind:"main",char,x:largeX,y:162,spriteW:cropW,spriteH:87,cropX:comma?15:5,cropY:comma?22*53-18:(10+Number(char))*53-18});
-  largeX+=cropW;
+  if(/[0-9,]/.test(char))items.push({kind:"main",char,x:largeX,y:162,spriteW:cropW,spriteH:87,cropX:comma?15:5,cropY:comma?22*53-18:(10+Number(char))*53-18,motion:comma?null:getOdometerMotion("lucanSubscribers",largeIndex)});
+  largeX+=cropW;largeIndex++;
  }
  const charWidth=(c,size)=>/[0-9]/.test(c)?size*.62:c===","||c==="."||c===":"?size*.28:c===" "?size*.32:c==="%"?size*.78:c==="/"?size*.34:c==="+"?size*.56:/[A-Za-z]/.test(c)?size*.53:size*.38;
  for(const field of ODOMETER_LAYOUT){
   const value=String(lastValues.get(field.key)??sample[field.key]??"");
+  prepareOdometerMotion(field.key,value);
   if(!/[0-9]/.test(value))continue;
   const totalWidth=[...value].reduce((sum,c)=>sum+charWidth(c,field.size),0);
-  let x=field.align==="center"?field.x+(field.width-totalWidth)/2:field.x;
+  let x=field.align==="center"?field.x+(field.width-totalWidth)/2:field.x,digitIndex=0;
   for(const char of value){
    const advance=charWidth(char,field.size);
    if(/[0-9]/.test(char)){
     const scale=field.size/51,spriteW=Math.max(8,Math.round(34*scale)),spriteH=Math.max(16,Math.round(87*scale)),cellW=Math.max(7,Math.round(field.size*.62)),cellH=Math.max(14,Math.round(field.size*1.42));
-    items.push({kind:"small",field,char,x:Math.round(x+(advance-spriteW)/2),y:Math.round(field.y-21*scale),spriteW,spriteH,cropX:5,cropY:(10+Number(char))*53-18,boxX:Math.round(x+(advance-cellW)/2),boxY:Math.round(field.y-2),cellW,cellH,color:field.color});
+    items.push({kind:"small",field,char,x:Math.round(x+(advance-spriteW)/2),y:Math.round(field.y-21*scale),spriteW,spriteH,cropX:5,cropY:(10+Number(char))*53-18,boxX:Math.round(x+(advance-cellW)/2),boxY:Math.round(field.y-2),cellW,cellH,color:field.color,motion:getOdometerMotion(field.key,digitIndex)});
    }
-   x+=advance;
+   x+=advance;digitIndex++;
   }
  }
  if(!items.length)return base;
@@ -206,30 +211,37 @@ function composeOdometers(base,largeValue){
  for(const item of items){const key=groupFor(item);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);}
  const regions=[];
  for(const [key,group] of groups){
-  const left=Math.min(...group.map(v=>Math.min(v.x,v.boxX??v.x))),top=Math.min(...group.map(v=>Math.min(v.y,v.boxY??v.y))),right=Math.max(...group.map(v=>Math.max(v.x+v.spriteW,v.boxX===undefined?v.x+v.spriteW:v.boxX+v.cellW))),bottom=Math.max(...group.map(v=>Math.max(v.y+v.spriteH,v.boxY===undefined?v.y+v.spriteH:v.boxY+v.cellH)));
+  const left=Math.min(...group.map(v=>Math.min(v.x,v.boxX??v.x))),top=Math.min(...group.map(v=>Math.min(v.y-(v.motion?v.spriteH:0),v.boxY??v.y))),right=Math.max(...group.map(v=>Math.max(v.x+v.spriteW,v.boxX===undefined?v.x+v.spriteW:v.boxX+v.cellW))),bottom=Math.max(...group.map(v=>Math.max(v.y+(v.motion?v.spriteH*2:v.spriteH),v.boxY===undefined?v.y+v.spriteH:v.boxY+v.cellH)));
   regions.push({key,items:group,x:left,y:top,width:right-left,height:bottom-top});
  }
- const stat=fs.statSync(base),signature=crypto.createHash("sha1").update("ffmpeg-native-regional-odometer-compositor-v2|"+base+"|"+stat.size+"|"+stat.mtimeMs+"|"+JSON.stringify(items.map(v=>[v.kind,v.field?.key||"",v.char,v.x,v.y,v.spriteW,v.spriteH,v.color||"white",v.boxX??null,v.boxY??null]))).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-odometers-"+signature+".png");
+ const stat=fs.statSync(base),signature=crypto.createHash("sha1").update("ffmpeg-native-regional-odometer-compositor-v3|"+base+"|"+stat.size+"|"+stat.mtimeMs+"|"+JSON.stringify(items.map(v=>[v.kind,v.field?.key||"",v.char,v.x,v.y,v.spriteW,v.spriteH,v.color||"white",v.boxX??null,v.boxY??null,v.motion||null]))).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-odometers-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>100)return out;
- const graph=[],branches=items.map((_,i)=>"[atlas"+i+"]");
- graph.push("[1:v]split="+items.length+branches.join(""));
+ const graph=[],spriteCount=items.reduce((sum,item)=>sum+(item.motion?2:1),0),branches=Array.from({length:spriteCount},(_,i)=>"[atlas"+i+"]");
+ graph.push("[1:v]split="+spriteCount+branches.join(""));
  regions.forEach((region,ri)=>{
   graph.push("color=c=black@0:s="+region.width+"x"+region.height+":r=1:d=0.04,format=rgba[regionBase"+ri+"]");
   const boxes=region.items.filter(v=>v.boxX!==undefined).map(v=>"drawbox=x="+(v.boxX-region.x)+":y="+(v.boxY-region.y)+":w="+v.cellW+":h="+v.cellH+":color=0x050b1d@0.90:t=fill").join(",");
   if(boxes)graph.push("[regionBase"+ri+"]"+boxes+"[regionBoxed"+ri+"]");
   else graph.push("[regionBase"+ri+"]null[regionBoxed"+ri+"]");
-  let current="[regionBoxed"+ri+"]";
+  let current="[regionBoxed"+ri+"]",spriteIndex=0,layerIndex=0;
   region.items.forEach(item=>{
-   const index=items.indexOf(item);
-   let filters="crop="+(item.kind==="main"?item.spriteW:34)+":87:"+item.cropX+":"+item.cropY;
-   if(item.kind==="small"){
-    const hex=String(item.color||"#ffffff").replace("#",""),r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
-    filters+=",scale="+item.spriteW+":"+item.spriteH+":flags=lanczos,lutrgb=r='val*"+r+"/255':g='val*"+g+"/255':b='val*"+b+"/255'";
-   }
-   graph.push("[atlas"+index+"]"+filters+",format=rgba[odometerDigit"+index+"]");
-   const next="[regionDrum"+index+"]";
-   graph.push(current+"[odometerDigit"+index+"]overlay="+(item.x-region.x)+":"+(item.y-region.y)+":format=auto"+next);
-   current=next;
+   const addDigitLayer=(digit,relativeY)=>{
+    const index=spriteIndex++,label="odometerDigit"+index,sourceY=(10+Number(digit))*53-18;
+    let filters="crop="+(item.kind==="main"?item.spriteW:34)+":87:"+item.cropX+":"+sourceY;
+    if(item.kind==="small"){
+     const hex=String(item.color||"#ffffff").replace("#",""),r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
+     filters+=",scale="+item.spriteW+":"+item.spriteH+":flags=lanczos,lutrgb=r='val*"+r+"/255':g='val*"+g+"/255':b='val*"+b+"/255'";
+    }
+    graph.push("[atlas"+index+"]"+filters+",format=rgba["+label+"]");
+    const next="[regionDrum"+(layerIndex++)+"]";
+    graph.push(current+"["+label+"]overlay="+(item.x-region.x)+":"+relativeY+":format=auto"+next);
+    current=next;
+   };
+   if(item.motion){
+    const p=item.motion.progress,dir=item.motion.direction,h=item.spriteH;
+    addDigitLayer(item.motion.from,Math.round(item.y-region.y+dir*p*h));
+    addDigitLayer(item.char,Math.round(item.y-region.y-dir*(1-p)*h));
+   }else addDigitLayer(item.char,item.y-region.y);
   });
   graph.push(current+"null[odometerRegion"+ri+"]");
  });
