@@ -89,6 +89,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
    r.set({"Content-Type":"image/png","Content-Length":String(png.length),"Cache-Control":"no-store","X-Renderer":"FFmpeg-only direct drawbox/drawtext repaint","X-Background-Version":renderer.BG_VERSION});
    r.send(png);
    logMemory("preview-response-sent");
+   console.log("[FFMPEG-PREVIEW-SUMMARY] "+JSON.stringify({requestId,samples,maxContainerMB:Number(maxContainerMB.toFixed(1)),maxChildRSSMB:Number(maxChildRSSMB.toFixed(1)),pngBytes:png.length}));
   }catch(e){
    if(monitor)clearInterval(monitor);
    logMemory("preview-error-"+stage);
