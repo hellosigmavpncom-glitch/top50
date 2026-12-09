@@ -314,7 +314,7 @@ const LIVE_UPDATE_INTERVAL_MS=5000;
 function createLiveSession(options={}){
  const getData=options.getData,onUpdate=options.onUpdate,onError=options.onError,getAvatars=options.getAvatars;
  if(typeof getData!=="function")throw Error("FFmpeg-native live session requires a getData callback.");
- let timer=null,stopped=false,refreshing=null,revision=0,lastData=null,lastBackground=null,lastAvatars={lucan:"",mine:""},lastUpdatedAt=null,lastError=null;
+ let timer=null,stopped=false,refreshing=null,revision=0,lastData=null,lastBackground=null,lastAvatars={lucan:"",mine:""},lastUpdatedAt=null,lastError=null,filterGraph=null;
  const transitions=new Map();
  const odometerKeys=["lucanSubscribers",...ODOMETER_LAYOUT.map(v=>v.key)];
  const snapshot=()=>({active:!stopped,revision,intervalMs:LIVE_UPDATE_INTERVAL_MS,updatedAt:lastUpdatedAt,background:lastBackground,error:lastError,odometerTransitions:[...transitions.entries()].map(([key,v])=>({key,from:v.from,to:v.to,startedAt:v.startedAt,durationMs:ODOMETER_ROLL_MS,progress:Number(Math.max(0,Math.min(1,(Date.now()-v.startedAt)/ODOMETER_ROLL_MS)).toFixed(3))}))});
@@ -327,6 +327,7 @@ function createLiveSession(options={}){
     const changedOdometers=[];
     for(const key of odometerKeys){const next=String(data[key]??sample[key]??""),previous=lastData?String(lastData[key]??sample[key]??""):null;if(previous!==null&&previous!==next){changedOdometers.push(key);transitions.set(key,{from:previous,to:next,startedAt:Date.now()});}}
     writeData(data);
+    if(!filterGraph)filterGraph=buildFilter();
     const avatars=typeof getAvatars==="function"?(await getAvatars(data)||{}):{};
     const lucanAvatar=avatars.lucan||"",mineAvatar=avatars.mine||"",avatarsChanged=lucanAvatar!==lastAvatars.lucan||mineAvatar!==lastAvatars.mine;
     if(!lastBackground||changedOdometers.length||avatarsChanged){
@@ -335,7 +336,7 @@ function createLiveSession(options={}){
     }
     lastData={...data};revision++;lastUpdatedAt=Date.now();lastError=null;
     for(const [key,v] of transitions)if(Date.now()-v.startedAt>=ODOMETER_ROLL_MS)transitions.delete(key);
-    const state=snapshot();if(typeof onUpdate==="function")await onUpdate({...state,data:{...lastData},changedOdometers,background:lastBackground,filter:buildFilter()});
+    const state=snapshot();if(typeof onUpdate==="function")await onUpdate({...state,data:{...lastData},changedOdometers,background:lastBackground,filter:filterGraph});
     return state;
    }catch(e){lastError=e?.message||String(e);if(typeof onError==="function")try{onError(e);}catch{}throw e;}
    finally{refreshing=null;}
@@ -344,7 +345,7 @@ function createLiveSession(options={}){
  }
  async function start(){if(!stopped&&timer)return snapshot();stopped=false;await refresh();timer=setInterval(()=>{refresh().catch(e=>console.error("[FFMPEG-NATIVE LIVE SESSION] "+(e?.stack||e)));},LIVE_UPDATE_INTERVAL_MS);timer.unref?.();return snapshot();}
  async function stop(){stopped=true;if(timer){clearInterval(timer);timer=null;}if(refreshing)try{await refreshing;}catch{}return snapshot();}
- return{start,stop,refresh,getState:snapshot,getBackground:()=>lastBackground,getFilter:()=>buildFilter(),intervalMs:LIVE_UPDATE_INTERVAL_MS};
+ return{start,stop,refresh,getState:snapshot,getBackground:()=>lastBackground,getFilter:()=>filterGraph||buildFilter(),intervalMs:LIVE_UPDATE_INTERVAL_MS};
 }
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:"",lucanAvatar:"",mineAvatar:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";else if(argv[i]==="--lucan-avatar")out.lucanAvatar=argv[++i]||"";else if(argv[i]==="--mine-avatar")out.mineAvatar=argv[++i]||"";}return out;}
 async function run(){const opts=parseArgs(process.argv.slice(2));let data={...sample};if(opts.dataFile)data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);let timer=null;if(opts.dataFile)timer=setInterval(()=>{try{data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);}catch(e){console.error("[FFMPEG-NATIVE] data update: "+e.message);}},250);const bg=composeBackground(opts.lucanAvatar,opts.mineAvatar),output=opts.output?path.resolve(opts.output):"NUL",args=["-hide_banner","-loglevel","error","-loop","1","-framerate",String(FPS),"-i",bg,"-vf",buildFilter(),"-t",String(opts.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats"];if(opts.output)args.push("-y",output);else args.push("-f","null","-");console.log("[FFMPEG-NATIVE] Full FFmpeg redraw, no screenshot background | "+W+"x"+H+" @ "+FPS+" FPS");const start=performance.now();let frames=0,stderr="";const child=spawn(FFMPEG,args,{stdio:["ignore","pipe","pipe"]});child.stdout.setEncoding("utf8");let pending="";child.stdout.on("data",chunk=>{pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop();for(const line of lines){const i=line.indexOf("=");if(i>0&&line.slice(0,i)==="frame")frames=Number(line.slice(i+1))||frames;}});child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-8000);});const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});if(timer)clearInterval(timer);const elapsed=(performance.now()-start)/1000,result={ok:code===0,renderer:"FFmpeg-only full redraw on generated background",resolution:W+"x"+H,targetFPS:FPS,frames,elapsedSeconds:Number(elapsed.toFixed(2)),achievedFPS:Number((frames/Math.max(.001,elapsed)).toFixed(2)),backgroundVersion:BG_VERSION,backgroundTemplate:TEMPLATE_FILE,referenceScreenshotUsedAsBackground:false,output:opts.output?output:null,error:code===0?null:stderr.trim()||"FFmpeg exited with code "+code};console.log(JSON.stringify(result,null,2));if(code!==0)process.exitCode=1;}
