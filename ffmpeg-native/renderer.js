@@ -261,7 +261,7 @@ function composeBackground(lucanAvatar,mineAvatar){
  parts.push(current+"null[out]");
  args.push("-filter_complex",parts.join(";"),"-map","[out]","-frames:v","1","-y",out);
  const spawnResult=spawnSync(FFMPEG,args,{encoding:"utf8",timeout:30000,maxBuffer:4*1024*1024});
- if(STAGE_DIAGNOSTICS)for(const line of String(result.stderr||"").split(/\r?\n/))if(line.includes("showinfo"))console.log("[FFMPEG-STAGE] "+line);
+ if(STAGE_DIAGNOSTICS)for(const line of String(spawnResult.stderr||"").split(/\r?\n/))if(line.includes("showinfo"))console.log("[FFMPEG-STAGE] "+line);
  if(spawnResult.error||spawnResult.status!==0)throw Error("FFmpeg live-avatar composition failed: "+(spawnResult.stderr||spawnResult.error?.message||"unknown error").slice(-1800));
  if(!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg live-avatar composition returned an empty background");
  probeStage(out,"99-composited-avatar-output");
