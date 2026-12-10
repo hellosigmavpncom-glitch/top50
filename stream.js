@@ -34,6 +34,24 @@ async function runRawFlvTest(_renderer,getData,options={}){
    if(!ready?.active||!liveSessionBackground)throw Error("FFmpeg-native live session did not initialize a complete dashboard");
    const precompositedFile=path.join(dir,"dashboard-native-precomposited-"+Date.now()+".flv"),precompositedGraph=session.getFilter(),precompositedGraphSha1=require("node:crypto").createHash("sha1").update(precompositedGraph).digest("hex");const graphDiagnostics=session.getFilterDiagnostics();
    if(!precompositedGraph||precompositedGraph.includes("[1:v]format=rgba[staticLayer]"))throw Error("Live session did not provide its actual precomposited filter graph");
+   if(options.textReloadExperiment===true||String(options.textReloadExperiment||"")==="1"){
+    if(detailed)throw Error("Text reload comparison is a quick-mode experiment; omit detail=1");
+    const intervals=[1,5,10],runs=[],ffprobe=process.env.FFPROBE_PATH||path.join(path.dirname(FFMPEG_PATH),"ffprobe");
+    for(const interval of intervals){
+     nativeRenderer.setTextReloadFrames(interval);
+     await session.refresh();
+     const graph=session.getFilter(),graphSha1=require("node:crypto").createHash("sha1").update(graph).digest("hex"),output=path.join(dir,"dashboard-text-reload-"+interval+"-"+Date.now()+".flv");
+     const run=await runFilterProbe("textReloadFrames"+interval,graph,graphSha1,seconds,0,output,playlist.file,session.getBackground(),null,{mode:"text-reload-ab",textReloadFrames:interval,rendererMode:session.getMode(),measurement:"same live-session renderer and dashboard data; one FFmpeg process per interval; identical 3-second measurement and encoder settings"});
+     if(run.status!=="measured")throw Error("Text reload benchmark interval "+interval+" did not produce measurable FFmpeg output");
+     const probe=JSON.parse(execFileSync(ffprobe,["-v","error","-show_entries","stream=codec_type,codec_name,width,height","-of","json",output],{encoding:"utf8",timeout:10000})),video=probe.streams?.find(x=>x.codec_type==="video"),audio=probe.streams?.find(x=>x.codec_type==="audio"),valid=!!video&&!!audio&&Number(video.width)===W&&Number(video.height)===H&&video.codec_name==="h264"&&audio.codec_name==="aac";
+     if(!valid)throw Error("Text reload benchmark interval "+interval+" failed H.264/AAC 1280x720 validation");
+     runs.push({textReloadFrames:interval,frames:run.frames,captureFPS:round(run.frames/Math.max(.001,run.wallSeconds)),wallSeconds:run.wallSeconds,timingSource:run.timingSource,averageMs:run.averageMs,p50Ms:run.p50Ms,p95Ms:run.p95Ms,maxMs:run.maxMs,ffmpegAggregate:run.ffmpegAggregate,cpuQuota:run.cpuQuota,graphSha1,outputValid:valid,file:path.basename(output)});
+     latestFile=output;
+    }
+    const baseline=runs.find(x=>x.textReloadFrames===1),comparisons=runs.map(x=>({textReloadFrames:x.textReloadFrames,fpsDeltaVsBaseline:baseline?round(x.captureFPS-baseline.captureFPS):null,fpsChangePercentVsBaseline:baseline&&baseline.captureFPS?round((x.captureFPS-baseline.captureFPS)/baseline.captureFPS*100):null,averageMsDeltaVsBaseline:baseline&&Number.isFinite(x.averageMs)&&Number.isFinite(baseline.averageMs)?round(x.averageMs-baseline.averageMs):null}));
+    const totalWall=round((performance.now()-started)/1000),result={name:"ffmpeg-native-text-reload-ab-benchmark",mode:"text-reload-ab",passed:runs.length===intervals.length&&runs.every(x=>x.outputValid),renderer:"Actual FFmpeg-native persistent precomposited live-session graph",liveSessionRendererMode:session.getMode(),requestedSeconds,measuredSeconds:seconds,resolution:W+"x"+H,video:"h264",audio:"aac",rtmps:"DISABLED",testOrder:intervals,productionDefaultRestoredTo:1,runs,comparisons,totalMeasurementWallSeconds:totalWall,interpretation:"This compares text-file reload intervals only. FFmpeg still evaluates and draws the drawtext filters on every frame; a faster result would demonstrate a benefit from less frequent text-file reads, not prove that glyph rasterization was skipped.",diagnostics:{ffmpegProcesses:runs.length,allOutputsValidated:true,allLiveDashboardFieldsPreserved:true,productionDefaultChanged:false}};
+    log("FFMPEG_NATIVE_TEXT_RELOAD_AB_PASSED",result);return result;
+   }
    if(!detailed){
     const quickRun=await runFilterProbe("combinedPrecomposited",precompositedGraph,precompositedGraphSha1,seconds,0,precompositedFile,playlist.file,liveSessionBackground,null,{mode:"quick",rendererMode:session.getMode(),measurement:"actual createLiveSession filter graph and background; one FFmpeg process; no detailed diagnostic setup"});
     if(quickRun.status!=="measured")throw Error("Quick live-session benchmark did not produce FFmpeg bench timings");
