@@ -72,8 +72,8 @@ function attach(app,controlAuth,getData,getStreamStatus){
    logMemory("after-avatar-downloads");
    const filter=renderer.buildFilter();
    logMemory("after-filter-build");
-   const background=renderer.composeBackground(lucanAvatar,mineAvatar);
-   logMemory("after-background-and-odometer-composition");
+   const background=renderer.composeBackground(lucanAvatar,mineAvatar,{includeOdometers:false});
+   logMemory("after-background-composition");
    const args=["-hide_banner","-loglevel",process.env.FFMPEG_NATIVE_STAGE_LOG==="1"?"info":"error","-loop","1","-framerate","10","-i",background,"-vf",filter+(process.env.FFMPEG_NATIVE_STAGE_LOG==="1"?",showinfo@stage_final_preview":""),"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"];
    child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
    const chunks=[];let stderr="",pngBytes=0;
