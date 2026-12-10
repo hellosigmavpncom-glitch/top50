@@ -1,10 +1,16 @@
 "use strict";
+const BOOT_STARTED=process.hrtime.bigint();
+const bootLog=(stage,details={})=>console.log("[BOOT] "+JSON.stringify({stage,elapsedMs:Number((Number(process.hrtime.bigint()-BOOT_STARTED)/1e6).toFixed(1)),...details}));
+bootLog("server-entry",{node:process.version,pid:process.pid,platform:process.platform});
 require("dotenv").config();
 const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
 const express=require("express"),app=express();
-require("./image-host").attach(app);
-const liveStream=require("./stream"),ffmpegNative=require("./ffmpeg-native/routes");
+const loadModule=(name,load)=>{const started=process.hrtime.bigint();bootLog("module-load-start",{module:name});try{const value=load();bootLog("module-load-finished",{module:name,durationMs:Number((Number(process.hrtime.bigint()-started)/1e6).toFixed(1))});return value;}catch(error){bootLog("module-load-failed",{module:name,error:error?.stack||String(error)});throw error;}};
+loadModule("./image-host",()=>require("./image-host")).attach(app);
+const liveStream=loadModule("./stream",()=>require("./stream"));
+const ffmpegNative=loadModule("./ffmpeg-native/routes",()=>require("./ffmpeg-native/routes"));
 const {monitorEventLoopDelay}=require("node:perf_hooks");
+bootLog("modules-ready");
 const PORT=Number(process.env.PORT||12159),HOST="0.0.0.0";
 const CHANNELS={lucan:{id:"UCuz_0MPcY5O0vsIfFPKFpGg",user:"LucanPevidor"},mine:{id:"UCnKrmx7XhDqbiMD3aSBwz_g",user:"vystatsyt"}};
 const headers={"User-Agent":"Mozilla/5.0","Accept":"application/json","Accept-Language":"en-US,en;q=0.9","Cache-Control":"no-cache","Pragma":"no-cache"};
@@ -46,7 +52,8 @@ app.get("/api/avatar/:key",async(q,r)=>{try{const k=q.params.key;if(!CHANNELS[k]
 ffmpegNative.attach(app,controlAuth,()=>rendererData(),()=>liveStream.status());
 const update=async k=>{const{id,user}=CHANNELS[k],d=data[k],urls=["https://ests.sctools.org/api/get/"+id,"https://www.freewebtools.com/api/youtube/channel?user="+encodeURIComponent(user)+"&_t="+Date.now()];refreshYoutubeAvatar(k).catch(e=>console.error("[YOUTUBE AVATAR]",e.message));const[st,fw]=await Promise.all(urls.map((u,i)=>get(u).then(j=>{if(i===1&&j.refreshFailed)throw Error(j.refreshFailure||"FreeWebTools refresh failed");log(k,i?"FreeWebTools":"SCTools");return j;}).catch(e=>{log(k,i?"FreeWebTools":"SCTools",e);return null;})));if(st?.stats){const x=st.stats;d.sctools={estSubscribers:num(x.estCount),linearSubscribers:num(x.linearCount),apiSubscribers:num(x.apiCount),estViews:num(x.viewCount),apiViews:null,estVideos:null,apiVideos:num(x.videoCount),hourly:num(st.averages?.hourly),daily:num(st.averages?.daily),nextUpdate:st.nextUpdate??null};d.channel={...d.channel,name:st.info?.name||d.channel.name||"",country:st.info?.country||d.channel.country||""};}if(fw){const e=fw.estimation||{},description=typeof fw.description==="string"?fw.description:"";d.freewebtools={estimatedSubscribers:num(e.estimated_count),displayCount:e.display_count??null,apiSubscribers:num(fw.subscriberCount),estimatedViews:null,viewCount:num(fw.viewCount),estimatedVideos:null,videoCount:num(fw.videoCount),hourly:num(e.growth_rate_per_hour),daily:num(e.growth_rate_per_day),confidence:e.confidence??null,fromCache:!!fw.fromCache};d.channel={...d.channel,name:d.channel.name||fw.title||"",handle:fw.customUrl||d.channel.handle||"",language:fw.language||d.channel.language||"",country:d.channel.country||fw.country||""};if(description){d.channel.descriptionOriginal=description;d.channel.description=description;d.channel.descriptionEnglish=k==="lucan"?"Jesus loves you! I hope to make you happy with every video!":description;}}d.updated=Date.now();d.error=!st&&!fw?"Both sources unavailable":null;};
 const updateAll=async()=>{if(busy||shuttingDown)return;busy=true;try{await Promise.all(Object.keys(CHANNELS).map(update));console.log("["+new Date().toLocaleTimeString()+"] Updated | Lucan: "+(data.lucan.updated?"OK":"NO DATA")+" | MY CHANNEL: "+(data.mine.updated?"OK":"NO DATA"));}catch(e){console.error("[SERVER]",e.message);}finally{busy=false;}};
-const server=app.listen(PORT,HOST,()=>{console.log("[WEB] Listening on "+HOST+":"+PORT);console.log("SCTools + FreeWebTools Tracker running");console.log("[STREAM] Manual control: /stream-control");console.log("[RESOURCE] Endpoint: /api/resource-usage | periodic logging: "+(RESOURCE_LOGS?"enabled":"disabled"));if(RESOURCE_LOGS){logResources();resourceTimer=setInterval(logResources,RESOURCE_INTERVAL);resourceTimer.unref();}updateAll();refreshTimer=setInterval(updateAll,5000);});
+bootLog("http-listen-call",{host:HOST,port:PORT});
+const server=app.listen(PORT,HOST,()=>{bootLog("http-listening",{host:HOST,port:PORT});console.log("[WEB] Listening on "+HOST+":"+PORT);console.log("SCTools + FreeWebTools Tracker running");console.log("[STREAM] Manual control: /stream-control");console.log("[RESOURCE] Endpoint: /api/resource-usage | periodic logging: "+(RESOURCE_LOGS?"enabled":"disabled"));if(RESOURCE_LOGS){logResources();resourceTimer=setInterval(logResources,RESOURCE_INTERVAL);resourceTimer.unref();}updateAll();refreshTimer=setInterval(updateAll,5000);});
 const shutdown=async()=>{if(shuttingDown)return;shuttingDown=true;console.log("Shutting down");if(refreshTimer)clearInterval(refreshTimer);if(resourceTimer)clearInterval(resourceTimer);eventLoop.disable();const force=setTimeout(()=>process.exit(1),12000);force.unref();try{await liveStream.stop();}catch(e){console.error("[SHUTDOWN STREAM]",e.message);}server.close(()=>{clearTimeout(force);process.exit(0);});};
 process.on("SIGTERM",shutdown);
 process.on("SIGINT",shutdown);
