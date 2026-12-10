@@ -102,7 +102,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
  app.get("/api/ffmpeg-native/profile",controlAuth,async(q,r)=>{
   if(benchmarkBusy)return r.status(409).json({ok:false,error:"Another FFmpeg diagnostic is already running."});
   const stream=getStreamStatus?.();
-  if(stream?.active||stream?.starting)return r.status(409).json({ok:false,error:"Stop the live stream before running the filter-layer profile. This diagnostic intentionally uses the full CPU quota."});
+  if(stream?.active||stream?.starting)return r.status(409).json({ok:false,error:"Stop the live stream before running the cumulative filter-stage profile. This diagnostic intentionally uses the full CPU quota."});
   const seconds=Math.max(1,Math.min(3,Number(q.query.seconds)||2));
   benchmarkBusy=true;
   const startedAt=Date.now();
@@ -110,22 +110,34 @@ function attach(app,controlAuth,getData,getStreamStatus){
    const data=dashboardData(getData());renderer.writeData(data);
    const [lucanAvatar,mineAvatar]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);
    const background=renderer.composeBackground(lucanAvatar,mineAvatar,{includeOdometers:false});
-   const layers=renderer.buildFilterLayers(),tests=[{name:"fullGraph",filter:renderer.buildFilter()},...Object.entries(layers).map(([name,filter])=>({name,filter}))],results=[];
+   const layers=renderer.buildFilterLayers(),productionFilter=renderer.buildFilter(),layerOrder=Object.keys(layers),additions=["mainSubscriberPanel","sourceTable","gainChart","remainingPanel","lucanProfile","myChannel","header","musicTicker","footer","animatedNeonRibbons"];
+   const missing=additions.filter(name=>!Object.prototype.hasOwnProperty.call(layers,name)),unexpected=layerOrder.filter(name=>!additions.includes(name));
+   if(missing.length||unexpected.length)throw Error("Cumulative profile layer map changed. Missing: "+missing.join(",")+"; unexpected: "+unexpected.join(","));
+   const tests=[{name:"backgroundOnly",addedLayer:null,includedLayers:[],filter:""}];
+   for(let i=0;i<additions.length;i++){
+    const included=new Set(additions.slice(0,i+1)),filter=layerOrder.filter(name=>included.has(name)).map(name=>layers[name]).filter(Boolean).join(",");
+    tests.push({name:"backgroundPlus"+additions[i][0].toUpperCase()+additions[i].slice(1),addedLayer:additions[i],includedLayers:additions.slice(0,i+1),filter});
+   }
+   if(tests[tests.length-1].filter!==productionFilter)throw Error("Cumulative final stage does not exactly match the production filter graph; refusing to report mismatched measurements.");
+   const results=[];
    for(const test of tests){
-    const args=["-hide_banner","-loglevel","info","-benchmark","-filter_threads","1","-loop","1","-framerate","10","-i",background,"-vf",test.filter,"-t",String(seconds),"-an","-progress","pipe:1","-nostats","-f","null","-"];
+    const args=["-hide_banner","-loglevel","info","-benchmark","-filter_threads","1","-loop","1","-framerate","10","-i",background];
+    if(test.filter)args.push("-vf",test.filter);
+    args.push("-t",String(seconds),"-an","-progress","pipe:1","-nostats","-f","null","-");
     const result=await new Promise((resolve,reject)=>{
-     const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});let stdout="",stderr="",timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("Filter profile timed out at layer "+test.name));},15000);
+     const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});let stdout="",stderr="",timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("Cumulative filter profile timed out at stage "+test.name));},15000);
      child.stdout.setEncoding("utf8");child.stdout.on("data",s=>{stdout=(stdout+s).slice(-12000);});
      child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-12000);});
      child.once("error",e=>{clearTimeout(timer);reject(e);});
-     child.once("close",code=>{clearTimeout(timer);if(code!==0)return reject(Error("FFmpeg profile failed for "+test.name+": "+stderr.slice(-1800)));const frameMatches=[...stdout.matchAll(/frame=(\d+)/g)],frameCount=frameMatches.length?Number(frameMatches[frameMatches.length-1][1]):null,bench=[...stderr.matchAll(/bench:\s+utime=([0-9.]+)s\s+stime=([0-9.]+)s\s+rtime=([0-9.]+)s/g)].pop(),filterNodes=(test.filter.match(/(?:^|,)draw(?:box|text)=/g)||[]).length;if(!frameCount||!bench)return reject(Error("FFmpeg returned incomplete profile metrics for "+test.name+" (frames="+frameCount+", benchmark="+Boolean(bench)+"). stdout="+stdout.slice(-900)+" stderr="+stderr.slice(-1400)));resolve({name:test.name,filterNodes,filterChars:test.filter.length,frames:frameCount,elapsedSeconds:Number(bench[3]),cpuSeconds:Number((Number(bench[1])+Number(bench[2])).toFixed(4)),stderrTail:null});});
+     child.once("close",code=>{clearTimeout(timer);if(code!==0)return reject(Error("FFmpeg cumulative profile failed at "+test.name+": "+stderr.slice(-1800)));const frameMatches=[...stdout.matchAll(/frame=(\\d+)/g)],frameCount=frameMatches.length?Number(frameMatches[frameMatches.length-1][1]):null,bench=[...stderr.matchAll(/bench:\\s+utime=([0-9.]+)s\\s+stime=([0-9.]+)s\\s+rtime=([0-9.]+)s/g)].pop(),filterNodes=(test.filter.match(/(?:^|,)draw(?:box|text)=/g)||[]).length;if(!frameCount||!bench)return reject(Error("FFmpeg returned incomplete cumulative metrics for "+test.name+" (frames="+frameCount+", benchmark="+Boolean(bench)+"). stdout="+stdout.slice(-900)+" stderr="+stderr.slice(-1400)));resolve({name:test.name,addedLayer:test.addedLayer,includedLayers:test.includedLayers,filterNodes,filterChars:test.filter.length,frames:frameCount,elapsedSeconds:Number(bench[3]),cpuSeconds:Number((Number(bench[1])+Number(bench[2])).toFixed(4))});});
     });
-    results.push(result);
+    const previous=results[results.length-1]||null,delta=previous?Number((result.cpuSeconds-previous.cpuSeconds).toFixed(4)):null;
+    results.push({...result,fps:Number((result.frames/Math.max(.001,result.elapsedSeconds)).toFixed(2)),cpuMsPerFrame:Number((result.cpuSeconds*1000/result.frames).toFixed(2)),cpuUtilizationPercent:Number((result.cpuSeconds/Math.max(.001,result.elapsedSeconds)*100).toFixed(1)),incrementalCpuSeconds:delta,incrementalCpuMsPerFrame:delta===null?null:Number((delta*1000/result.frames).toFixed(2)),filterNodesAdded:previous?result.filterNodes-previous.filterNodes:result.filterNodes,filterCharsAdded:previous?result.filterChars-previous.filterChars:result.filterChars});
    }
-   const full=results[0],ranked=results.slice(1).sort((a,b)=>(b.cpuSeconds??-1)-(a.cpuSeconds??-1));
-   r.set("Cache-Control","no-store").json({ok:true,diagnostic:"isolated-filter-layer-profile",secondsPerTest:seconds,warning:"Each layer is measured alone over the cached background; layer CPU times are comparative, not additive. FullGraph is the production graph baseline.",totalElapsedMs:Date.now()-startedAt,fullGraph:full,layers:ranked});
-   console.log("[FFMPEG-FILTER-LAYER-PROFILE] "+JSON.stringify({secondsPerTest:seconds,totalElapsedMs:Date.now()-startedAt,fullGraph:full,layers:ranked.map(({name,filterNodes,frames,elapsedSeconds,cpuSeconds})=>({name,filterNodes,frames,elapsedSeconds,cpuSeconds}))}));
-  }catch(e){if(!r.headersSent)r.status(500).json({ok:false,error:e.message});console.error("[FFMPEG-FILTER-LAYER-PROFILE] "+(e?.stack||e));}
+   const fullGraph=results[results.length-1];
+   r.set("Cache-Control","no-store").json({ok:true,diagnostic:"cumulative-filter-stage-profile",secondsPerTest:seconds,warning:"Stages are cumulative from the cached background. Each stage is a separate FFmpeg process; incremental CPU is the difference from the immediately preceding stage and can be noisy. The final stage is validated byte-for-byte against the production filter graph. Run only while the stream is stopped.",stageOrder:results.map(({name,addedLayer,includedLayers})=>({name,addedLayer,includedLayers})),totalElapsedMs:Date.now()-startedAt,backgroundOnly:results[0],stages:results.slice(1),fullGraph});
+   console.log("[FFMPEG-CUMULATIVE-FILTER-PROFILE] "+JSON.stringify({secondsPerTest:seconds,totalElapsedMs:Date.now()-startedAt,stages:results.map(({name,addedLayer,filterNodes,frames,elapsedSeconds,cpuSeconds,fps,incrementalCpuMsPerFrame})=>({name,addedLayer,filterNodes,frames,elapsedSeconds,cpuSeconds,fps,incrementalCpuMsPerFrame}))}));
+  }catch(e){if(!r.headersSent)r.status(500).json({ok:false,error:e.message});console.error("[FFMPEG-CUMULATIVE-FILTER-PROFILE] "+(e?.stack||e));}
   finally{benchmarkBusy=false;}
  });
  app.get("/api/ffmpeg-native/benchmark",controlAuth,async(q,r)=>{
