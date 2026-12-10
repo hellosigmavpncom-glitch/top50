@@ -41,7 +41,7 @@ async function runRawFlvTest(_renderer,getData,options={}){
      nativeRenderer.setTextReloadFrames(interval);
      await session.refresh();
      const graph=session.getFilter(),graphSha1=require("node:crypto").createHash("sha1").update(graph).digest("hex"),output=path.join(dir,"dashboard-text-reload-"+interval+"-"+Date.now()+".flv");
-     const run=await runFilterProbe("textReloadFrames"+interval,graph,graphSha1,seconds,0,output,playlist.file,session.getBackground(),null,{mode:"text-reload-ab",textReloadFrames:interval,rendererMode:session.getMode(),measurement:"same live-session renderer and dashboard data; one FFmpeg process per interval; identical 3-second measurement and encoder settings"});
+     const run=await runFilterProbe("combinedPrecomposited",graph,graphSha1,seconds,0,output,playlist.file,session.getBackground(),null,{mode:"text-reload-ab",textReloadFrames:interval,rendererMode:session.getMode(),measurement:"same live-session renderer and dashboard data; one FFmpeg process per interval; identical 3-second measurement and encoder settings"});
      if(run.status!=="measured")throw Error("Text reload benchmark interval "+interval+" did not produce measurable FFmpeg output");
      const probe=JSON.parse(execFileSync(ffprobe,["-v","error","-show_entries","stream=codec_type,codec_name,width,height","-of","json",output],{encoding:"utf8",timeout:10000})),video=probe.streams?.find(x=>x.codec_type==="video"),audio=probe.streams?.find(x=>x.codec_type==="audio"),valid=!!video&&!!audio&&Number(video.width)===W&&Number(video.height)===H&&video.codec_name==="h264"&&audio.codec_name==="aac";
      if(!valid)throw Error("Text reload benchmark interval "+interval+" failed H.264/AAC 1280x720 validation");
