@@ -112,13 +112,13 @@ function attach(app,controlAuth,getData,getStreamStatus){
    const background=renderer.composeBackground(lucanAvatar,mineAvatar,{includeOdometers:false});
    const layers=renderer.buildFilterLayers(),tests=[{name:"fullGraph",filter:renderer.buildFilter()},...Object.entries(layers).map(([name,filter])=>({name,filter}))],results=[];
    for(const test of tests){
-    const args=["-hide_banner","-loglevel","error","-benchmark","-filter_threads","1","-loop","1","-framerate","10","-i",background,"-vf",test.filter,"-t",String(seconds),"-an","-progress","pipe:1","-nostats","-f","null","-"];
+    const args=["-hide_banner","-loglevel","info","-benchmark","-filter_threads","1","-loop","1","-framerate","10","-i",background,"-vf",test.filter,"-t",String(seconds),"-an","-progress","pipe:1","-nostats","-f","null","-"];
     const result=await new Promise((resolve,reject)=>{
      const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});let stdout="",stderr="",timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("Filter profile timed out at layer "+test.name));},15000);
      child.stdout.setEncoding("utf8");child.stdout.on("data",s=>{stdout=(stdout+s).slice(-12000);});
      child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-12000);});
      child.once("error",e=>{clearTimeout(timer);reject(e);});
-     child.once("close",code=>{clearTimeout(timer);if(code!==0)return reject(Error("FFmpeg profile failed for "+test.name+": "+stderr.slice(-1800)));const frameMatches=[...stdout.matchAll(/(?:^|\\n)frame=(\\d+)/g)],frameCount=frameMatches.length?Number(frameMatches[frameMatches.length-1][1]):null,bench=[...stderr.matchAll(/bench:\\s+utime=([0-9.]+)s\\s+stime=([0-9.]+)s\\s+rtime=([0-9.]+)s/g)].pop();resolve({name:test.name,filterNodes:test.filter.split(",").length,filterChars:test.filter.length,frames:frameCount,elapsedSeconds:bench?Number(bench[3]):null,cpuSeconds:bench?Number((Number(bench[1])+Number(bench[2])).toFixed(4)):null,stderrTail:bench?null:stderr.slice(-700)});});
+     child.once("close",code=>{clearTimeout(timer);if(code!==0)return reject(Error("FFmpeg profile failed for "+test.name+": "+stderr.slice(-1800)));const frameMatches=[...stdout.matchAll(/frame=(\\d+)/g)],frameCount=frameMatches.length?Number(frameMatches[frameMatches.length-1][1]):null,bench=[...stderr.matchAll(/bench:\\s+utime=([0-9.]+)s\\s+stime=([0-9.]+)s\\s+rtime=([0-9.]+)s/g)].pop(),filterNodes=(test.filter.match(/(?:^|,)draw(?:box|text)=/g)||[]).length;if(!frameCount||!bench)return reject(Error("FFmpeg returned incomplete profile metrics for "+test.name+" (frames="+frameCount+", benchmark="+Boolean(bench)+"). stdout="+stdout.slice(-900)+" stderr="+stderr.slice(-1400)));resolve({name:test.name,filterNodes,filterChars:test.filter.length,frames:frameCount,elapsedSeconds:Number(bench[3]),cpuSeconds:Number((Number(bench[1])+Number(bench[2])).toFixed(4)),stderrTail:null});});
     });
     results.push(result);
    }
