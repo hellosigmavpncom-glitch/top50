@@ -31,7 +31,7 @@ const sample={
  youtubeMark:"▶",roadIcon:"▶",verifiedLucan:"✓",verifiedMine:"✓",crown:"♛",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"↻",liveDot:"●",connectedDot:"●",musicNote:"♫",musicLabel:"NOW PLAYING",musicTrack:"MUSIC WILL APPEAR WHEN STREAMING"
 };
 const fields=Object.keys(sample),lastValues=new Map();
-let filterCache=null,backgroundReady=false,lastProgressValue=null;
+let filterCache=null,filterLayerCache=null,backgroundReady=false,lastProgressValue=null;
 const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/g,"\\'").replace(/,/g,"\\,").replace(/%/g,"\\%");
 function ensureTextFile(key){fs.mkdirSync(DATA_DIR,{recursive:true});const file=path.join(DATA_DIR,key+".txt");if(!fs.existsSync(file))fs.writeFileSync(file,String(sample[key]??" "),"utf8");return file;}
 const ODOMETER_LAYOUT=[
@@ -78,20 +78,23 @@ function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){con
 function glyph(key,x,y,size,color,width=40,align="left"){if(key==="verifiedLucan"||key==="verifiedMine"){const bx=x,by=y+1;return "drawtext=fontfile='"+esc(badgeFont)+"':text='●':x="+bx+":y="+by+":fontsize="+Math.round(size*1.18)+":fontcolor=#168cff:borderw=2:bordercolor=#168cff@0.55:shadowcolor=#168cff@0.95:shadowx=0:shadowy=0:fix_bounds=1,drawtext=fontfile='"+esc(badgeFont)+"':text='✓':x="+(bx+6)+":y="+(by+5)+":fontsize="+Math.round(size*.66)+":fontcolor=#ffffff:borderw=0:shadowcolor=#ffffff@0.35:shadowx=0:shadowy=0:fix_bounds=1";}const file=ensureTextFile(key),px=align==="center"?x+"+("+width+"-text_w)/2":String(x),fs=Math.round(size*1.30),reload=LIVE_TEXT_KEYS.has(key)?":reload=1":"";if(key==="liveDot"||key==="connectedDot"){const c=key==="liveDot"?"#ff315c":"#43a5ff",g=key==="liveDot"?"#ff174d":"#168cff";return "drawtext=fontfile='"+esc(symbolFont)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+fs+":fontcolor="+c+":borderw=2:bordercolor="+g+"@0.42:shadowcolor="+g+"@0.55:shadowx=0:shadowy=0:fix_bounds=1";}const core="drawtext=fontfile='"+esc(symbolFont)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+fs+":fontcolor="+color+":borderw=0:shadowcolor="+color+"@0.95:shadowx=0:shadowy=0:fix_bounds=1";return core;}
 function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
- const f=[],add=(k,x,y,s,c,w,b=true,a="left")=>f.push(text(k,x,y,s,c,w,b,a)),ico=(k,x,y,s,c,w=40)=>f.push(glyph(k,x,y,s,c,w));
+ const layerFilters={};let activeLayer="animatedNeonRibbons";const f=new Proxy([],{get(target,key){if(key==="push")return(...items)=>{(layerFilters[activeLayer]||(layerFilters[activeLayer]=[])).push(...items);return Array.prototype.push.apply(target,items);};return Reflect.get(target,key);}}),add=(k,x,y,s,c,w,b=true,a="left")=>f.push(text(k,x,y,s,c,w,b,a)),ico=(k,x,y,s,c,w=40)=>f.push(glyph(k,x,y,s,c,w));
  // Fresh FFmpeg-only panel surfaces; the previous generated screenshot-derived background is no longer used.
  // Panel backgrounds are composited behind avatars in composeBackground().
  // Animated neon ribbons remain above the clean base and behind dashboard text.
  f.push("drawbox=x='25+110*sin(t*0.09)':y='62+42*sin(t*0.16)':w=1190:h=34:color=0x00cfff@0.070:t=fill","drawbox=x='25+110*sin(t*0.09)':y='72+42*sin(t*0.16)':w=1190:h=15:color=0x00eaff@0.075:t=fill","drawbox=x='25+110*sin(t*0.09)':y='77+42*sin(t*0.16)':w=1190:h=3:color=0xc8ffff@0.095:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='205+52*sin(t*0.13+0.7)':w=1080:h=38:color=0x176bff@0.038:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='216+52*sin(t*0.13+0.7)':w=1080:h=16:color=0x258cff@0.045:t=fill","drawbox=x='65-135*sin(t*0.075+1)':y='222+52*sin(t*0.13+0.7)':w=1080:h=3:color=0xb5eaff@0.055:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='402+46*sin(t*0.12+1.5)':w=1160:h=36:color=0xb51cff@0.040:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='412+46*sin(t*0.12+1.5)':w=1160:h=15:color=0xf02dff@0.045:t=fill","drawbox=x='35+145*sin(t*0.065+2)':y='418+46*sin(t*0.12+1.5)':w=1160:h=3:color=0xffc8ff@0.060:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='570+34*sin(t*0.15+2)':w=1100:h=34:color=0x087dff@0.035:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='580+34*sin(t*0.15+2)':w=1100:h=14:color=0x00cfff@0.045:t=fill","drawbox=x='55-120*sin(t*0.08+2.4)':y='585+34*sin(t*0.15+2)':w=1100:h=3:color=0xc4faff@0.055:t=fill");
+ activeLayer="header";
  // HEADER — scaled to the supplied 1672x941 reference
  f.push("drawbox=x=14:y=14:w=55:h=40:color=0x762cff@0.28:t=fill","drawbox=x=16:y=16:w=51:h=36:color=0x6d16ff@0.98:t=fill","drawbox=x=18:y=18:w=47:h=32:color=0x862cff@0.98:t=fill");ico("youtubeMark",31,18,22,"#ffffff",30);
  add("headingName",82,18,36,"#f0f3ff",320,true);add("headingDivider",397,18,36,"#8000ff",20,true);add("headingGoal",420,18,32,"#b000ff",360,true);
  ico("liveDot",1132,19,21,"#ff315c",30);add("live",1165,15,32,"#ff315c",105,true);
+ activeLayer="lucanProfile";
  // LUCAN PROFILE CARD
  ico("crown",191,87,24,"#36baff",34);add("profileName",192,115,19,"#ffffff",115,true);ico("verifiedLucan",282,140,21,"#168cff",24);
  add("profileHandle",192,171,14,"#d8e5ff",140,true);
  add("descriptionLine1",192,192,12,"#f5efff",140,true);add("descriptionLine2",192,206,12,"#f5efff",140,true);add("descriptionLine3",192,220,12,"#f5efff",140,true);add("descriptionLine4",192,234,12,"#f5efff",140,true);
  f.push("drawbox=x=187:y=243:w=132:h=35:color=0x7d2cff@0.28:t=fill","drawbox=x=190:y=245:w=126:h=31:color=0xb45cff@0.98:t=2","drawbox=x=193:y=248:w=120:h=25:color=0x160b27@0.99:t=fill","drawbox=x=196:y=249:w=114:h=2:color=0xe0a0ff@0.95:t=fill","drawbox=x=196:y=270:w=114:h=2:color=0x7d35ff@0.98:t=fill");ico("roadIcon",198,250,17,"#a000ff",22);add("roadBadge",222,253,9,"#ffffff",91,true,"center");
+ activeLayer="myChannel";
  // MY CHANNEL HEADER + CARD
  f.push("drawbox=x=8:y=272:w=15:h=26:color=0xff174d@0.52:t=fill","drawbox=x=12:y=260:w=12:h=35:color=0xff315c@0.92:t=fill","drawbox=x=14:y=267:w=9:h=27:color=0xff6a1b@0.99:t=fill","drawbox=x=16:y=274:w=6:h=19:color=0xffb52b@0.99:t=fill","drawbox=x=18:y=281:w=4:h=11:color=0xffffc2@0.99:t=fill","drawbox=x=24:y=256:w=17:h=40:color=0xff174d@0.58:t=fill","drawbox=x=28:y=250:w=13:h=44:color=0xff315c@0.94:t=fill","drawbox=x=30:y=258:w=10:h=36:color=0xff6a1b@0.99:t=fill","drawbox=x=32:y=267:w=7:h=26:color=0xffb52b@0.99:t=fill","drawbox=x=34:y=277:w=4:h=15:color=0xffffc2@0.99:t=fill","drawbox=x=41:y=266:w=15:h=30:color=0xff174d@0.52:t=fill","drawbox=x=44:y=260:w=11:h=35:color=0xff315c@0.92:t=fill","drawbox=x=46:y=268:w=8:h=26:color=0xff6a1b@0.99:t=fill","drawbox=x=48:y=277:w=5:h=15:color=0xffffc2@0.99:t=fill");ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
  add("mineName",128,350,22,"#ffffff",150,true);ico("verifiedMine",282,350,24,"#168cff",30);add("mineHandle",128,380,15,"#d8e5ff",150,true);
@@ -100,6 +103,7 @@ function buildFilter(){
  add("channelEstLabel",22,444,11,"#aabce8",35,true);add("channelApiLabel",22,469,11,"#aabce8",35,true);
  for(const c of channelCols){add(c.est,c.x+30,441,15,"#ffffff",66,true,"center");add(c.api,c.x+30,466,15,"#ffffff",66,true,"center");}
  f.push("drawbox=x=122:y=400:w=1:h=75:color=0x29416e@0.9:t=1","drawbox=x=226:y=400:w=1:h=75:color=0x29416e@0.9:t=1");
+ activeLayer="mainSubscriberPanel";
  // MAIN SUBSCRIBER PANEL
  ico("trendIcon",365,91,35,"#18dfff",42);add("mainLabel",408,96,16,"#eaf3ff",264,true);add("mainSubLabel",408,117,14,"#eaf3ff",264,true);
  // Subscriber values are live textfile inputs reloaded by the persistent FFmpeg filter graph.
@@ -111,6 +115,7 @@ function buildFilter(){
  f.push("drawbox=x=365:y=376:w=294:h=1:color=0x34517f@0.9:t=1","drawbox=x=464:y=393:w=1:h=61:color=0x29416e@0.9:t=1","drawbox=x=560:y=393:w=1:h=61:color=0x29416e@0.9:t=1");
  add("estimateLabel",367,391,10,"#dce7ff",94,true,"center");add("hourlyLabel",467,391,10,"#dce7ff",90,true,"center");add("dailyLabel",563,391,10,"#dce7ff",90,true,"center");
  add("estimate",367,429,18,"#25e5c0",94,true,"center");add("hourly",467,429,18,"#25e5c0",90,true,"center");add("daily",563,429,18,"#25e5c0",90,true,"center");
+ activeLayer="gainChart";
  // GAIN PER SECOND PANEL: chart is confined to y=275..380.
  ico("bolt",713,90,39,"#16dfff",44);add("gainLabel",757,103,17,"#eaf3ff",207,true);
  add("gainPerSecond",700,174,66,"#ffffff",264,true,"center");
@@ -118,6 +123,7 @@ function buildFilter(){
  for(let i=0;i<bars.length;i++){const x=700+i*15,phase=(i*.61).toFixed(3),height="("+bars[i]+"+4*sin(t*2.1+"+phase+"))",top="(380-"+height+")";f.push("drawbox=x="+(x-4)+":y=("+top+"-5):w=19:h=("+height+"+10):color=0xc020ff@0.24:t=fill","drawbox=x="+(x-1)+":y=("+top+"-2):w=15:h=("+height+"+4):color=0xff25d4@0.18:t=fill","drawbox=x="+x+":y="+top+":w=11:h=("+height+"*0.34):color=0xff3bdc@0.99:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.34)):w=11:h=("+height+"*0.33):color=0xc72cff@0.99:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.67)):w=11:h=("+height+"*0.33):color=0x783bff@0.99:t=fill");}
  f.push("drawbox=x=700:y=383:w=264:h=1:color=0x3c3975@0.9:t=1","drawbox=x=708:y=399:w=248:h=62:color=0x9b20ff@0.20:t=fill","drawbox=x=712:y=403:w=240:h=52:color=0x9b20ff@0.26:t=fill","drawbox=x=715:y=405:w=234:h=48:color=0x260b58@0.98:t=fill","drawbox=x=715:y=405:w=234:h=48:color=0x8b22ff@0.98:t=3","drawbox=x=718:y=408:w=228:h=2:color=0xe45cff@0.85:t=fill");
  ico("pulseIcon",738,412,31,"#d27cff",42);add("liveAverageLabel",786,420,17,"#f5d8ff",155,true);
+ activeLayer="remainingPanel";
  // REMAINING PANEL
  ico("flagIcon",1003,91,36,"#eaf3ff",42);add("remainingLabel",1047,96,15,"#f5f7ff",215,true,"center");add("remainingSubLabel",1047,119,16,"#f5f7ff",215,true,"center");
  add("remaining",990,185,50,"#ffffff",270,true,"center");
@@ -127,9 +133,11 @@ function buildFilter(){
  add("progressPercent",1207,286,17,"#f5f7ff",54,true,"center");
  f.push("drawbox=x=1004:y=369:w=248:h=1:color=0x3c3975@0.9:t=1","drawbox=x=999:y=397:w=256:h=62:color=0x9b20ff@0.20:t=fill","drawbox=x=1002:y=400:w=250:h=56:color=0x9b20ff@0.28:t=fill","drawbox=x=1005:y=403:w=244:h=50:color=0x270a5a@0.98:t=fill","drawbox=x=1005:y=403:w=244:h=50:color=0xb12cff@0.98:t=3","drawbox=x=1008:y=406:w=238:h=2:color=0xe45cff@0.85:t=fill");
  ico("targetIcon",1017,411,32,"#e3aaff",42);add("progressLabel",1064,418,16,"#f7e5ff",173,true);
+ activeLayer="musicTicker";
  // MUSIC TICKER — moved into the unused header gap so it has a dedicated row without changing dashboard panels.
  f.push("drawbox=x=658:y=12:w=460:h=42:color=0x7d35ff@0.30:t=fill","drawbox=x=660:y=14:w=456:h=38:color=0x081329@0.96:t=fill","drawbox=x=660:y=14:w=456:h=1:color=0x27a9ff@0.82:t=fill","drawbox=x=660:y=51:w=456:h=1:color=0x8b36ff@0.82:t=fill","drawtext=fontfile='"+esc(boldFont)+"':textfile='"+esc(ensureTextFile("musicTrack"))+"':reload=1:expansion=none:x='max(660,min(1105-text_w,1105-mod(t*90\\,text_w+310)))':y=25:fontsize=13:fontcolor=#f5f7ff:borderw=0:shadowcolor=#27a9ff@0.35:shadowx=0:shadowy=1:fix_bounds=1","drawbox=x=660:y=15:w=132:h=36:color=0x081329@0.98:t=fill","drawbox=x=1105:y=15:w=9:h=36:color=0x081329@0.98:t=fill");
  ico("musicNote",669,22,18,"#25e5c0",22);add("musicLabel",695,27,11,"#25e5c0",94,true);
+ activeLayer="sourceTable";
  // SOURCE TABLE
  ico("databaseIcon",21,506,28,"#c9e7ff",38);add("sourceTitle",57,512,21,"#f5f7ff",220,true);
  ico("liveDot",1084,508,21,"#25e5c0",23);add("providerStatus",1107,512,15,"#25e5c0",150,true);
@@ -139,6 +147,7 @@ function buildFilter(){
  for(const [ic,k,x,y,c] of rowLabels){ico(ic,x,y-2,21,c,28);add(k,x+31,y,14,"#a9bcff",135,true);}
  const keys=[["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers"],["sourceEstViews","sourceApiViews","freeEstViews","freeApiViews"],["sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]];
  for(let r=0;r<3;r++)for(let c=0;c<4;c++)add(keys[r][c],[188,458,728,998][c],570+r*28,17,c%2===0?"#25e5c0":"#e9eaff",245,true);
+ activeLayer="footer";
  // FOOTER — grouped labels and bold values; conversions are subordinate to the growth-rate group.
  add("updatedLabel",30,640,14,"#aabce8",195,true,"center");add("updated",30,680,25,"#f5f7ff",195,true,"center");
  add("growthLabel",255,640,15,"#c99bff",260,true,"center");add("growth",255,680,27,"#e8a0ff",260,true,"center");
@@ -146,8 +155,9 @@ function buildFilter(){
  add("perHour",710,671,22,"#ffffff",145,true,"center");add("perHourLabel",710,700,13,"#aabce8",145,true,"center");
  add("perDay",875,671,22,"#ffffff",165,true,"center");add("perDayLabel",875,700,13,"#aabce8",165,true,"center");
  ico("connectedDot",1082,669,25,"#55b7ff",28);add("connected",1115,675,18,"#69baff",140,true);
- filterCache=f.join(",");return filterCache;
+ filterCache=f.join(",");filterLayerCache=Object.fromEntries(Object.entries(layerFilters).map(([key,items])=>[key,items.join(",")]));return filterCache;
 }
+function buildFilterLayers(){buildFilter();return {...(filterLayerCache||{})};}
 function ensureBackground(){
  stageMemory("ensure-background-enter");
  const reportFile=path.join(path.dirname(BG_FILE),"dashboard-ocr-report.json");
@@ -374,4 +384,4 @@ function createLiveSession(options={}){
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:"",lucanAvatar:"",mineAvatar:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";else if(argv[i]==="--lucan-avatar")out.lucanAvatar=argv[++i]||"";else if(argv[i]==="--mine-avatar")out.mineAvatar=argv[++i]||"";}return out;}
 async function run(){const opts=parseArgs(process.argv.slice(2));let data={...sample};if(opts.dataFile)data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);let timer=null;if(opts.dataFile)timer=setInterval(()=>{try{data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);}catch(e){console.error("[FFMPEG-NATIVE] data update: "+e.message);}},250);const bg=composeBackground(opts.lucanAvatar,opts.mineAvatar,{includeOdometers:false}),output=opts.output?path.resolve(opts.output):"NUL",args=["-hide_banner","-loglevel","error","-loop","1","-framerate",String(FPS),"-i",bg,"-vf",buildFilter(),"-t",String(opts.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats"];if(opts.output)args.push("-y",output);else args.push("-f","null","-");console.log("[FFMPEG-NATIVE] Full FFmpeg redraw, no screenshot background | "+W+"x"+H+" @ "+FPS+" FPS");const start=performance.now();let frames=0,stderr="";const child=spawn(FFMPEG,args,{stdio:["ignore","pipe","pipe"]});child.stdout.setEncoding("utf8");let pending="";child.stdout.on("data",chunk=>{pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop();for(const line of lines){const i=line.indexOf("=");if(i>0&&line.slice(0,i)==="frame")frames=Number(line.slice(i+1))||frames;}});child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-8000);});const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});if(timer)clearInterval(timer);const elapsed=(performance.now()-start)/1000,result={ok:code===0,renderer:"FFmpeg-only full redraw on generated background",resolution:W+"x"+H,targetFPS:FPS,frames,elapsedSeconds:Number(elapsed.toFixed(2)),achievedFPS:Number((frames/Math.max(.001,elapsed)).toFixed(2)),backgroundVersion:BG_VERSION,backgroundTemplate:TEMPLATE_FILE,referenceScreenshotUsedAsBackground:false,output:opts.output?output:null,error:code===0?null:stderr.trim()||"FFmpeg exited with code "+code};console.log(JSON.stringify(result,null,2));if(code!==0)process.exitCode=1;}
 if(require.main===module)run().catch(e=>{console.error("[FFMPEG-NATIVE] "+e.stack);process.exitCode=1;});
-module.exports={buildFilter,ensureBackground,composeBackground,writeData,renderOdometerFrame,createLiveSession,LIVE_UPDATE_INTERVAL_MS,run,BG_FILE,BG_VERSION};
+module.exports={buildFilter,buildFilterLayers,ensureBackground,composeBackground,writeData,renderOdometerFrame,createLiveSession,LIVE_UPDATE_INTERVAL_MS,run,BG_FILE,BG_VERSION};

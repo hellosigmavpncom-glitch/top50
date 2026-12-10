@@ -99,6 +99,35 @@ function attach(app,controlAuth,getData,getStreamStatus){
    if(!r.headersSent)r.status(500).json({ok:false,error:e.message});
   }
  });
+ app.get("/api/ffmpeg-native/profile",controlAuth,async(q,r)=>{
+  if(benchmarkBusy)return r.status(409).json({ok:false,error:"Another FFmpeg diagnostic is already running."});
+  const stream=getStreamStatus?.();
+  if(stream?.active||stream?.starting)return r.status(409).json({ok:false,error:"Stop the live stream before running the filter-layer profile. This diagnostic intentionally uses the full CPU quota."});
+  const seconds=Math.max(1,Math.min(3,Number(q.query.seconds)||2));
+  benchmarkBusy=true;
+  const startedAt=Date.now();
+  try{
+   const data=dashboardData(getData());renderer.writeData(data);
+   const [lucanAvatar,mineAvatar]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);
+   const background=renderer.composeBackground(lucanAvatar,mineAvatar,{includeOdometers:false});
+   const layers=renderer.buildFilterLayers(),tests=[{name:"fullGraph",filter:renderer.buildFilter()},...Object.entries(layers).map(([name,filter])=>({name,filter}))],results=[];
+   for(const test of tests){
+    const args=["-hide_banner","-loglevel","error","-benchmark","-filter_threads","1","-loop","1","-framerate","10","-i",background,"-vf",test.filter,"-t",String(seconds),"-an","-progress","pipe:1","-nostats","-f","null","-"];
+    const result=await new Promise((resolve,reject)=>{
+     const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});let stdout="",stderr="",timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("Filter profile timed out at layer "+test.name));},15000);
+     child.stdout.setEncoding("utf8");child.stdout.on("data",s=>{stdout=(stdout+s).slice(-12000);});
+     child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-12000);});
+     child.once("error",e=>{clearTimeout(timer);reject(e);});
+     child.once("close",code=>{clearTimeout(timer);if(code!==0)return reject(Error("FFmpeg profile failed for "+test.name+": "+stderr.slice(-1800)));const frameMatches=[...stdout.matchAll(/(?:^|\\n)frame=(\\d+)/g)],frameCount=frameMatches.length?Number(frameMatches[frameMatches.length-1][1]):null,bench=[...stderr.matchAll(/bench:\\s+utime=([0-9.]+)s\\s+stime=([0-9.]+)s\\s+rtime=([0-9.]+)s/g)].pop();resolve({name:test.name,filterNodes:test.filter.split(",").length,filterChars:test.filter.length,frames:frameCount,elapsedSeconds:bench?Number(bench[3]):null,cpuSeconds:bench?Number((Number(bench[1])+Number(bench[2])).toFixed(4)):null,stderrTail:bench?null:stderr.slice(-700)});});
+    });
+    results.push(result);
+   }
+   const full=results[0],ranked=results.slice(1).sort((a,b)=>(b.cpuSeconds??-1)-(a.cpuSeconds??-1));
+   r.set("Cache-Control","no-store").json({ok:true,diagnostic:"isolated-filter-layer-profile",secondsPerTest:seconds,warning:"Each layer is measured alone over the cached background; layer CPU times are comparative, not additive. FullGraph is the production graph baseline.",totalElapsedMs:Date.now()-startedAt,fullGraph:full,layers:ranked});
+   console.log("[FFMPEG-FILTER-LAYER-PROFILE] "+JSON.stringify({secondsPerTest:seconds,totalElapsedMs:Date.now()-startedAt,fullGraph:full,layers:ranked.map(({name,filterNodes,frames,elapsedSeconds,cpuSeconds})=>({name,filterNodes,frames,elapsedSeconds,cpuSeconds}))}));
+  }catch(e){if(!r.headersSent)r.status(500).json({ok:false,error:e.message});console.error("[FFMPEG-FILTER-LAYER-PROFILE] "+(e?.stack||e));}
+  finally{benchmarkBusy=false;}
+ });
  app.get("/api/ffmpeg-native/benchmark",controlAuth,async(q,r)=>{
   if(benchmarkBusy)return r.status(409).json({ok:false,error:"An FFmpeg-native benchmark is already running."});
   const stream=getStreamStatus?.();
