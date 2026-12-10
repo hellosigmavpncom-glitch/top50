@@ -106,7 +106,7 @@ function attach(app,controlAuth,getData,getStreamStatus){
   const seconds=Math.max(10,Math.min(20,Number(q.query.seconds)||12));
   benchmarkBusy=true;
   const startedAt=Date.now(),baseData=dashboardData(getData());
-  const strategies=[{name:"everyFrame",reloadFrames:1,updateAtFrame:10,description:"Current behavior: reload every live text file on every frame."},{name:"50Frame",reloadFrames:50,updateAtFrame:10,description:"Reload live text files every 50 frames; update arrives early and waits for the next reload boundary."},{name:"coordinated50Frame",reloadFrames:50,updateAtFrame:40,description:"Write the live update shortly before the 50-frame reload boundary."}];
+  const strategies=[{name:"everyFrame",reloadFrames:1,updateAtFrame:10,description:"Reload live text files every frame; synthetic update is written at frame 10."},{name:"every5Frames",reloadFrames:5,updateAtFrame:10,description:"Reload live text files every 5 frames; synthetic update is written at frame 10."},{name:"every10Frames",reloadFrames:10,updateAtFrame:10,description:"Reload live text files every 10 frames; synthetic update is written at frame 10."},{name:"every50Frames",reloadFrames:50,updateAtFrame:10,description:"Reload live text files every 50 frames; synthetic update is written at frame 10."},{name:"every100Frames",reloadFrames:100,updateAtFrame:10,description:"Reload live text files every 100 frames; synthetic update is written at frame 10."},{name:"every1000Frames",reloadFrames:1000,updateAtFrame:10,description:"Reload live text files every 1000 frames; synthetic update is written at frame 10."}];
   const results=[];
   try{
    renderer.writeData(baseData);
