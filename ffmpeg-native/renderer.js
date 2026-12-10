@@ -28,7 +28,7 @@ const sample={
  sourceEstViews:"18,558,039,970",sourceApiViews:"0",freeEstViews:"0",freeApiViews:"18,558,039,970",
  sourceEstVideos:"0",sourceApiVideos:"2,545",freeEstVideos:"0",freeApiVideos:"2,546",
  updated:"3:58 PM",updatedLabel:"UPDATED",growth:"0.172 / sec",growthLabel:"GROWTH RATE",perMinute:"10",perMinuteLabel:"Per minute",perHour:"619",perHourLabel:"Per hour",perDay:"14,861",perDayLabel:"Per day",
- youtubeMark:"▶",roadIcon:"▶",verifiedLucan:"✓",verifiedMine:"✓",crown:"♛",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"↻",liveDot:"●",connectedDot:"●"
+ youtubeMark:"▶",roadIcon:"▶",verifiedLucan:"✓",verifiedMine:"✓",crown:"♛",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"↻",liveDot:"●",connectedDot:"●",musicNote:"♫",musicLabel:"NOW PLAYING",musicTrack:"MUSIC WILL APPEAR WHEN STREAMING"
 };
 const fields=Object.keys(sample),lastValues=new Map();
 let filterCache=null,backgroundReady=false,lastProgressValue=null;
@@ -126,6 +126,9 @@ function buildFilter(){
  add("progressPercent",1207,286,17,"#f5f7ff",54,true,"center");
  f.push("drawbox=x=1004:y=369:w=248:h=1:color=0x3c3975@0.9:t=1","drawbox=x=999:y=397:w=256:h=62:color=0x9b20ff@0.20:t=fill","drawbox=x=1002:y=400:w=250:h=56:color=0x9b20ff@0.28:t=fill","drawbox=x=1005:y=403:w=244:h=50:color=0x270a5a@0.98:t=fill","drawbox=x=1005:y=403:w=244:h=50:color=0xb12cff@0.98:t=3","drawbox=x=1008:y=406:w=238:h=2:color=0xe45cff@0.85:t=fill");
  ico("targetIcon",1017,411,32,"#e3aaff",42);add("progressLabel",1064,418,16,"#f7e5ff",173,true);
+ // MUSIC TICKER — fixed label with a clipped, continuously scrolling FFmpeg text layer.
+ f.push("drawbox=x=355:y=470:w=910:h=25:color=0x7d35ff@0.32:t=fill","drawbox=x=357:y=472:w=906:h=21:color=0x081329@0.98:t=fill","drawbox=x=357:y=472:w=906:h=1:color=0x27a9ff@0.82:t=fill","drawbox=x=357:y=492:w=906:h=1:color=0x8b36ff@0.82:t=fill","drawtext=fontfile='"+esc(boldFont)+"':textfile='"+esc(ensureTextFile("musicTrack"))+"':reload=1:expansion=none:x='1250-mod(t*90\\,text_w+750)':y=474:fontsize=14:fontcolor=#f5f7ff:borderw=0:shadowcolor=#27a9ff@0.35:shadowx=0:shadowy=1:fix_bounds=1","drawbox=x=357:y=473:w=145:h=19:color=0x081329@0.98:t=fill","drawbox=x=1256:y=473:w=7:h=19:color=0x081329@0.98:t=fill");
+ ico("musicNote",365,474,14,"#25e5c0",20);add("musicLabel",390,477,11,"#25e5c0",108,true);
  // SOURCE TABLE
  ico("databaseIcon",21,506,28,"#c9e7ff",38);add("sourceTitle",57,512,21,"#f5f7ff",220,true);
  ico("liveDot",1084,508,21,"#25e5c0",23);add("providerStatus",1107,512,15,"#25e5c0",150,true);
