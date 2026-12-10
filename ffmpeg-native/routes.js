@@ -99,6 +99,56 @@ function attach(app,controlAuth,getData,getStreamStatus){
    if(!r.headersSent)r.status(500).json({ok:false,error:e.message});
   }
  });
+ app.get("/api/ffmpeg-native/sublayer-profile",controlAuth,async(q,r)=>{
+  if(benchmarkBusy)return r.status(409).json({ok:false,error:"Another FFmpeg diagnostic is already running."});
+  const stream=getStreamStatus?.();
+  if(stream?.active||stream?.starting)return r.status(409).json({ok:false,error:"Stop the live stream before running the sublayer profile. This diagnostic intentionally uses the full CPU quota."});
+  const seconds=Math.max(1,Math.min(3,Number(q.query.seconds)||2));
+  benchmarkBusy=true;
+  const startedAt=Date.now();
+  try{
+   const data=dashboardData(getData());renderer.writeData(data);
+   const [lucanAvatar,mineAvatar]=await Promise.all([cacheAvatar(data.profileAvatarUrl,"lucan"),cacheAvatar(data.mineAvatarUrl,"mine")]);
+   const background=renderer.composeBackground(lucanAvatar,mineAvatar,{includeOdometers:false});
+   const sublayers=renderer.buildFilterSublayers(),parentLayers=renderer.buildFilterLayers(),targets=["mainSubscriberPanel","lucanProfile","gainChart"];
+   const resultsByLayer={};
+   for(const parent of targets){
+    const groups=sublayers[parent],names=Object.keys(groups||{}),expected=parentLayers[parent];
+    if(!names.length||names.some(name=>!groups[name]))throw Error("No sublayers were generated for "+parent+".");
+    const joined=names.map(name=>groups[name]).filter(Boolean).join(",");
+    if(joined!==expected)throw Error("Sublayer reconstruction does not exactly match production layer "+parent+"; refusing to profile incomplete or reordered filters.");
+    const tests=[{name:"backgroundOnly",addedSubLayer:null,includedSubLayers:[],filter:""}];
+    let cumulative="";
+    for(let i=0;i<names.length;i++){const name=names[i];cumulative+=(cumulative?",":"")+groups[name];tests.push({name:"backgroundPlus"+parent[0].toUpperCase()+parent.slice(1)+"."+name,addedSubLayer:name,includedSubLayers:names.slice(0,i+1),filter:cumulative});}
+    const layerResults=[];
+    for(const test of tests){
+     const args=["-hide_banner","-loglevel","info","-benchmark","-filter_threads","1","-loop","1","-framerate","10","-i",background];
+     if(test.filter)args.push("-vf",test.filter);
+     args.push("-t",String(seconds),"-an","-progress","pipe:1","-nostats","-f","null","-");
+     const measured=await new Promise((resolve,reject)=>{
+      const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});let stdout="",stderr="",timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("Sublayer profile timed out at "+parent+"/"+(test.addedSubLayer||"backgroundOnly")));},20000);
+      child.stdout.setEncoding("utf8");child.stdout.on("data",chunk=>{stdout=(stdout+chunk).slice(-12000);});
+      child.stderr.setEncoding("utf8");child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-12000);});
+      child.once("error",error=>{clearTimeout(timer);reject(error);});
+      child.once("close",code=>{
+       clearTimeout(timer);
+       if(code!==0)return reject(Error("FFmpeg sublayer profile failed at "+parent+"/"+(test.addedSubLayer||"backgroundOnly")+": "+stderr.slice(-1800)));
+       const frameMatches=[...stdout.matchAll(/frame=(\d+)/g)],frames=frameMatches.length?Number(frameMatches[frameMatches.length-1][1]):null,bench=[...stderr.matchAll(/bench:\s+utime=([0-9.]+)s\s+stime=([0-9.]+)s\s+rtime=([0-9.]+)s/g)].pop(),filterNodes=(test.filter.match(/(?:^|,)draw(?:box|text)=/g)||[]).length;
+       if(!frames||!bench)return reject(Error("Incomplete FFmpeg metrics at "+parent+"/"+(test.addedSubLayer||"backgroundOnly")+" (frames="+frames+", benchmark="+Boolean(bench)+"). stdout="+stdout.slice(-900)+" stderr="+stderr.slice(-1400)));
+       resolve({name:test.name,addedSubLayer:test.addedSubLayer,includedSubLayers:test.includedSubLayers,filterNodes,filterChars:test.filter.length,frames,elapsedSeconds:Number(bench[3]),cpuSeconds:Number((Number(bench[1])+Number(bench[2])).toFixed(4))});
+      });
+     });
+     const previous=layerResults[layerResults.length-1]||null,delta=previous?Number((measured.cpuSeconds-previous.cpuSeconds).toFixed(4)):null;
+     layerResults.push({...measured,fps:Number((measured.frames/Math.max(.001,measured.elapsedSeconds)).toFixed(2)),cpuMsPerFrame:Number((measured.cpuSeconds*1000/measured.frames).toFixed(2)),cpuUtilizationPercent:Number((measured.cpuSeconds/Math.max(.001,measured.elapsedSeconds)*100).toFixed(1)),incrementalCpuSeconds:delta,incrementalCpuMsPerFrame:delta===null?null:Number((delta*1000/measured.frames).toFixed(2)),filterNodesAdded:previous?measured.filterNodes-previous.filterNodes:measured.filterNodes,filterCharsAdded:previous?measured.filterChars-previous.filterChars:measured.filterChars});
+    }
+    resultsByLayer[parent]={sublayerOrder:names,backgroundOnly:layerResults[0],stages:layerResults.slice(1),fullLayer:layerResults[layerResults.length-1]};
+   }
+   const totalElapsedMs=Date.now()-startedAt;
+   r.set("Cache-Control","no-store").json({ok:true,diagnostic:"focused-cumulative-sublayer-profile",secondsPerTest:seconds,warning:"Each target layer is measured cumulatively from the same cached background in a separate FFmpeg process. Incremental CPU is a noisy difference from the immediately preceding stage. Sublayer concatenation is validated exactly against each production parent layer. Run only while the stream is stopped.",targetLayers:targets,totalElapsedMs,results:resultsByLayer});
+   console.log("[FFMPEG-SUBLAYER-PROFILE] "+JSON.stringify({secondsPerTest:seconds,totalElapsedMs,results:Object.fromEntries(Object.entries(resultsByLayer).map(([layer,result])=>[layer,result.stages.map(({addedSubLayer,filterNodes,frames,elapsedSeconds,cpuSeconds,fps,incrementalCpuMsPerFrame})=>({addedSubLayer,filterNodes,frames,elapsedSeconds,cpuSeconds,fps,incrementalCpuMsPerFrame}))]))}));
+  }catch(e){if(!r.headersSent)r.status(500).json({ok:false,error:e.message});console.error("[FFMPEG-SUBLAYER-PROFILE] "+(e?.stack||e));}
+  finally{benchmarkBusy=false;}
+ });
  app.get("/api/ffmpeg-native/profile",controlAuth,async(q,r)=>{
   if(benchmarkBusy)return r.status(409).json({ok:false,error:"Another FFmpeg diagnostic is already running."});
   const stream=getStreamStatus?.();
