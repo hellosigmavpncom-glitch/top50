@@ -102,55 +102,71 @@ function attach(app,controlAuth,getData,getStreamStatus){
  app.get("/api/ffmpeg-native/benchmark",controlAuth,async(q,r)=>{
   if(benchmarkBusy)return r.status(409).json({ok:false,error:"A global FFmpeg render benchmark is already running."});
   const stream=getStreamStatus?.();
-  if(stream?.active||stream?.starting)return r.status(409).json({ok:false,error:"Stop the live stream before running the global FFmpeg render benchmark. It uses the full available CPU quota."});
-  const seconds=Math.max(10,Math.min(20,Number(q.query.seconds)||12));
+  if(stream?.active||stream?.starting)return r.status(409).json({ok:false,error:"Stop the live stream before running the FFmpeg filter benchmark. It uses the available CPU quota."});
+  const frames=Math.max(60,Math.min(180,Math.floor(Number(q.query.frames)||90))),rounds=Math.max(3,Math.min(5,Math.floor(Number(q.query.rounds)||3))),warmupFrames=15,reloadFrames=1;
   benchmarkBusy=true;
-  const startedAt=Date.now(),baseData=dashboardData(getData()),reloadFrames=5;
+  const startedAt=Date.now(),baseData=dashboardData(getData()),results=[];
   const strategies=[
-   {name:"fullDashboard",omit:[],description:"Complete production dashboard filter graph; all text groups enabled."},
-   {name:"withoutSubscriberValue",omit:["subscriberValue"],description:"Full dashboard with only the main subscriberValue drawtext filter group omitted."},
-   {name:"withoutMetricValues",omit:["metricValues"],description:"Full dashboard with only the three metricValues drawtext filters omitted."},
-   {name:"withoutBothTextGroups",omit:["subscriberValue","metricValues"],description:"Full dashboard with subscriberValue and metricValues drawtext groups omitted."}
+   {name:"fullDashboard",omit:[],description:"Complete production dashboard filter graph."},
+   {name:"withoutSubscriberChart",omit:["mainSubscriberPanel.animatedLineAndGlow","mainSubscriberPanel.chartMarkers"],description:"Full graph except the animated subscriber-chart line, glow and markers."},
+   {name:"withoutGainBars",omit:["gainChart.animatedBarsAndGlow"],description:"Full graph except the animated gain-chart bars and their glow layers."},
+   {name:"withoutNeonRibbons",omit:["animatedNeonRibbons.ribbonEffects"],description:"Full graph except the four animated background ribbon groups."},
+   {name:"withoutAllThree",omit:["mainSubscriberPanel.animatedLineAndGlow","mainSubscriberPanel.chartMarkers","gainChart.animatedBarsAndGlow","animatedNeonRibbons.ribbonEffects"],description:"Full graph except all three animated visual groups above."}
   ];
-  const results=[];
+  const median=values=>{const a=values.filter(Number.isFinite).slice().sort((x,y)=>x-y);if(!a.length)return null;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2;};
+  const filterCount=chain=>{let count=chain?1:0,depth=0,quote="",escaped=false;for(const ch of chain){if(escaped){escaped=false;continue;}if(ch==="\\"){escaped=true;continue;}if(quote){if(ch===quote)quote="";continue;}if(ch==="'"||ch==='"'){quote=ch;continue;}if(ch==="("){depth++;continue;}if(ch===")"){depth=Math.max(0,depth-1);continue;}if(ch===","&&depth===0)count++;}return count;};
+  const runFfmpeg=(strategy,filter,frameCount,phase,round)=>new Promise((resolve,reject)=>{
+   const args=["-hide_banner","-loglevel","info","-benchmark","-filter_threads","1","-threads","1","-loop","1","-framerate","10","-i",background,"-vf",filter,"-frames:v",String(frameCount),"-an","-progress","pipe:1","-nostats","-f","null","-"];
+   const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
+   let stdout="",stderr="",pending="",timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("FFmpeg filter benchmark timed out: "+strategy.name+" ("+phase+")"));},90000),settled=false;
+   const fail=error=>{if(settled)return;settled=true;clearTimeout(timer);reject(error);};
+   child.stdout.setEncoding("utf8");child.stdout.on("data",chunk=>{stdout=(stdout+chunk).slice(-50000);pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop();});
+   child.stderr.setEncoding("utf8");child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-30000);});
+   child.once("error",fail);
+   child.once("close",code=>{
+    if(settled)return;settled=true;clearTimeout(timer);
+    if(code!==0)return reject(Error("FFmpeg benchmark failed for "+strategy.name+": "+stderr.slice(-3000)));
+    const frameMatches=[...stdout.matchAll(/^frame=(\d+)/gm)],actualFrames=frameMatches.length?Number(frameMatches[frameMatches.length-1][1]):0,bench=[...stderr.matchAll(/bench:\s+utime=([0-9.]+)s\s+stime=([0-9.]+)s\s+rtime=([0-9.]+)s/g)].pop();
+    if(actualFrames!==frameCount||!bench)return reject(Error("Incomplete FFmpeg benchmark result for "+strategy.name+": expected "+frameCount+" frames, got "+actualFrames+". "+stderr.slice(-1800)));
+    const userSeconds=Number(bench[1]),systemSeconds=Number(bench[2]),wallSeconds=Number(bench[3]),cpuSeconds=userSeconds+systemSeconds;
+    if(!Number.isFinite(cpuSeconds)||cpuSeconds<=0||!Number.isFinite(wallSeconds)||wallSeconds<=0)return reject(Error("Invalid FFmpeg timing metrics for "+strategy.name));
+    resolve({strategy:strategy.name,phase,round,frames:actualFrames,userCpuSeconds:userSeconds,systemCpuSeconds:systemSeconds,cpuSeconds,wallSeconds,cpuMsPerFrame:cpuSeconds*1000/actualFrames,wallMsPerFrame:wallSeconds*1000/actualFrames,processingFps:actualFrames/wallSeconds,cpuUtilizationPercent:cpuSeconds/wallSeconds*100});
+   });
+  });
+  let background=null,oldReload=null;
   try{
    renderer.writeData(baseData);
-   renderer.setTextReloadFrames(reloadFrames);
+   oldReload=renderer.setTextReloadFrames(reloadFrames);
    const [lucanAvatar,mineAvatar]=await Promise.all([cacheAvatar(baseData.profileAvatarUrl,"lucan"),cacheAvatar(baseData.mineAvatarUrl,"mine")]);
-   const background=renderer.composeBackground(lucanAvatar,mineAvatar,{includeOdometers:false});
-   const sublayers=renderer.buildFilterSublayers();
+   background=renderer.composeBackground(lucanAvatar,mineAvatar,{includeOdometers:false});
+   const sublayers=renderer.buildFilterSublayers(),filters={};
    for(const strategy of strategies){
-    renderer.writeData(baseData);
-    const filterParts=[];
-    for(const groups of Object.values(sublayers))for(const [name,part] of Object.entries(groups))if(!strategy.omit.includes(name))filterParts.push(part);
-    const filter=filterParts.join(","),filterNodes=filter?filter.split(",").length:0,args=["-hide_banner","-loglevel","info","-benchmark","-filter_threads","1","-re","-loop","1","-framerate","10","-i",background,"-vf",filter,"-t",String(seconds),"-an","-progress","pipe:1","-stats_period","0.1","-nostats","-f","null","-"];
-    const testStarted=Date.now();
-    const measured=await new Promise((resolve,reject)=>{
-     const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
-     let stdout="",stderr="",pending="",latestFrame=0,updateFrame=null,updatedAtMs=null,updateError=null,timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("Main subscriber text benchmark timed out during "+strategy.name));},(seconds+20)*1000);
-     const update=()=>{if(updatedAtMs!==null)return;try{const changed={...baseData};for(const key of ["lucanSubscribers","estimate","hourly","daily"]){const n=Number(String(baseData[key]??"0").replace(/,/g,""));changed[key]=Number.isFinite(n)?Math.round(n+1).toLocaleString("en-US"):String(baseData[key]??"")+" · TEST";}renderer.writeData(changed);updateFrame=latestFrame;updatedAtMs=Date.now()-testStarted;}catch(e){updateError=e.message;child.kill("SIGKILL");}};
-     child.stdout.setEncoding("utf8");child.stdout.on("data",chunk=>{stdout=(stdout+chunk).slice(-24000);pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop();for(const line of lines){const m=line.match(/^frame=(\d+)/);if(m){latestFrame=Math.max(latestFrame,Number(m[1])||0);if(latestFrame>=10)update();}}});
-     child.stderr.setEncoding("utf8");child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-16000);});
-     child.once("error",error=>{clearTimeout(timer);reject(error);});
-     child.once("close",code=>{
-      clearTimeout(timer);
-      if(updateError)return reject(Error("Could not apply synthetic live-data update: "+updateError));
-      if(code!==0)return reject(Error("FFmpeg main subscriber text benchmark failed in "+strategy.name+": "+stderr.slice(-2000)));
-      const frameMatches=[...stdout.matchAll(/frame=(\d+)/g)],frameCount=frameMatches.length?Number(frameMatches[frameMatches.length-1][1]):latestFrame,bench=[...stderr.matchAll(/bench:\s+utime=([0-9.]+)s\s+stime=([0-9.]+)s\s+rtime=([0-9.]+)s/g)].pop();
-      if(!frameCount||!bench)return reject(Error("FFmpeg returned incomplete main subscriber text benchmark metrics for "+strategy.name+". stdout="+stdout.slice(-1200)+" stderr="+stderr.slice(-1600)));
-      const nextReloadFrame=updateFrame===null?null:(Math.floor(updateFrame/reloadFrames)+1)*reloadFrames,framesUntilReload=nextReloadFrame===null?null:Math.max(0,nextReloadFrame-updateFrame),cpuSeconds=Number(bench[1])+Number(bench[2]);
-      resolve({strategy:strategy.name,description:strategy.description,reloadFrames,omittedSublayers:strategy.omit,filterNodes,filterGraphChars:filter.length,frames:frameCount,elapsedSeconds:Number(bench[3]),cpuSeconds:Number(cpuSeconds.toFixed(4)),fps:Number((frameCount/Math.max(.001,Number(bench[3]))).toFixed(2)),cpuMsPerFrame:Number((cpuSeconds*1000/frameCount).toFixed(2)),cpuUtilizationPercent:Number((cpuSeconds/Math.max(.001,Number(bench[3]))*100).toFixed(1)),syntheticUpdateFrame:updateFrame,syntheticUpdateAtMs:updatedAtMs,nextReloadFrame,estimatedFramesUntilReload:framesUntilReload,estimatedReloadWaitMsAtTarget10Fps:framesUntilReload===null?null:framesUntilReload*100,updateReloadReached:nextReloadFrame!==null&&frameCount>=nextReloadFrame});
-     });
-    });
-    results.push(measured);
-    renderer.writeData(baseData);
+    const parts=[];
+    for(const [layer,groups] of Object.entries(sublayers))for(const [subLayer,items] of Object.entries(groups)){
+     if(strategy.omit.includes(layer+"."+subLayer))continue;
+     if(Array.isArray(items))parts.push(...items);else if(items)parts.push(items);
+    }
+    filters[strategy.name]=parts.join(",");
+    if(!filters[strategy.name])throw Error("Empty filter graph generated for "+strategy.name);
    }
-   const baseline=results[0],comparison=results.map(item=>({strategy:item.strategy,fps:item.fps,fpsDeltaVsFull:Number((item.fps-baseline.fps).toFixed(2)),cpuMsPerFrame:item.cpuMsPerFrame,cpuMsSavedPerFrameVsFull:Number((baseline.cpuMsPerFrame-item.cpuMsPerFrame).toFixed(2)),filterNodes:item.filterNodes,filterGraphChars:item.filterGraphChars,omittedSublayers:item.omittedSublayers}));
-   r.set("Cache-Control","no-store").json({ok:true,diagnostic:"main-subscriber-text-render-cost-benchmark",scope:"Complete production 1280x720 FFmpeg dashboard graph in every run; only the named main-subscriber text sublayers are omitted in comparison runs.",secondsPerTest:seconds,textReloadFrames:reloadFrames,totalElapsedMs:Date.now()-startedAt,subLayersMeasured:["mainSubscriberPanel.subscriberValue","mainSubscriberPanel.metricValues"],measurement:"Compare fullDashboard against each omitted-sublayer run. CPU ms/frame is the primary cost signal; FPS is secondary and affected by Render scheduling. The omitted-filter deltas include the filter's rendering and compositing work, not just text shaping.",updateProbe:"Synthetic text-file values are changed at frame 10 in every run. The reload wait is estimated from the next reload frame, not verified by inspecting output pixels.",results,comparison,warning:"Run only with the live stream stopped. The benchmark temporarily uses reload=5 for all four tests and restores the normal reload=1 setting afterward. It does not change the production dashboard appearance or live-stream settings."});
-   console.log("[FFMPEG-MAIN-SUBSCRIBER-TEXT-BENCHMARK] "+JSON.stringify({secondsPerTest:seconds,totalElapsedMs:Date.now()-startedAt,comparison}));
-  }catch(e){if(!r.headersSent)r.status(500).json({ok:false,diagnostic:"main-subscriber-text-render-cost-benchmark",error:e.message});console.error("[FFMPEG-MAIN-SUBSCRIBER-TEXT-BENCHMARK] "+(e?.stack||e));}
-  finally{renderer.setTextReloadFrames(1);try{renderer.writeData(baseData);}catch{}benchmarkBusy=false;}
- });;
+   const graphInfo=Object.fromEntries(strategies.map(s=>[s.name,{filterCount:filterCount(filters[s.name]),filterGraphChars:filters[s.name].length,omittedSublayers:s.omit}]));
+   for(const strategy of strategies)await runFfmpeg(strategy,filters[strategy.name],warmupFrames,"warmup",0);
+   for(let round=0;round<rounds;round++){
+    for(let offset=0;offset<strategies.length;offset++){
+     const strategy=strategies[(offset+round)%strategies.length];
+     results.push(await runFfmpeg(strategy,filters[strategy.name],frames,"measured",round+1));
+    }
+   }
+   const summaries=strategies.map(strategy=>{
+    const rows=results.filter(x=>x.strategy===strategy.name),cpu=rows.map(x=>x.cpuMsPerFrame),wall=rows.map(x=>x.wallMsPerFrame),baseByRound=new Map(results.filter(x=>x.strategy==="fullDashboard").map(x=>[x.round,x.cpuMsPerFrame])),paired=rows.filter(x=>x.strategy!=="fullDashboard").map(x=>baseByRound.has(x.round)?baseByRound.get(x.round)-x.cpuMsPerFrame:null).filter(Number.isFinite);
+    return {strategy:strategy.name,description:strategy.description,filterCount:graphInfo[strategy.name].filterCount,filterGraphChars:graphInfo[strategy.name].filterGraphChars,omittedSublayers:strategy.omit,measuredRuns:rows.length,medianCpuMsPerFrame:Number(median(cpu).toFixed(3)),minCpuMsPerFrame:Number(Math.min(...cpu).toFixed(3)),maxCpuMsPerFrame:Number(Math.max(...cpu).toFixed(3)),medianAbsoluteDeviationCpuMsPerFrame:Number(median(cpu.map(v=>Math.abs(v-median(cpu)))).toFixed(3)),medianWallMsPerFrame:Number(median(wall).toFixed(3)),medianProcessingFps:Number(median(rows.map(x=>x.processingFps)).toFixed(3)),medianCpuUtilizationPercent:Number(median(rows.map(x=>x.cpuUtilizationPercent)).toFixed(2)),pairedCpuMsSavedPerFrameVsFull:strategy.name==="fullDashboard"?0:Number(median(paired).toFixed(3)),pairedRunDeltasMsPerFrame:strategy.name==="fullDashboard"?[]:paired.map(v=>Number(v.toFixed(3)))};
+   });
+   const baseline=summaries[0];
+   r.set("Cache-Control","no-store").json({ok:true,diagnostic:"ffmpeg-filter-cost-benchmark-v2",protocol:{scope:"Production FFmpeg filter graph only; no -re pacing, no H.264/AAC encoding, null output.",resolution:"1280x720",inputRateFps:10,filterThreads:1,outputThreads:1,textReloadFrames:reloadFrames,framesPerMeasuredRun:frames,rounds,warmupFramesPerStrategy:warmupFrames,measuredProcesses:results.length,order:"Each round rotates strategy order to reduce fixed-order and thermal/scheduling bias.",primaryMetric:"FFmpeg child CPU milliseconds per processed frame (utime + stime), summarized by median and paired per-round deltas against the full graph.",noiseHandling:"Three or more independent runs per strategy; report median, min/max, median absolute deviation and same-round paired deltas. Wall-clock processing FPS is secondary and is not live-stream FPS.",filterCountMethod:"Count top-level filter separators while respecting quoted strings, escapes and parenthesized expressions; this replaces the old incorrect comma split."},totalElapsedMs:Date.now()-startedAt,fullGraphFilterCount:graphInfo.fullDashboard.filterCount,fullGraphChars:graphInfo.fullDashboard.filterGraphChars,summaries,rawRuns:results,interpretation:"A positive pairedCpuMsSavedPerFrameVsFull means the omitted visual group consumed CPU in the full graph. Treat changes smaller than the run-to-run spread as inconclusive. This benchmark does not alter production appearance or stream settings.",warning:"Run only with the live stream stopped. It measures filter-graph CPU cost, not end-to-end encoded stream FPS. The production text reload interval is 1 frame and is used unchanged."});
+   console.log("[FFMPEG-FILTER-BENCHMARK-V2] "+JSON.stringify({rounds,frames,totalElapsedMs:Date.now()-startedAt,summaries}));
+  }catch(e){if(!r.headersSent)r.status(500).json({ok:false,diagnostic:"ffmpeg-filter-cost-benchmark-v2",error:e.message,completedRuns:results.length});console.error("[FFMPEG-FILTER-BENCHMARK-V2] "+(e?.stack||e));}
+  finally{if(oldReload!==null)renderer.setTextReloadFrames(1);try{renderer.writeData(baseData);}catch{}benchmarkBusy=false;}
+ });
 
 
 }
