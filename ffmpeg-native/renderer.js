@@ -102,7 +102,7 @@ function buildFilter(){
  // MAIN SUBSCRIBER PANEL
  ico("trendIcon",365,91,35,"#18dfff",42);add("mainLabel",408,96,16,"#eaf3ff",264,true);add("mainSubLabel",408,117,14,"#eaf3ff",264,true);
  // Subscriber values are live textfile inputs reloaded by the persistent FFmpeg filter graph.
- add("lucanSubscribers",345,171,64,"#ffffff",338,true,"center");
+ add("lucanSubscribers",345,171,54,"#ffffff",338,true,"center");
  const pts=[[370,370],[405,358],[440,345],[475,330],[510,319],[545,305],[580,289],[615,275],[651,265]];
  for(let gy=300;gy<=375;gy+=25)f.push("drawbox=x=365:y="+gy+":w=294:h=1:color=0x167c9b@0.18:t=fill");
  for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=xx-x;for(let j=0;j<steps;j+=4){const py="("+y+(yy-y)*j/steps+"+2.2*sin(t*1.7+"+(i*.73+j*.055).toFixed(3)+"))";f.push("drawbox=x="+(x+j)+":y="+py+":w=5:h=(376-"+py+"):color=0x11d9df@0.12:t=fill","drawbox=x="+(x+j-3)+":y=("+py+"-4):w=11:h=11:color=0x00dfff@0.22:t=fill","drawbox=x="+(x+j)+":y=("+py+"-1):w=5:h=3:color=0x54ffff@0.98:t=fill");}}
