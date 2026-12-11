@@ -158,7 +158,7 @@ function attach(app,controlAuth,getData,getStreamStatus,getProductionZmqDiagnost
   const live=getStreamStatus?.();
   if(live?.active||live?.starting)return r.status(409).json({ok:false,error:"Stop the live stream before running the odometer field interaction benchmark; it uses the available CPU quota."});
   benchmarkBusy=true;
-  const startedAt=Date.now(),frames=1,timeoutMs=20000,results=[];
+  const startedAt=Date.now(),frames=1,timeoutMs=14000,results=[];
   let session=null,background=null;
   const round=value=>Number(Number(value).toFixed(3));
   const readTicks=pid=>{try{const raw=fs.readFileSync("/proc/"+pid+"/stat","utf8"),end=raw.lastIndexOf(")"),fields=raw.slice(end+2).trim().split(/\s+/),ticks=Number(fields[11])+Number(fields[12]);return Number.isFinite(ticks)?ticks:null;}catch{return null;}};
