@@ -42,7 +42,7 @@ function dashboardData(snapshot){
   sourceEstVideos:fmt(ls.estVideos),sourceApiVideos:fmt(ls.apiVideos),
   freeEstVideos:fmt(lf.estimatedVideos),freeApiVideos:fmt(lf.videoCount),
   sourceEstHourly:fmt(ls.hourly),sourceApiHourly:"",freeEstHourly:fmt(lf.hourly),freeApiHourly:"",sourceEstDaily:fmt(ls.daily),sourceApiDaily:"",freeEstDaily:fmt(lf.daily),freeApiDaily:"",
-  updated:"UPDATED "+new Date().toLocaleTimeString("en-US"),growth:"Growth Rate: "+(Number.isFinite(Number(ls.hourly))?Number(ls.hourly)/3600:1.25).toFixed(3)+" / sec",
+  updated:"UPDATED "+(process.env.HANDOFF_TEST_DISABLE_DATA_POLLING==="1"?new Date(Number(l.updated)||Date.now()).toLocaleTimeString("en-US"):new Date().toLocaleTimeString("en-US")),growth:"Growth Rate: "+(Number.isFinite(Number(ls.hourly))?Number(ls.hourly)/3600:1.25).toFixed(3)+" / sec",
   connected:"CONNECTED",youtubeMark:"▶",verifiedLucan:"✓",verifiedMine:"✓",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"◴",providerStatus:"LIVE · BOTH PROVIDERS",estimateLabel:"LINEAR ESTIMATE",perMinute:(Number.isFinite(Number(ls.hourly))?Math.round(Number(ls.hourly)/60):75).toLocaleString("en-US")+"/min",perHour:fmt(ls.hourly)+"/hour",perDay:fmt(ls.daily)+"/day",musicLabel:"NOW PLAYING",musicTrack:music.playing?([music.artist,music.title].filter(Boolean).join(" — ")+(music.total>0?"  ·  TRACK "+String(music.index).padStart(2,"0")+"/"+String(music.total).padStart(2,"0"):"")):"MUSIC WILL APPEAR WHEN STREAMING"
  };
 }
