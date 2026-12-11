@@ -46,6 +46,7 @@ const ODOMETER_LAYOUT=[
  {key:"daily",x:563,y:429,size:18,color:"#25e5c0",width:90,align:"center"},
  {key:"gainPerSecond",x:682,y:174,size:72,color:"#ffffff",width:300,align:"center"},
  {key:"remaining",x:990,y:185,size:50,color:"#ffffff",width:270,align:"center"},
+ {key:"progressPercent",x:1207,y:286,size:17,color:"#f5f7ff",width:54,align:"center"},
  {key:"mineSubscribers",x:53,y:441,size:15,color:"#ffffff",width:66,align:"center"},
  {key:"mineViews",x:158,y:441,size:15,color:"#ffffff",width:66,align:"center"},
  {key:"mineVideos",x:262,y:441,size:15,color:"#ffffff",width:66,align:"center"},
@@ -140,7 +141,7 @@ function buildFilter(){
  ico("targetIcon",1017,411,32,"#e3aaff",42);add("progressLabel",1064,418,16,"#f7e5ff",173,true);
  activeLayer="musicTicker";
  // MUSIC TICKER — moved into the unused header gap so it has a dedicated row without changing dashboard panels.
- f.push("drawbox=x=658:y=12:w=460:h=42:color=0x7d35ff@0.30:t=fill","drawbox=x=660:y=14:w=456:h=38:color=0x081329@0.96:t=fill","drawbox=x=660:y=14:w=456:h=1:color=0x27a9ff@0.82:t=fill","drawbox=x=660:y=51:w=456:h=1:color=0x8b36ff@0.82:t=fill","drawtext=fontfile='"+esc(boldFont)+"':textfile='"+esc(ensureTextFile("musicTrack"))+"':reload="+textReloadFrames+":expansion=none:x='1105-mod(t*90\\,text_w+305)':y=25:fontsize=13:fontcolor=#f5f7ff:borderw=0:shadowcolor=#27a9ff@0.35:shadowx=0:shadowy=1:fix_bounds=1","drawbox=x=660:y=15:w=150:h=36:color=0x081329@0.98:t=fill","drawbox=x=1105:y=15:w=9:h=36:color=0x081329@0.98:t=fill");
+ f.push("drawbox=x=658:y=12:w=460:h=42:color=0x7d35ff@0.30:t=fill","drawbox=x=660:y=14:w=456:h=38:color=0x081329@0.96:t=fill","drawbox=x=660:y=14:w=456:h=1:color=0x27a9ff@0.82:t=fill","drawbox=x=660:y=51:w=456:h=1:color=0x8b36ff@0.82:t=fill","drawtext=fontfile='"+esc(boldFont)+"':textfile='"+esc(ensureTextFile("musicTrack"))+"':reload="+textReloadFrames+":expansion=none:x='1105-mod(t*90\\,text_w+305)':y=25:fontsize=13:fontcolor=#f5f7ff:borderw=0:shadowcolor=#27a9ff@0.35:shadowx=0:shadowy=1:fix_bounds=1","drawbox=x=660:y=15:w=150:h=36:color=0x081329@0.98:t=fill","drawbox=x=1100:y=15:w=16:h=36:color=0x081329@0.98:t=fill");
  ico("musicNote",669,22,18,"#25e5c0",22);add("musicLabel",695,27,11,"#25e5c0",94,true);
  activeLayer="sourceTable";
  // SOURCE TABLE
@@ -413,7 +414,7 @@ function createLiveSession(options={}){
   return refreshing;
  }
  async function start(){if(!stopped&&timer)return snapshot();stopped=false;if(odometerOverlay&&!renderOdometerRawFrame)renderOdometerRawFrame=await createOdometerOverlayRenderer();await refresh();timer=setInterval(()=>{refresh().catch(e=>console.error("[FFMPEG-NATIVE LIVE SESSION] "+(e?.stack||e)));},LIVE_UPDATE_INTERVAL_MS);timer.unref?.();return snapshot();}
- async function stop(){stopped=true;if(timer){clearInterval(timer);timer=null;}if(refreshing)try{await refreshing;}catch{}return snapshot();}
+ async function stop(){stopped=true;if(timer){clearInterval(timer);timer=null;}if(refreshing)try{await refreshing;}catch{}if(odometerOverlay)odometerOverlayEnabled=false;return snapshot();}
  return{start,stop,refresh,getState:snapshot,getBackground:()=>lastOutputBackground,getBaseBackground:()=>lastBackground,getFilter:(opts)=>opts?.instrumentation===true?buildLiveFilterGraph({...opts,precomposited}):(filterGraph||buildLiveFilterGraph({precomposited})),getFilterDiagnostics:(opts)=>getLiveFilterDiagnostics({...opts,precomposited}),getStaticOverlay:()=>lastStaticOverlay||filterStaticOverlayFile,getMode:()=>precomposited?"precomposited":"original",getOdometerFrame:(data)=>({...renderOdometerFrame(data),revision}),renderOdometerRawFrame:()=>renderOdometerRawFrame?renderOdometerRawFrame():null,intervalMs:LIVE_UPDATE_INTERVAL_MS};
 }
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:"",lucanAvatar:"",mineAvatar:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";else if(argv[i]==="--lucan-avatar")out.lucanAvatar=argv[++i]||"";else if(argv[i]==="--mine-avatar")out.mineAvatar=argv[++i]||"";}return out;}
