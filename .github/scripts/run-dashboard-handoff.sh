@@ -84,7 +84,7 @@ fi
 echo "[HANDOFF $HANDOFF_RUNNER] Measuring the actual production FFmpeg filter chain before streaming."
 filter_benchmark="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/ffmpeg-native/production-filter-chain-benchmark" || true)"
 if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-odometer-field-interaction-benchmark-v2"' >/dev/null <<<"$filter_benchmark"; then
-  echo "[HANDOFF $HANDOFF_RUNNER] Cumulative odometer benchmark summary:"
+  echo "[HANDOFF $HANDOFF_RUNNER] Odometer field interaction benchmark summary:"
   echo "$filter_benchmark" | jq '{diagnostic,elapsedMs,measurement,productionGraph,analysis,diagnostics,results:[.results[]|{name,kind,fieldCount,fieldKey,fieldKeys,baseFieldCount,status,framesProcessed,cpuMsPerFrame,processingFps,wallMs,error}]}'
 else
   echo "[HANDOFF $HANDOFF_RUNNER] Filter-stage benchmark unavailable:"
