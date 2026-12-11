@@ -18,22 +18,17 @@ async function connectPersistent(port,child){
  primary.sendBatch=async commandGroups=>{
   const groups=Array.isArray(commandGroups)?commandGroups:[];
   if(!groups.length)return[];
-  const poolSize=Math.min(32,groups.length),opened=await Promise.allSettled(Array.from({length:poolSize},()=>openPersistentSocket(port,child))),peers=opened.filter(item=>item.status==="fulfilled").map(item=>item.value);
-  if(peers.length!==poolSize){for(const peer of peers)peer.socket.destroy();const failed=opened.find(item=>item.status==="rejected");throw failed?.reason||Error("Could not open every FFmpeg ZMQ batch connection");}
-  const output=new Array(groups.length);
-  try{
-   await Promise.all(peers.map(async(peer,worker)=>{
-    for(let i=worker;i<groups.length;i+=poolSize){
-     const results=[];
-     for(const command of groups[i]){
-      try{results.push(await peer.send(command));}
-      catch(error){results.push({accepted:false,response:error?.message||String(error)});break;}
-     }
-     output[i]=results;
-    }
-   }));
-   return output;
-  }finally{for(const peer of peers)peer.socket.destroy();}
+  const output=[];let halted=false,haltReason="";
+  for(const group of groups){
+   const results=[];
+   if(halted){results.push({accepted:false,response:"Skipped after an earlier ZMQ command failed: "+haltReason});output.push(results);continue;}
+   for(const command of group){
+    try{results.push(await primary.send(command));}
+    catch(error){halted=true;haltReason=error?.message||String(error);results.push({accepted:false,response:haltReason});break;}
+   }
+   output.push(results);
+  }
+  return output;
  };
  return primary;
 }
