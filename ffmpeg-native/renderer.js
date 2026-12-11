@@ -139,7 +139,7 @@ function buildFilter(){
  ico("targetIcon",1017,411,32,"#e3aaff",42);add("progressLabel",1064,418,16,"#f7e5ff",173,true);
  activeLayer="musicTicker";
  // MUSIC TICKER — moved into the unused header gap so it has a dedicated row without changing dashboard panels.
- f.push("drawbox=x=658:y=12:w=460:h=42:color=0x7d35ff@0.30:t=fill","drawbox=x=660:y=14:w=456:h=38:color=0x081329@0.96:t=fill","drawbox=x=660:y=14:w=456:h=1:color=0x27a9ff@0.82:t=fill","drawbox=x=660:y=51:w=456:h=1:color=0x8b36ff@0.82:t=fill","drawtext=fontfile='"+esc(boldFont)+"':textfile='"+esc(ensureTextFile("musicTrack"))+"':reload="+textReloadFrames+":expansion=none:x='800-mod(t*90\\,text_w+305)':y=25:fontsize=13:fontcolor=#f5f7ff:borderw=0:shadowcolor=#27a9ff@0.35:shadowx=0:shadowy=1:fix_bounds=1","drawbox=x=660:y=15:w=140:h=36:color=0x081329@0.98:t=fill","drawbox=x=1105:y=15:w=9:h=36:color=0x081329@0.98:t=fill");
+ f.push("drawbox=x=658:y=12:w=460:h=42:color=0x7d35ff@0.30:t=fill","drawbox=x=660:y=14:w=456:h=38:color=0x081329@0.96:t=fill","drawbox=x=660:y=14:w=456:h=1:color=0x27a9ff@0.82:t=fill","drawbox=x=660:y=51:w=456:h=1:color=0x8b36ff@0.82:t=fill","drawtext=fontfile='"+esc(boldFont)+"':textfile='"+esc(ensureTextFile("musicTrack"))+"':reload="+textReloadFrames+":expansion=none:x='1105-mod(t*90\\,text_w+305)':y=25:fontsize=13:fontcolor=#f5f7ff:borderw=0:shadowcolor=#27a9ff@0.35:shadowx=0:shadowy=1:fix_bounds=1","drawbox=x=660:y=15:w=140:h=36:color=0x081329@0.98:t=fill","drawbox=x=1105:y=15:w=9:h=36:color=0x081329@0.98:t=fill");
  ico("musicNote",669,22,18,"#25e5c0",22);add("musicLabel",695,27,11,"#25e5c0",94,true);
  activeLayer="sourceTable";
  // SOURCE TABLE
