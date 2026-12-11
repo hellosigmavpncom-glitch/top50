@@ -1,7 +1,6 @@
 "use strict";
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto");
 const {spawn,spawnSync}=require("node:child_process");
-const {Canvas,loadImage}=require("skia-canvas");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
@@ -36,7 +35,7 @@ const sample={
 };
 const fields=Object.keys(sample),lastValues=new Map();
 const DEFAULT_TEXT_RELOAD_FRAMES=5;
-let filterCache=null,filterLayerCache=null,filterLayerForegroundCache=null,filterLayerForegroundCounts=null,filterLayerCounts=null,filterSublayerCounts=null,filterPartitionCounts=null,backgroundReady=false,lastProgressValue=null,odometerOverlayEnabled=false,textReloadFrames=DEFAULT_TEXT_RELOAD_FRAMES,filterRibbonCache="",filterForegroundCache="",filterForegroundWithoutFastLayersCache="",filterStaticFilterCache="",filterStaticValuesCache=[],filterStaticOverlayFile=null;
+let filterCache=null,filterLayerCache=null,filterLayerForegroundCache=null,filterLayerForegroundCounts=null,filterLayerCounts=null,filterSublayerCounts=null,filterPartitionCounts=null,backgroundReady=false,lastProgressValue=null,textReloadFrames=DEFAULT_TEXT_RELOAD_FRAMES,filterRibbonCache="",filterForegroundCache="",filterForegroundWithoutFastLayersCache="",filterStaticFilterCache="",filterStaticValuesCache=[],filterStaticOverlayFile=null;
 function setTextReloadFrames(frames){const next=Math.max(1,Math.min(1000,Math.floor(Number(frames)||1)));if(next!==textReloadFrames){textReloadFrames=next;filterCache=null;}return textReloadFrames;}
 const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/g,"\\'").replace(/,/g,"\\,").replace(/%/g,"\\%");
 function ensureTextFile(key){fs.mkdirSync(DATA_DIR,{recursive:true});const file=path.join(DATA_DIR,key+".txt");if(!fs.existsSync(file))fs.writeFileSync(file,String(sample[key]??" "),"utf8");return file;}
@@ -71,17 +70,8 @@ const ODOMETER_LAYOUT=[
   {key:"perHour",x:710,y:671,size:22,color:"#ffffff",width:145,align:"center"},
   {key:"perDay",x:875,y:671,size:22,color:"#ffffff",width:165,align:"center"}
 ];
-const ODOMETER_KEYS=new Set(["lucanSubscribers",...ODOMETER_LAYOUT.map(v=>v.key)]);
-const odometerPreviousValues=new Map(),odometerAnimations=new Map(),ODOMETER_ROLL_MS=1050;
-function prepareOdometerMotion(key,value){const current=String(value??""),previous=odometerPreviousValues.get(key);if(previous!==undefined&&previous!==current){for(const animationKey of odometerAnimations.keys())if(animationKey.startsWith(key+":"))odometerAnimations.delete(animationKey);const previousDigits=[...previous].map((char,index)=>/[0-9]/.test(char)?{char,index}:null).filter(Boolean),currentDigits=[...current].map((char,index)=>/[0-9]/.test(char)?{char,index}:null).filter(Boolean),a=Number(previousDigits.map(v=>v.char).join("")),b=Number(currentDigits.map(v=>v.char).join(""));if(Number.isFinite(a)&&Number.isFinite(b)&&a!==b){const direction=b>a?1:-1,started=Date.now(),count=Math.min(previousDigits.length,currentDigits.length);for(let offset=1;offset<=count;offset++){const from=previousDigits[previousDigits.length-offset],to=currentDigits[currentDigits.length-offset];if(from.char!==to.char)odometerAnimations.set(key+":"+to.index,{from:from.char,direction,started});}}}odometerPreviousValues.set(key,current);}
-function getOdometerMotion(key,index){const motion=odometerAnimations.get(key+":"+index);if(!motion)return null;const rawProgress=Math.min(1,(Date.now()-motion.started)/ODOMETER_ROLL_MS);if(rawProgress>=1){odometerAnimations.delete(key+":"+index);return null;}const progress=rawProgress*rawProgress*(3-2*rawProgress);return {from:motion.from,direction:motion.direction,progress:Number(progress.toFixed(4))};}
-function odometerTextFile(key){
- const file=path.join(DATA_DIR,key+".odometer.txt"),value=String(lastValues.get(key)??sample[key]??" "),figureSpace=String.fromCharCode(0x2007),masked=value.replace(/[0-9]/g,figureSpace);
- if(!fs.existsSync(file)||fs.readFileSync(file,"utf8")!==masked)fs.writeFileSync(file,masked,"utf8");
- return file;
-}
 const LIVE_TEXT_KEYS=new Set(["live","connected","youtubeMark","headingDivider","headingName","headingGoal","profileName","profileHandle","descriptionLine1","descriptionLine2","descriptionLine3","descriptionLine4","roadBadge","mineName","mineHandle","lucanSubscribers","estimate","hourly","daily","gainPerSecond","remaining","progressPercent","musicTrack","updated","growth","perMinute","perHour","perDay","mineSubscribers","mineViews","mineVideos","mineApiSubscribers","mineApiViews","mineApiVideos","sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]);
-function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){const file=ODOMETER_KEYS.has(key)&&odometerOverlayEnabled?odometerTextFile(key):ensureTextFile(key),ff=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x),reload=LIVE_TEXT_KEYS.has(key)?":reload="+textReloadFrames:"",base="drawtext=fontfile='"+esc(ff)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=0:shadowcolor=black@0.36:shadowx=0:shadowy=1:line_spacing=2:fix_bounds=1";if(key!=="live"&&key!=="connected")return base;const glow=key==="live"?"#ff174d":"#168cff";return "drawtext=fontfile='"+esc(ff)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=2:bordercolor="+glow+"@0.38:shadowcolor="+glow+"@0.48:shadowx=0:shadowy=0:fix_bounds=1,"+base.replace("shadowcolor=black@0.36","shadowcolor="+glow+"@0.48");}
+function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){const file=ensureTextFile(key),ff=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x),reload=LIVE_TEXT_KEYS.has(key)?":reload="+textReloadFrames:"",base="drawtext=fontfile='"+esc(ff)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=0:shadowcolor=black@0.36:shadowx=0:shadowy=1:line_spacing=2:fix_bounds=1";if(key!=="live"&&key!=="connected")return base;const glow=key==="live"?"#ff174d":"#168cff";return "drawtext=fontfile='"+esc(ff)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=2:bordercolor="+glow+"@0.38:shadowcolor="+glow+"@0.48:shadowx=0:shadowy=0:fix_bounds=1,"+base.replace("shadowcolor=black@0.36","shadowcolor="+glow+"@0.48");}
 function glyph(key,x,y,size,color,width=40,align="left"){if(key==="verifiedLucan"||key==="verifiedMine"){const bx=x,by=y+1;return "drawtext=fontfile='"+esc(badgeFont)+"':text='●':x="+bx+":y="+by+":fontsize="+Math.round(size*1.18)+":fontcolor=#168cff:borderw=2:bordercolor=#168cff@0.55:shadowcolor=#168cff@0.95:shadowx=0:shadowy=0:fix_bounds=1,drawtext=fontfile='"+esc(badgeFont)+"':text='✓':x="+(bx+6)+":y="+(by+5)+":fontsize="+Math.round(size*.66)+":fontcolor=#ffffff:borderw=0:shadowcolor=#ffffff@0.35:shadowx=0:shadowy=0:fix_bounds=1";}const file=ensureTextFile(key),px=align==="center"?x+"+("+width+"-text_w)/2":String(x),fs=Math.round(size*1.30),reload=LIVE_TEXT_KEYS.has(key)?":reload="+textReloadFrames:"";if(key==="liveDot"||key==="connectedDot"){const c=key==="liveDot"?"#ff315c":"#43a5ff",g=key==="liveDot"?"#ff174d":"#168cff";return "drawtext=fontfile='"+esc(symbolFont)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+fs+":fontcolor="+c+":borderw=2:bordercolor="+g+"@0.42:shadowcolor="+g+"@0.55:shadowx=0:shadowy=0:fix_bounds=1";}const core="drawtext=fontfile='"+esc(symbolFont)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+fs+":fontcolor="+color+":borderw=0:shadowcolor="+color+"@0.95:shadowx=0:shadowy=0:fix_bounds=1";return core;}
 function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
@@ -318,31 +308,6 @@ function composeOdometers(base,largeValue){
  return out;
 }
 
-function ensureOdometerOverlayBase(){
- fs.mkdirSync(DATA_DIR,{recursive:true});
- const file=path.join(DATA_DIR,"live-odometer-transparent-base.png");
- if(fs.existsSync(file)&&fs.statSync(file).size>100)return file;
- const result=runFfmpegSync("live-odometer-transparent-base",["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black@0:s="+W+"x"+H+":r=1,format=rgba","-frames:v","1","-threads","1","-pix_fmt","rgba","-y",file],{encoding:"utf8",timeout:10000,maxBuffer:1024*1024});
- if(result.error||result.status!==0||!fs.existsSync(file)||fs.statSync(file).size<100)throw Error("Could not create transparent live-odometer input: "+(result.stderr||result.error?.message||"empty PNG").slice(-1200));
- return file;
-}
-async function createOdometerOverlayRenderer(){
- const atlas=await loadImage(ensureOdometerAtlas()),canvas=new Canvas(W,H,{gpu:false}),ctx=canvas.getContext("2d"),tinted=new Map();
- const tint=color=>{if(tinted.has(color))return tinted.get(color);const c=new Canvas(44,2496,{gpu:false}),g=c.getContext("2d");g.drawImage(atlas,0,0);g.globalCompositeOperation="source-in";g.fillStyle=color;g.fillRect(0,0,44,2496);g.globalCompositeOperation="source-over";tinted.set(color,c);return c;};
- const width=(c,size)=>/[0-9]/.test(c)?size*.62:c===","||c===":"?size*.28:c==="."?size*.20:c===" "?size*.32:c==="%"?size*.78:c==="/" ?size*.34:c==="+"||c==="-"?size*.56:/[A-Za-z]/.test(c)?size*.53:size*.38;
- const draw=(key,digit,x,y,cw,ch,sw,sh,color,index)=>{const im=color==="#ffffff"?atlas:tint(color),motion=getOdometerMotion(key,index),dx=Math.round(x+(cw-sw)/2),dy=Math.round(y+(ch-sh)/2),sy=(10+Number(digit))*96;ctx.save();ctx.beginPath();ctx.rect(x,y,cw,ch);ctx.clip();if(motion){const p=motion.progress,dir=motion.direction;ctx.drawImage(im,5,(10+Number(motion.from))*96,34,87,dx,Math.round(dy-dir*p*sh),sw,sh);ctx.drawImage(im,5,sy,34,87,dx,Math.round(dy+dir*(1-p)*sh),sw,sh);}else ctx.drawImage(im,5,sy,34,87,dx,dy,sw,sh);ctx.restore();};
-  const drawComma=(key,x,y,w,h,color)=>{const im=color==="#ffffff"?atlas:tint(color);ctx.drawImage(im,0,22*96,44,87,Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
- return function renderOdometerRawFrame(){ctx.clearRect(0,0,W,H);const main=String(lastValues.get("lucanSubscribers")??sample.lucanSubscribers).replace(/[^0-9,]/g,""),mw=[...main].reduce((n,c)=>n+(c===","?22:34),0);let mx=365+Math.round((298-mw)/2),mi=0;for(const ch of main){if(/[0-9]/.test(ch))draw("lucanSubscribers",ch,mx,162,34,87,34,87,"#ffffff",mi);mx+=ch===","?22:34;mi++;}for(const field of ODOMETER_LAYOUT){const value=String(lastValues.get(field.key)??sample[field.key]??"");if(!/[0-9]/.test(value))continue;const total=[...value].reduce((n,c)=>n+width(c,field.size),0);let x=field.align==="center"?field.x+(field.width-total)/2:field.x;for(let i=0;i<value.length;i++){const ch=value[i],advance=width(ch,field.size);if(/[0-9]/.test(ch)){const scale=field.size/51,sw=Math.max(6,Math.round(34*scale)),sh=Math.max(12,Math.round(87*scale)),cw=Math.max(sw,Math.round(field.size*.62)),chh=Math.max(14,Math.round(sh+3)),vx=Math.round(x+(advance-cw)/2),vy=Math.round(field.y-2);draw(field.key,ch,vx,vy,cw,chh,sw,sh,field.color,i);}x+=advance;}}return canvas.toBufferSync("raw",{colorType:"rgba",premultiplied:true});};
-}
-
-function renderOdometerFrame(data){
- if(data&&typeof data==="object")writeData(data);
- const base=ensureOdometerOverlayBase(),file=composeOdometers(base,lastValues.get("lucanSubscribers")||sample.lucanSubscribers);
- const buffer=fs.readFileSync(file);
- if(buffer.length<100)throw Error("Live odometer input frame is empty");
- return{buffer,width:W,height:H,format:"image/png",renderedAt:Date.now()};
-}
-
 function composeBackground(lucanAvatar,mineAvatar,options={}){
  stageMemory("compose-background-enter",{lucanAvatar:!!lucanAvatar,mineAvatar:!!mineAvatar});
  const avatars=[{file:lucanAvatar,x:12,y:78,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:28,y:346,size:68,start:[0,215,255],end:[35,105,255]}].filter(a=>a.file&&fs.existsSync(a.file));
@@ -382,12 +347,11 @@ function composeBackground(lucanAvatar,mineAvatar,options={}){
 function writeData(data){fs.mkdirSync(DATA_DIR,{recursive:true});const progress=String(data.progressPercent??sample.progressPercent);if(lastProgressValue!==progress){filterCache=null;lastProgressValue=progress;}for(const key of fields){let raw=data[key]??sample[key]??" ";if(key==="gainPerSecond"){const numeric=Number(String(raw).trim().replace(/^\+/,""));if(Number.isFinite(numeric))raw=(numeric>0?"+":numeric<0?"-":"")+Math.abs(numeric).toFixed(2);}if(key==="updated")raw=String(raw).replace(/^UPDATED\s*/i,"").replace(/(\d{1,2}:\d{2}):\d{2}(\s*[AP]M)/i,"$1$2");if(key==="growth")raw=String(raw).replace(/^Growth Rate:\s*/i,"");if(key==="perMinute")raw=String(raw).replace(/\s*\/\s*min$/i,"");if(key==="perHour")raw=String(raw).replace(/\s*\/\s*hour$/i,"");if(key==="perDay")raw=String(raw).replace(/\s*\/\s*day$/i,"");let value=String(raw).replace(/\r\n?/g,"\n");if(key==="headingName")value=value.replace(/\s*\|+\s*/g," ").trim();if(key==="headingGoal")value=value.replace(/^\s*\|+\s*/,"").trim();if(key==="descriptionLine1")value=value.replace(/\s+/g," ").trim();value=value.replace(/[\t ]+/g," ").slice(0,160).trim()||" ";const file=path.join(DATA_DIR,key+".txt");if(lastValues.get(key)===value&&fs.existsSync(file))continue;const tmp=file+"."+crypto.randomBytes(4).toString("hex")+".tmp";fs.writeFileSync(tmp,value,"utf8");fs.renameSync(tmp,file);lastValues.set(key,value);}filterCache=null;}
 const LIVE_UPDATE_INTERVAL_MS=5000;
 function createLiveSession(options={}){
- const getData=options.getData,onUpdate=options.onUpdate,onError=options.onError,getAvatars=options.getAvatars,odometerOverlay=options.odometerOverlay===true,precomposited=!["0","false","off"].includes(String(process.env.FFMPEG_NATIVE_PRECOMPOSITION??"1").toLowerCase());
- if(typeof getData!=="function")throw Error("FFmpeg-native live session requires a getData callback.");odometerOverlayEnabled=odometerOverlay;
- let timer=null,stopped=false,refreshing=null,revision=0,lastData=null,lastBackground=null,lastOutputBackground=null,lastStaticOverlay=null,lastAvatars={lucan:"",mine:""},lastUpdatedAt=null,lastError=null,filterGraph=null,renderOdometerRawFrame=null;
- const transitions=new Map();
+ const getData=options.getData,onUpdate=options.onUpdate,onError=options.onError,getAvatars=options.getAvatars,precomposited=!["0","false","off"].includes(String(process.env.FFMPEG_NATIVE_PRECOMPOSITION??"1").toLowerCase());
+ if(typeof getData!=="function")throw Error("FFmpeg-native live session requires a getData callback.");
+ let timer=null,stopped=false,refreshing=null,revision=0,lastData=null,lastBackground=null,lastOutputBackground=null,lastStaticOverlay=null,lastAvatars={lucan:"",mine:""},lastUpdatedAt=null,lastError=null,filterGraph=null;
  const odometerKeys=["lucanSubscribers",...ODOMETER_LAYOUT.map(v=>v.key)];
- const snapshot=()=>({active:!stopped,revision,intervalMs:LIVE_UPDATE_INTERVAL_MS,updatedAt:lastUpdatedAt,background:lastBackground,error:lastError,odometerTransitions:[...transitions.entries()].map(([key,v])=>({key,from:v.from,to:v.to,startedAt:v.startedAt,durationMs:ODOMETER_ROLL_MS,progress:Number(Math.max(0,Math.min(1,(Date.now()-v.startedAt)/ODOMETER_ROLL_MS)).toFixed(3))}))});
+ const snapshot=()=>({active:!stopped,revision,intervalMs:LIVE_UPDATE_INTERVAL_MS,updatedAt:lastUpdatedAt,background:lastBackground,error:lastError});
  async function refresh(){
   if(stopped)return snapshot();
   if(refreshing)return refreshing;
@@ -395,9 +359,9 @@ function createLiveSession(options={}){
    try{
     const incoming=await getData(),data=incoming&&typeof incoming==="object"?incoming:{};
     const changedOdometers=[];
-    for(const key of odometerKeys){const next=String(data[key]??sample[key]??""),previous=lastData?String(lastData[key]??sample[key]??""):null;if(previous!==null&&previous!==next){changedOdometers.push(key);transitions.set(key,{from:previous,to:next,startedAt:Date.now()});}prepareOdometerMotion(key,next);}
+    for(const key of odometerKeys){const next=String(data[key]??sample[key]??""),previous=lastData?String(lastData[key]??sample[key]??""):null;if(previous!==null&&previous!==next)changedOdometers.push(key);}
     writeData(data);
-    filterGraph=buildLiveFilterGraph({precomposited,odometerInput:odometerOverlay,odometerInputIndex:precomposited?2:3});
+    filterGraph=buildLiveFilterGraph({precomposited});
     const avatars=typeof getAvatars==="function"?(await getAvatars(data)||{}):{};
     const lucanAvatar=avatars.lucan||"",mineAvatar=avatars.mine||"",avatarsChanged=lucanAvatar!==lastAvatars.lucan||mineAvatar!==lastAvatars.mine;
     if(!lastBackground||avatarsChanged){
@@ -407,7 +371,6 @@ function createLiveSession(options={}){
     lastStaticOverlay=ensureStaticOverlay(filterStaticFilterCache,filterStaticValuesCache);
     lastOutputBackground=precomposited?ensurePrecompositedBackground(lastBackground,lastStaticOverlay):lastBackground;
     lastData={...data};revision++;lastUpdatedAt=Date.now();lastError=null;
-    for(const [key,v] of transitions)if(Date.now()-v.startedAt>=ODOMETER_ROLL_MS)transitions.delete(key);
     const state=snapshot();if(typeof onUpdate==="function")await onUpdate({...state,data:{...lastData},changedOdometers,background:lastOutputBackground,filter:filterGraph,rendererMode:precomposited?"precomposited":"original"});
     return state;
    }catch(e){lastError=e?.message||String(e);if(typeof onError==="function")try{onError(e);}catch{}throw e;}
@@ -415,11 +378,11 @@ function createLiveSession(options={}){
   })();
   return refreshing;
  }
- async function start(){if(!stopped&&timer)return snapshot();stopped=false;if(odometerOverlay&&!renderOdometerRawFrame)renderOdometerRawFrame=await createOdometerOverlayRenderer();await refresh();timer=setInterval(()=>{refresh().catch(e=>console.error("[FFMPEG-NATIVE LIVE SESSION] "+(e?.stack||e)));},LIVE_UPDATE_INTERVAL_MS);timer.unref?.();return snapshot();}
- async function stop(){stopped=true;if(timer){clearInterval(timer);timer=null;}if(refreshing)try{await refreshing;}catch{}if(odometerOverlay)odometerOverlayEnabled=false;return snapshot();}
- return{start,stop,refresh,getState:snapshot,getBackground:()=>lastOutputBackground,getBaseBackground:()=>lastBackground,getFilter:(opts)=>opts?.instrumentation===true?buildLiveFilterGraph({...opts,precomposited}):(filterGraph||buildLiveFilterGraph({precomposited})),getFilterDiagnostics:(opts)=>getLiveFilterDiagnostics({...opts,precomposited}),getStaticOverlay:()=>lastStaticOverlay||filterStaticOverlayFile,getMode:()=>precomposited?"precomposited":"original",getOdometerFrame:(data)=>({...renderOdometerFrame(data),revision}),renderOdometerRawFrame:()=>renderOdometerRawFrame?renderOdometerRawFrame():null,intervalMs:LIVE_UPDATE_INTERVAL_MS};
+ async function start(){if(!stopped&&timer)return snapshot();stopped=false;await refresh();timer=setInterval(()=>{refresh().catch(e=>console.error("[FFMPEG-NATIVE LIVE SESSION] "+(e?.stack||e)));},LIVE_UPDATE_INTERVAL_MS);timer.unref?.();return snapshot();}
+ async function stop(){stopped=true;if(timer){clearInterval(timer);timer=null;}if(refreshing)try{await refreshing;}catch{}return snapshot();}
+ return{start,stop,refresh,getState:snapshot,getBackground:()=>lastOutputBackground,getBaseBackground:()=>lastBackground,getFilter:(opts)=>opts?.instrumentation===true?buildLiveFilterGraph({...opts,precomposited}):(filterGraph||buildLiveFilterGraph({precomposited})),getFilterDiagnostics:(opts)=>getLiveFilterDiagnostics({...opts,precomposited}),getStaticOverlay:()=>lastStaticOverlay||filterStaticOverlayFile,getMode:()=>precomposited?"precomposited":"original",intervalMs:LIVE_UPDATE_INTERVAL_MS};
 }
 function parseArgs(argv){const out={seconds:60,output:"",dataFile:"",lucanAvatar:"",mineAvatar:""};for(let i=0;i<argv.length;i++){if(argv[i]==="--seconds")out.seconds=Math.max(1,Math.min(3600,Number(argv[++i])||60));else if(argv[i]==="--output")out.output=argv[++i]||"";else if(argv[i]==="--data-file")out.dataFile=argv[++i]||"";else if(argv[i]==="--lucan-avatar")out.lucanAvatar=argv[++i]||"";else if(argv[i]==="--mine-avatar")out.mineAvatar=argv[++i]||"";}return out;}
 async function run(){const opts=parseArgs(process.argv.slice(2));let data={...sample};if(opts.dataFile)data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);let timer=null;if(opts.dataFile)timer=setInterval(()=>{try{data={...data,...JSON.parse(fs.readFileSync(opts.dataFile,"utf8"))};writeData(data);}catch(e){console.error("[FFMPEG-NATIVE] data update: "+e.message);}},250);const bg=composeBackground(opts.lucanAvatar,opts.mineAvatar,{includeOdometers:false}),output=opts.output?path.resolve(opts.output):"NUL",args=["-hide_banner","-loglevel","error","-loop","1","-framerate",String(FPS),"-i",bg,"-vf",buildFilter(),"-t",String(opts.seconds),"-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-fps_mode","cfr","-progress","pipe:1","-nostats"];if(opts.output)args.push("-y",output);else args.push("-f","null","-");console.log("[FFMPEG-NATIVE] Full FFmpeg redraw, no screenshot background | "+W+"x"+H+" @ "+FPS+" FPS");const start=performance.now();let frames=0,stderr="";const child=spawn(FFMPEG,args,{stdio:["ignore","pipe","pipe"]});child.stdout.setEncoding("utf8");let pending="";child.stdout.on("data",chunk=>{pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop();for(const line of lines){const i=line.indexOf("=");if(i>0&&line.slice(0,i)==="frame")frames=Number(line.slice(i+1))||frames;}});child.stderr.setEncoding("utf8");child.stderr.on("data",s=>{stderr=(stderr+s).slice(-8000);});const code=await new Promise((resolve,reject)=>{child.once("error",reject);child.once("close",resolve);});if(timer)clearInterval(timer);const elapsed=(performance.now()-start)/1000,result={ok:code===0,renderer:"FFmpeg-only full redraw on generated background",resolution:W+"x"+H,targetFPS:FPS,frames,elapsedSeconds:Number(elapsed.toFixed(2)),achievedFPS:Number((frames/Math.max(.001,elapsed)).toFixed(2)),backgroundVersion:BG_VERSION,backgroundTemplate:TEMPLATE_FILE,referenceScreenshotUsedAsBackground:false,output:opts.output?output:null,error:code===0?null:stderr.trim()||"FFmpeg exited with code "+code};console.log(JSON.stringify(result,null,2));if(code!==0)process.exitCode=1;}
 if(require.main===module)run().catch(e=>{console.error("[FFMPEG-NATIVE] "+e.stack);process.exitCode=1;});
-module.exports={buildFilter,buildFilterLayers,buildFilterSublayers,getLiveFilterDiagnostics,ensureBackground,composeBackground,writeData,setTextReloadFrames,DEFAULT_TEXT_RELOAD_FRAMES,renderOdometerFrame,createOdometerOverlayRenderer,createLiveSession,ensurePrecompositedBackground,LIVE_UPDATE_INTERVAL_MS,run,BG_FILE,BG_VERSION};
+module.exports={buildFilter,buildFilterLayers,buildFilterSublayers,getLiveFilterDiagnostics,ensureBackground,composeBackground,writeData,setTextReloadFrames,DEFAULT_TEXT_RELOAD_FRAMES,createLiveSession,ensurePrecompositedBackground,LIVE_UPDATE_INTERVAL_MS,run,BG_FILE,BG_VERSION};
