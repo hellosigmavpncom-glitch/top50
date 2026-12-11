@@ -20,7 +20,7 @@ const data=Object.fromEntries(Object.keys(CHANNELS).map(k=>[k,empty()]));
 const logged={lucan:{},mine:{}};
 const avatarState={lucan:{updated:0,promise:null},mine:{updated:0,promise:null}};
 const RESOURCE_LOGS=process.env.RESOURCE_LOGS==="1",RESOURCE_INTERVAL=Math.max(10000,Number(process.env.RESOURCE_INTERVAL_MS)||30000);
-const DATA_REFRESH_INTERVAL_MS=Math.max(30000,Number(process.env.DATA_REFRESH_INTERVAL_MS)||60000);
+const DATA_REFRESH_INTERVAL_MS=Math.max(5000,Number(process.env.DATA_REFRESH_INTERVAL_MS)||5000);
 let busy=false,refreshTimer=null,resourceTimer=null,shuttingDown=false;
 const eventLoop=monitorEventLoopDelay({resolution:20});
 eventLoop.enable();
