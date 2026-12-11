@@ -27,8 +27,8 @@ capture_ffmpeg_diagnostics() {
   else
     echo "[HANDOFF $HANDOFF_RUNNER] Could not find the FFmpeg PID in NATIVE_STREAM_STARTED logs."
   fi
-  echo "[HANDOFF $HANDOFF_RUNNER] Recent application and FFmpeg logs:"
-  tail -n 300 "$LOG_FILE" || true
+  echo "[HANDOFF $HANDOFF_RUNNER] Recent failure markers:"
+  grep -E "\[(NATIVE_STREAM_STARTED|FFMPEG_VIDEO_FRAMES_STALLED|NATIVE_FRAME_METRICS)\]" "$LOG_FILE" | tail -n 12 || true
 }
 mkdir -p music
 find music -maxdepth 1 -type f -iname '*.mp3' -delete
@@ -47,10 +47,6 @@ cleanup() {
     done
     kill -KILL "$SERVER_PID" 2>/dev/null
     wait "$SERVER_PID" 2>/dev/null
-  fi
-  if [[ -f "$LOG_FILE" ]]; then
-    echo "[HANDOFF $HANDOFF_RUNNER] Final application and FFmpeg logs:"
-    tail -n 500 "$LOG_FILE" || true
   fi
 }
 trap cleanup EXIT
@@ -88,12 +84,8 @@ fi
 echo "[HANDOFF $HANDOFF_RUNNER] Measuring the actual production FFmpeg filter chain before streaming."
 filter_benchmark="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/ffmpeg-native/production-filter-chain-benchmark" || true)"
 if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-production-filter-chain-isolation-v1"' >/dev/null <<<"$filter_benchmark"; then
-  echo "[HANDOFF $HANDOFF_RUNNER] Production filter-chain benchmark overview:"
-  echo "$filter_benchmark" | jq '{diagnostic,elapsedMs,resolution,targetFPS,measurement,productionGraph:{sha1:.productionGraph.sha1,filterGraphChars:.productionGraph.filterGraphChars,odometerDrawtextFilterCount:.productionGraph.odometerDrawtextFilterCount,backgroundBytes:.productionGraph.backgroundBytes,rendererMode:.productionGraph.rendererMode},comparison,diagnostics}'
-  echo "[HANDOFF $HANDOFF_RUNNER] Per-field odometer inventory:"
-  echo "$filter_benchmark" | jq -r '.productionGraph.odometerFields[] | "\(.key): maxSlots=\(.maxSlots), drawtextFilters=\(.drawtextFilters)"'
-  echo "[HANDOFF $HANDOFF_RUNNER] Complete benchmark variant results:"
-  echo "$filter_benchmark" | jq '.variants'
+  echo "[HANDOFF $HANDOFF_RUNNER] Cumulative odometer benchmark summary:"
+  echo "$filter_benchmark" | jq '{diagnostic,elapsedMs,measurement,productionGraph,comparison,diagnostics,results:[.results[]|{name,fieldCount,order,status,framesProcessed,cpuMsPerFrame,processingFps,wallMs,error}]}'
 else
   echo "[HANDOFF $HANDOFF_RUNNER] Filter-stage benchmark unavailable:"
   if [[ -n "$filter_benchmark" ]]; then echo "$filter_benchmark" | jq -c '{ok,error,diagnostic,completedRuns}' 2>/dev/null || echo "$filter_benchmark" | cut -c1-800; else echo "No response from benchmark endpoint."; fi
