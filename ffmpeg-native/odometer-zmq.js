@@ -13,6 +13,40 @@ function appendFieldGraphs(graph,inputLabel,plans){let current=inputLabel;for(le
 function numericValue(value){const raw=String(value??"").replace(/,/g,"").replace(/[^\d.+-]/g,"");const n=Number(raw);return Number.isFinite(n)?n:null;}
 function transitionDirection(before,after){const a=numericValue(before),b=numericValue(after);if(a!==null&&b!==null&&a!==b)return b>a?1:-1;return String(after)>String(before)?1:-1;}
 function commandFor(name,char,x,y,alpha){return name+" reinit text='"+commandEsc(char)+"':x="+x+":y='"+y+"':alpha='"+alpha+"'";}
-async function applyUpdates(client,plans,beforeValues,afterValues,mediaTime){const result={fields:[],commands:0,changedDigits:0,unchangedDigits:0,durationSeconds:DURATION_SECONDS};if(!client)return result;for(const field of plans){const before=String(beforeValues?.[field.key]??field.initialValue),after=String(afterValues?.[field.key]??field.initialValue);if(before===after)continue;const oldCells=cellsFor(before,field),newCells=cellsFor(after,field),direction=transitionDirection(before,after),start=number(mediaTime)+0.24,progress="clip((t-"+start.toFixed(3)+")/"+DURATION_SECONDS.toFixed(3)+",0,1)",oldAlpha="1-("+progress+")",newAlpha=progress,entry={key:field.key,direction:direction>0?"up":"down",changedCellIndexes:[],unchangedCellCount:0,commands:0};if(!Array.isArray(field.activeLayers))field.activeLayers=Array(field.maxSlots).fill("old");for(let i=0;i<field.maxSlots;i++){const old=oldCells[i],next=newCells[i],base="drawtext@odometer_digit_"+field.key+"_"+i,owner=field.activeLayers[i]==="new"?"new":"old",target=owner==="old"?"new":"old";if(old.char===next.char){if(Math.abs(old.x-next.x)<0.5){entry.unchangedCellCount++;result.unchangedDigits++;continue;}const move=commandFor(base+"_"+owner,next.active?next.char:" ",next.x,String(number(field.baselineY)+glyphYOffset(field,next.char)),"1"),moved=await client.send(move);result.commands++;entry.commands++;if(!moved.accepted)throw Error("FFmpeg rejected digit-cell reposition for "+field.key+" cell "+i+": "+moved.response);entry.changedCellIndexes.push(i);result.changedDigits++;continue;}const oldBaseY=number(field.baselineY)+glyphYOffset(field,old.char),nextBaseY=number(field.baselineY)+glyphYOffset(field,next.char),oldY=direction>0?String(oldBaseY)+"-"+field.height+"*("+progress+")":String(oldBaseY)+"+"+field.height+"*("+progress+")",newY=direction>0?String(nextBaseY)+"+"+field.height+"*(1-("+progress+"))":String(nextBaseY)+"-"+field.height+"*(1-("+progress+"))",oldCommand=commandFor(base+"_"+owner,old.active?old.char:" ",old.x,oldY,old.active?oldAlpha:"0"),newCommand=commandFor(base+"_"+target,next.active?next.char:" ",next.x,newY,next.active?newAlpha:"0"),a=await client.send(oldCommand);result.commands++;entry.commands++;if(!a.accepted)throw Error("FFmpeg rejected old-glyph update for "+field.key+" cell "+i+": "+a.response);const b=await client.send(newCommand);result.commands++;entry.commands++;if(!b.accepted)throw Error("FFmpeg rejected new-glyph update for "+field.key+" cell "+i+": "+b.response);field.activeLayers[i]=target;entry.changedCellIndexes.push(i);result.changedDigits++;}if(entry.changedCellIndexes.length)result.fields.push(entry);}return result;}
+async function applyUpdates(client,plans,beforeValues,afterValues,mediaTime){
+ const result={fields:[],commands:0,changedDigits:0,unchangedDigits:0,durationSeconds:DURATION_SECONDS};
+ if(!client)return result;
+ const jobs=[],start=number(mediaTime)+0.55,progress="clip((t-"+start.toFixed(3)+")/"+DURATION_SECONDS.toFixed(3)+",0,1)",oldAlpha="1-("+progress+")",newAlpha=progress;
+ for(const field of plans){
+  const before=String(beforeValues?.[field.key]??field.initialValue),after=String(afterValues?.[field.key]??field.initialValue);
+  if(before===after)continue;
+  const oldCells=cellsFor(before,field),newCells=cellsFor(after,field),direction=transitionDirection(before,after),entry={key:field.key,direction:direction>0?"up":"down",changedCellIndexes:[],unchangedCellCount:0,commands:0};
+  if(!Array.isArray(field.activeLayers))field.activeLayers=Array(field.maxSlots).fill("old");
+  for(let i=0;i<field.maxSlots;i++){
+   const old=oldCells[i],next=newCells[i],base="drawtext@odometer_digit_"+field.key+"_"+i,owner=field.activeLayers[i]==="new"?"new":"old",target=owner==="old"?"new":"old";
+   if(old.char===next.char){
+    if(Math.abs(old.x-next.x)<0.5){entry.unchangedCellCount++;result.unchangedDigits++;continue;}
+    const move=commandFor(base+"_"+owner,next.active?next.char:" ",next.x,String(number(field.baselineY)+glyphYOffset(field,next.char)),"1");
+    jobs.push({field,index:i,entry,target:null,kind:"move",commands:[move]});entry.commands++;continue;
+   }
+   const oldBaseY=number(field.baselineY)+glyphYOffset(field,old.char),nextBaseY=number(field.baselineY)+glyphYOffset(field,next.char),oldY=direction>0?String(oldBaseY)+"-"+field.height+"*("+progress+")":String(oldBaseY)+"+"+field.height+"*("+progress+")",newY=direction>0?String(nextBaseY)+"+"+field.height+"*(1-("+progress+"))":String(nextBaseY)+"-"+field.height+"*(1-("+progress+"))",oldCommand=commandFor(base+"_"+owner,old.active?old.char:" ",old.x,oldY,old.active?oldAlpha:"0"),newCommand=commandFor(base+"_"+target,next.active?next.char:" ",next.x,newY,next.active?newAlpha:"0");
+   jobs.push({field,index:i,entry,target,kind:"transition",commands:[oldCommand,newCommand]});entry.commands+=2;
+  }
+  if(entry.commands)result.fields.push(entry);
+ }
+ const groups=jobs.map(job=>job.commands);let replies=[];
+ if(typeof client.sendBatch==="function")replies=await client.sendBatch(groups);
+ else{for(const group of groups){const groupReplies=[];for(const command of group)groupReplies.push(await client.send(command));replies.push(groupReplies);}}
+ const failures=[];
+ for(let i=0;i<jobs.length;i++){
+  const job=jobs[i],responses=replies[i]||[],ok=responses.length===job.commands.length&&responses.every(x=>x?.accepted===true);
+  result.commands+=job.commands.length;
+  if(!ok){failures.push(job.field.key+" cell "+job.index+": "+(responses.find(x=>!x?.accepted)?.response||"missing ZMQ reply"));continue;}
+  job.entry.changedCellIndexes.push(job.index);result.changedDigits++;
+  if(job.kind==="transition")job.field.activeLayers[job.index]=job.target;
+ }
+ if(failures.length)throw Error("FFmpeg rejected batched odometer updates: "+failures.join("; "));
+ return result;
+}
 function renderProofGraph(port,fontFile){const filters=[];for(let i=0;i<3;i++){const x=5+i*44,field={fontFile,size:48,color:"#ffffff",baselineY:8};filters.push(drawtext("odometer_digit_proof_"+i+"_old",field,"1",x,1),drawtext("odometer_digit_proof_"+i+"_new",field," ",x,0));}return["[0:v]split=2[proof_base][proof_crop]","[proof_crop]crop=132:72:24:24,"+filters.join(",")+"[proof_cell]","[proof_base][proof_cell]overlay=24:24:format=auto:shortest=1,drawbox@production_zmq_probe=x=0:y=0:w=1:h=1:color=black@0:t=fill,zmq=bind_address=tcp\\://127.0.0.1\\:"+port+"[v]"].join(";");}
 module.exports={createFieldPlans,appendFieldGraphs,applyUpdates,renderProofGraph,cellsFor,commandFor};
