@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${YOUTUBE_HANDOFF_TEST_STREAM_KEY:?Missing YOUTUBE_HANDOFF_TEST_STREAM_KEY repository secret}"
+: "${HANDOFF_RUNNER:?Set HANDOFF_RUNNER to A or B}"
+echo "::add-mask::${YOUTUBE_HANDOFF_TEST_STREAM_KEY}"
+export YOUTUBE_STREAM_KEY="$YOUTUBE_HANDOFF_TEST_STREAM_KEY"
+export YOUTUBE_PROTOCOL=rtmps
+export STREAM_CONTROL_TOKEN="$(openssl rand -hex 32)"
+export PORT=12159
+export FFMPEG_PATH=/usr/bin/ffmpeg
+export FFPROBE_PATH=/usr/bin/ffprobe
+export FFMPEG_NATIVE_PRECOMPOSITION=1
+FEED_SECONDS="${HANDOFF_FEED_SECONDS:-90}"
+BASE_URL="http://127.0.0.1:$PORT"
+LOG_FILE="$RUNNER_TEMP/dashboard-handoff-$HANDOFF_RUNNER.log"
+mkdir -p music
+find music -maxdepth 1 -type f -iname '*.mp3' -delete
+ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100" -t 8 -c:a libmp3lame -b:a 128k -y "music/00 - Handoff Test Silence.mp3"
+echo "[HANDOFF $HANDOFF_RUNNER] Starting the repository's actual Node.js + FFmpeg dashboard application."
+node server.js >"$LOG_FILE" 2>&1 &
+SERVER_PID=$!
+cleanup() {
+  set +e
+  if [[ -n "${SERVER_PID:-}" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
+    curl --fail --silent --show-error --max-time 20 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop" >/dev/null 2>&1
+    kill -TERM "$SERVER_PID" 2>/dev/null
+    for _ in $(seq 1 15); do
+      kill -0 "$SERVER_PID" 2>/dev/null || break
+      sleep 1
+    done
+    kill -KILL "$SERVER_PID" 2>/dev/null
+    wait "$SERVER_PID" 2>/dev/null
+  fi
+  if [[ -f "$LOG_FILE" ]]; then
+    echo "[HANDOFF $HANDOFF_RUNNER] Last application log lines:"
+    tail -n 100 "$LOG_FILE"
+  fi
+}
+trap cleanup EXIT
+ready=0
+for _ in $(seq 1 60); do
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "::error::Dashboard server exited during startup."
+    exit 1
+  fi
+  if curl --fail --silent --show-error --max-time 5 "$BASE_URL/healthz" >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  sleep 2
+done
+if [[ "$ready" -ne 1 ]]; then
+  echo "::error::Dashboard server did not become healthy."
+  exit 1
+fi
+data_ready=0
+for _ in $(seq 1 30); do
+  diagnostics="$(curl --fail --silent --show-error --max-time 10 "$BASE_URL/api/diagnostics" || true)"
+  if [[ -n "$diagnostics" ]] && jq -e '.lucan.updated != null and .mine.updated != null' >/dev/null <<<"$diagnostics"; then
+    data_ready=1
+    echo "[HANDOFF $HANDOFF_RUNNER] Both channel refresh cycles have completed."
+    echo "$diagnostics" | jq -c '{lucan:{updated,sourceErrors},mine:{updated,sourceErrors}}'
+    break
+  fi
+  sleep 2
+done
+if [[ "$data_ready" -ne 1 ]]; then
+  echo "::error::The dashboard data sources did not complete their first refresh."
+  exit 1
+fi
+echo "[HANDOFF $HANDOFF_RUNNER] Starting the real FFmpeg dashboard on the private YouTube test event."
+start_response="$(curl --fail --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/start")"
+echo "$start_response" | jq -c '{ok,stream:{active,starting,currentStage,resolution,targetFPS,encoder,error}}'
+jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"
+previous_frames=0
+for check in $(seq 1 6); do
+  sleep 15
+  status="$(curl --fail --silent --show-error --max-time 15 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/stream/status")"
+  echo "$status" | jq -c '{stream:{active,starting,frames,fps,currentStage,error}}'
+  active="$(jq -r '.stream.active' <<<"$status")"
+  frames="$(jq -r '.stream.frames // 0' <<<"$status")"
+  if [[ "$active" != "true" ]]; then
+    echo "::error::The actual FFmpeg dashboard stopped before the handoff feed completed."
+    exit 1
+  fi
+  if (( frames <= previous_frames )); then
+    echo "::error::The FFmpeg frame counter did not advance."
+    exit 1
+  fi
+  previous_frames="$frames"
+done
+echo "[HANDOFF $HANDOFF_RUNNER] Actual dashboard feed ran for ${FEED_SECONDS}s; stopping encoder cleanly for the next runner."
+stop_response="$(curl --fail --silent --show-error --max-time 45 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop")"
+echo "$stop_response" | jq -c '{ok,stream:{active,starting,currentStage,frames,error}}'
+jq -e '.ok == true and .stream.active == false' >/dev/null <<<"$stop_response"
