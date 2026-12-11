@@ -165,7 +165,7 @@ function attach(app,controlAuth,getData,getStreamStatus,getProductionZmqDiagnost
   const runVariant=variant=>new Promise(resolve=>{
    const scriptFile=path.join(os.tmpdir(),"ffmpeg-production-filter-chain-"+process.pid+"-"+crypto.randomBytes(8).toString("hex")+".ffgraph");
    fs.writeFileSync(scriptFile,variant.graph,"utf8");
-   const args=["-hide_banner","-loglevel","error","-filter_complex_threads","1","-threads","1","-loop","1","-framerate","10","-i",background,"-filter_complex_script",scriptFile,"-map","[v]","-frames:v",String(frames),"-an","-progress","pipe:1","-nostats","-f","null","-"];
+   const args=["-hide_banner","-loglevel","error","-filter_complex_threads","1","-threads","1","-loop","1","-framerate","10","-i",background,"-filter_complex_script",scriptFile,"-map","[out]","-frames:v",String(frames),"-an","-progress","pipe:1","-nostats","-f","null","-"];
    const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
    let stdout="",stderr="",startTicks=null,lastTicks=null,timedOut=false,settled=false,sampleTimer=null,timeout=null,killTimer=null;
    const sample=()=>{const ticks=readTicks(child.pid);if(ticks!==null){if(startTicks===null)startTicks=ticks;lastTicks=ticks;}};
