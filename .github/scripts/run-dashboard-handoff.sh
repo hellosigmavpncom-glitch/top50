@@ -15,6 +15,21 @@ export HANDOFF_TEST_USE_LAVFI_AUDIO=1
 FEED_SECONDS="${HANDOFF_FEED_SECONDS:-90}"
 BASE_URL="http://127.0.0.1:$PORT"
 LOG_FILE="$RUNNER_TEMP/dashboard-handoff-$HANDOFF_RUNNER.log"
+capture_ffmpeg_diagnostics() {
+  local ffmpeg_pid
+  ffmpeg_pid="$(grep "NATIVE_STREAM_STARTED" "$LOG_FILE" | tail -n 1 | sed -n 's/.*"pid":\([0-9][0-9]*\).*/\1/p')"
+  if [[ -n "$ffmpeg_pid" ]]; then
+    echo "[HANDOFF $HANDOFF_RUNNER] FFmpeg process diagnostics for PID $ffmpeg_pid:"
+    ps -o pid,ppid,stat,pcpu,pmem,etime,wchan:32,comm -p "$ffmpeg_pid" || true
+    ps -L -o pid,tid,stat,pcpu,wchan:24,comm -p "$ffmpeg_pid" || true
+    if [[ -r "/proc/$ffmpeg_pid/status" ]]; then grep -E "^(State|Threads|VmRSS|voluntary_ctxt_switches|nonvoluntary_ctxt_switches):" "/proc/$ffmpeg_pid/status" || true; fi
+    if [[ -r "/proc/$ffmpeg_pid/wchan" ]]; then printf "wchan="; cat "/proc/$ffmpeg_pid/wchan"; fi
+  else
+    echo "[HANDOFF $HANDOFF_RUNNER] Could not find the FFmpeg PID in NATIVE_STREAM_STARTED logs."
+  fi
+  echo "[HANDOFF $HANDOFF_RUNNER] Recent FFmpeg progress and failure log entries:"
+  grep -E "NATIVE_STREAM_STARTED|NATIVE_STREAM_FAILED|FFMPEG_PROGRESS|frame=|Error|error|Operation not permitted" "$LOG_FILE" | tail -n 80 || true
+}
 mkdir -p music
 find music -maxdepth 1 -type f -iname '*.mp3' -delete
 ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100" -t 8 -c:a libmp3lame -b:a 128k -y "music/00 - Handoff Test Silence.mp3"
@@ -82,17 +97,13 @@ for check in $(seq 1 6); do
   active="$(jq -r '.stream.active' <<<"$status")"
   frames="$(jq -r '.stream.frames // 0' <<<"$status")"
   if [[ "$active" != "true" ]]; then
-    ffmpeg_pid="$(grep "NATIVE_STREAM_STARTED" "$LOG_FILE" | tail -n 1 | sed -n 's/.*"pid":\([0-9][0-9]*\).*/\1/p')"
-    if [[ -n "$ffmpeg_pid" ]]; then
-      echo "[HANDOFF $HANDOFF_RUNNER] FFmpeg process diagnostics for PID $ffmpeg_pid:"
-      ps -o pid,ppid,stat,pcpu,pmem,etime,wchan:32,comm -p "$ffmpeg_pid" || true
-      if [[ -r "/proc/$ffmpeg_pid/status" ]]; then grep -E "^(State|Threads|VmRSS|voluntary_ctxt_switches|nonvoluntary_ctxt_switches):" "/proc/$ffmpeg_pid/status" || true; fi
-      if [[ -r "/proc/$ffmpeg_pid/wchan" ]]; then printf "wchan="; cat "/proc/$ffmpeg_pid/wchan"; fi
-    fi
+    capture_ffmpeg_diagnostics
     echo "::error::The actual FFmpeg dashboard stopped before the handoff feed completed."
     exit 1
   fi
   if (( frames <= previous_frames )); then
+    echo "::warning::The FFmpeg frame counter did not advance between checks (previous=$previous_frames current=$frames); capturing the live process before exiting."
+    capture_ffmpeg_diagnostics
     echo "::error::The FFmpeg frame counter did not advance."
     exit 1
   fi
