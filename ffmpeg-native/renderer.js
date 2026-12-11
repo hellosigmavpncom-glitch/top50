@@ -3,6 +3,7 @@ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),cryp
 const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
+require("./diagnostics").runFfmpegStartupDiagnostics(FFMPEG);
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
 const STAGE_DIAGNOSTICS=process.env.FFMPEG_NATIVE_STAGE_LOG==="1";
 function stageMemory(){}
