@@ -81,6 +81,13 @@ if [[ "$data_ready" -ne 1 ]]; then
   echo "::error::The dashboard data sources did not complete their first refresh."
   exit 1
 fi
+if [[ "$HANDOFF_RUNNER" == "A" ]]; then
+  echo "[HANDOFF $HANDOFF_RUNNER] Running the new three-way odometer comparison against the renderer-composed dashboard background."
+  BENCH_FRAMES=8 BENCH_ROUNDS=3 node ffmpeg-native/odometer-three-way-benchmark.js
+  echo "[HANDOFF $HANDOFF_RUNNER] Three-way odometer comparison finished."
+else
+  echo "[HANDOFF $HANDOFF_RUNNER] Three-way odometer comparison already runs on Runner A; skipping duplicate benchmark."
+fi
 echo "[HANDOFF $HANDOFF_RUNNER] Measuring the actual production FFmpeg filter chain before streaming."
 filter_benchmark="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/ffmpeg-native/production-filter-chain-benchmark" || true)"
 if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-odometer-field-stage-benchmark-v3"' >/dev/null <<<"$filter_benchmark"; then
