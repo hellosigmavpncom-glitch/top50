@@ -12,7 +12,6 @@ export FFPROBE_PATH=/usr/bin/ffprobe
 export FFMPEG_NATIVE_PRECOMPOSITION=1
 export HANDOFF_TEST_DISABLE_DATA_POLLING=1
 export HANDOFF_TEST_USE_LAVFI_AUDIO=1
-export HANDOFF_TEST_QUIET_FFMPEG=1
 FEED_SECONDS="${HANDOFF_FEED_SECONDS:-90}"
 BASE_URL="http://127.0.0.1:$PORT"
 LOG_FILE="$RUNNER_TEMP/dashboard-handoff-$HANDOFF_RUNNER.log"
@@ -28,8 +27,8 @@ capture_ffmpeg_diagnostics() {
   else
     echo "[HANDOFF $HANDOFF_RUNNER] Could not find the FFmpeg PID in NATIVE_STREAM_STARTED logs."
   fi
-  echo "[HANDOFF $HANDOFF_RUNNER] Key FFmpeg failure events:"
-  grep -E '^\[FFMPEG-NATIVE-STREAM\] (NATIVE_STREAM_STARTED|FFMPEG_PROGRESS_STALLED|NATIVE_STREAM_FAILED|FFMPEG_PROCESS_ERROR|FFMPEG_CLOSED_UNEXPECTEDLY)' "$LOG_FILE" | tail -n 8 | cut -c1-600 || true
+  echo "[HANDOFF $HANDOFF_RUNNER] Recent application and FFmpeg logs:"
+  tail -n 300 "$LOG_FILE" || true
 }
 mkdir -p music
 find music -maxdepth 1 -type f -iname '*.mp3' -delete
@@ -50,8 +49,8 @@ cleanup() {
     wait "$SERVER_PID" 2>/dev/null
   fi
   if [[ -f "$LOG_FILE" ]]; then
-    echo "[HANDOFF $HANDOFF_RUNNER] Key application events:"
-    grep -E '^\[FFMPEG-NATIVE-STREAM\] (NATIVE_STREAM_STARTED|FFMPEG_PROGRESS_STALLED|NATIVE_STREAM_FAILED|FFMPEG_PROCESS_ERROR|FFMPEG_CLOSED_UNEXPECTEDLY)' "$LOG_FILE" | tail -n 8 | cut -c1-600 || true
+    echo "[HANDOFF $HANDOFF_RUNNER] Final application and FFmpeg logs:"
+    tail -n 500 "$LOG_FILE" || true
   fi
 }
 trap cleanup EXIT
@@ -89,37 +88,12 @@ fi
 echo "[HANDOFF $HANDOFF_RUNNER] Measuring the actual production FFmpeg filter chain before streaming."
 filter_benchmark="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/ffmpeg-native/production-filter-chain-benchmark" || true)"
 if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-production-filter-chain-isolation-v1"' >/dev/null <<<"$filter_benchmark"; then
-  echo "::group::Production filter-chain benchmark — overview"
-  echo "$filter_benchmark" | jq '{
-    diagnostic,
-    elapsedMs,
-    resolution,
-    targetFPS,
-    measurement,
-    productionGraph: {
-      sha1: .productionGraph.sha1,
-      filterGraphChars: .productionGraph.filterGraphChars,
-      odometerDrawtextFilterCount: .productionGraph.odometerDrawtextFilterCount,
-      backgroundBytes: .productionGraph.backgroundBytes,
-      rendererMode: .productionGraph.rendererMode
-    }
-  }'
-  echo "::endgroup::"
-  echo "::group::Production filter-chain benchmark — odometer fields"
+  echo "[HANDOFF $HANDOFF_RUNNER] Production filter-chain benchmark overview:"
+  echo "$filter_benchmark" | jq '{diagnostic,elapsedMs,resolution,targetFPS,measurement,productionGraph:{sha1:.productionGraph.sha1,filterGraphChars:.productionGraph.filterGraphChars,odometerDrawtextFilterCount:.productionGraph.odometerDrawtextFilterCount,backgroundBytes:.productionGraph.backgroundBytes,rendererMode:.productionGraph.rendererMode},comparison,diagnostics}'
+  echo "[HANDOFF $HANDOFF_RUNNER] Per-field odometer inventory:"
   echo "$filter_benchmark" | jq -r '.productionGraph.odometerFields[] | "\(.key): maxSlots=\(.maxSlots), drawtextFilters=\(.drawtextFilters)"'
-  echo "::endgroup::"
-  echo "::group::Production filter-chain benchmark — individual variants"
-  while IFS= read -r variant; do
-    echo "Variant: $(jq -r '.name' <<<"$variant")"
-    jq '.' <<<"$variant"
-  done < <(jq -c '.variants[]' <<<"$filter_benchmark")
-  echo "::endgroup::"
-  echo "::group::Production filter-chain benchmark — comparison and likely bottleneck"
-  echo "$filter_benchmark" | jq '.comparison'
-  echo "::endgroup::"
-  echo "::group::Production filter-chain benchmark — completion checks"
-  echo "$filter_benchmark" | jq '.diagnostics'
-  echo "::endgroup::"
+  echo "[HANDOFF $HANDOFF_RUNNER] Complete benchmark variant results:"
+  echo "$filter_benchmark" | jq '.variants'
 else
   echo "[HANDOFF $HANDOFF_RUNNER] Filter-stage benchmark unavailable:"
   if [[ -n "$filter_benchmark" ]]; then echo "$filter_benchmark" | jq -c '{ok,error,diagnostic,completedRuns}' 2>/dev/null || echo "$filter_benchmark" | cut -c1-800; else echo "No response from benchmark endpoint."; fi
