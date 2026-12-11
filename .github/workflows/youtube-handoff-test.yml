@@ -1,0 +1,80 @@
+name: YouTube Encoder Handoff Test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: youtube-encoder-handoff-test
+  cancel-in-progress: false
+jobs:
+  runner-a:
+    name: Runner A - send first test feed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prepare FFmpeg
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+      - name: Stream test pattern from Runner A
+        env:
+          YOUTUBE_HANDOFF_TEST_STREAM_KEY: ${{ secrets.YOUTUBE_HANDOFF_TEST_STREAM_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${YOUTUBE_HANDOFF_TEST_STREAM_KEY:-}" ]]; then
+            echo "::error::Add YOUTUBE_HANDOFF_TEST_STREAM_KEY in repository Actions secrets."
+            exit 1
+          fi
+          echo "::add-mask::${YOUTUBE_HANDOFF_TEST_STREAM_KEY}"
+          DESTINATION="rtmps://a.rtmps.youtube.com:443/live2/${YOUTUBE_HANDOFF_TEST_STREAM_KEY}"
+          echo "Runner A is sending a 90-second test feed. The stream key is hidden."
+          ffmpeg -hide_banner -loglevel error \
+            -re -f lavfi -i "testsrc2=size=1280x720:rate=10" \
+            -re -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100" \
+            -map 0:v:0 -map 1:a:0 -t 90 \
+            -c:v libx264 -preset ultrafast -tune zerolatency \
+            -pix_fmt yuv420p -r 10 -g 20 -keyint_min 20 -sc_threshold 0 \
+            -b:v 1500k -maxrate 1500k -bufsize 3000k \
+            -c:a aac -b:a 128k -ar 44100 -ac 2 \
+            -progress pipe:1 -stats_period 15 -nostats \
+            -flvflags no_duration_filesize -f flv "$DESTINATION"
+  runner-b:
+    name: Runner B - reconnect to the same test event
+    needs: runner-a
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prepare FFmpeg
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+      - name: Reconnect with the same test stream key
+        env:
+          YOUTUBE_HANDOFF_TEST_STREAM_KEY: ${{ secrets.YOUTUBE_HANDOFF_TEST_STREAM_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${YOUTUBE_HANDOFF_TEST_STREAM_KEY:-}" ]]; then
+            echo "::error::Add YOUTUBE_HANDOFF_TEST_STREAM_KEY in repository Actions secrets."
+            exit 1
+          fi
+          echo "::add-mask::${YOUTUBE_HANDOFF_TEST_STREAM_KEY}"
+          DESTINATION="rtmps://a.rtmps.youtube.com:443/live2/${YOUTUBE_HANDOFF_TEST_STREAM_KEY}"
+          echo "Runner B is a fresh GitHub runner. It is reconnecting to the same YouTube test event."
+          ffmpeg -hide_banner -loglevel error \
+            -re -f lavfi -i "testsrc=size=1280x720:rate=10" \
+            -re -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100" \
+            -map 0:v:0 -map 1:a:0 -t 90 \
+            -c:v libx264 -preset ultrafast -tune zerolatency \
+            -pix_fmt yuv420p -r 10 -g 20 -keyint_min 20 -sc_threshold 0 \
+            -b:v 1500k -maxrate 1500k -bufsize 3000k \
+            -c:a aac -b:a 128k -ar 44100 -ac 2 \
+            -progress pipe:1 -stats_period 15 -nostats \
+            -flvflags no_duration_filesize -f flv "$DESTINATION"
