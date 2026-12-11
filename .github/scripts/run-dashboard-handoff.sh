@@ -12,6 +12,7 @@ export FFPROBE_PATH=/usr/bin/ffprobe
 export FFMPEG_NATIVE_PRECOMPOSITION=1
 export HANDOFF_TEST_DISABLE_DATA_POLLING=1
 export HANDOFF_TEST_USE_LAVFI_AUDIO=1
+export HANDOFF_TEST_QUIET_FFMPEG=1
 FEED_SECONDS="${HANDOFF_FEED_SECONDS:-90}"
 BASE_URL="http://127.0.0.1:$PORT"
 LOG_FILE="$RUNNER_TEMP/dashboard-handoff-$HANDOFF_RUNNER.log"
@@ -27,8 +28,8 @@ capture_ffmpeg_diagnostics() {
   else
     echo "[HANDOFF $HANDOFF_RUNNER] Could not find the FFmpeg PID in NATIVE_STREAM_STARTED logs."
   fi
-  echo "[HANDOFF $HANDOFF_RUNNER] Recent FFmpeg progress and failure log entries:"
-  grep -E "NATIVE_STREAM_STARTED|NATIVE_STREAM_FAILED|FFMPEG_PROGRESS|frame=|Error|error|Operation not permitted" "$LOG_FILE" | tail -n 80 || true
+  echo "[HANDOFF $HANDOFF_RUNNER] Key FFmpeg failure events:"
+  grep -E '^\[FFMPEG-NATIVE-STREAM\] (NATIVE_STREAM_STARTED|FFMPEG_PROGRESS_STALLED|NATIVE_STREAM_FAILED|FFMPEG_PROCESS_ERROR|FFMPEG_CLOSED_UNEXPECTEDLY)' "$LOG_FILE" | tail -n 8 | cut -c1-600 || true
 }
 mkdir -p music
 find music -maxdepth 1 -type f -iname '*.mp3' -delete
@@ -49,8 +50,8 @@ cleanup() {
     wait "$SERVER_PID" 2>/dev/null
   fi
   if [[ -f "$LOG_FILE" ]]; then
-    echo "[HANDOFF $HANDOFF_RUNNER] Last application log lines:"
-    tail -n 100 "$LOG_FILE"
+    echo "[HANDOFF $HANDOFF_RUNNER] Key application events:"
+    grep -E '^\[FFMPEG-NATIVE-STREAM\] (NATIVE_STREAM_STARTED|FFMPEG_PROGRESS_STALLED|NATIVE_STREAM_FAILED|FFMPEG_PROCESS_ERROR|FFMPEG_CLOSED_UNEXPECTEDLY)' "$LOG_FILE" | tail -n 8 | cut -c1-600 || true
   fi
 }
 trap cleanup EXIT
@@ -93,7 +94,7 @@ previous_frames=0
 for check in $(seq 1 6); do
   sleep 15
   status="$(curl --fail --silent --show-error --max-time 15 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/stream/status")"
-  echo "$status" | jq -c '{stream:(.stream|{active,starting,frames,fps,currentStage,error,metrics:{frameTotal:.metrics.frameTotal,processCpu:.metrics.processCpu}})}'
+  echo "$status" | jq -c '{stream:(.stream|{active,starting,frames,fps,currentStage,error,processCpu:(.metrics.processCpu|{samples,quotaCores,ffmpegAverage:.ffmpeg.average,containerAverage:.container.average,latest:(.latest|{mode,ffmpegCpuPercent,containerCpuPercent,ffmpegThreadCount,ffmpegThreadCpuPercent})})})}'
   active="$(jq -r '.stream.active' <<<"$status")"
   frames="$(jq -r '.stream.frames // 0' <<<"$status")"
   if [[ "$active" != "true" ]]; then
