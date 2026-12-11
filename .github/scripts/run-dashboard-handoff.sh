@@ -86,6 +86,14 @@ if [[ "$data_ready" -ne 1 ]]; then
   echo "::error::The dashboard data sources did not complete their first refresh."
   exit 1
 fi
+echo "[HANDOFF $HANDOFF_RUNNER] Measuring the dashboard's individual FFmpeg visual-effect costs before streaming."
+filter_benchmark="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/ffmpeg-native/benchmark" || true)"
+if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-filter-isolated-sublayer-benchmark-v4"' >/dev/null <<<"$filter_benchmark"; then
+  echo "$filter_benchmark" | jq -c '{diagnostic,elapsedMs,summaries:(.summaries|map({strategy,medianCpuMsPerFrame,pairedCpuMsSavedPerFrameVsFull,medianProcessingFps})),rankedByCpuSaving:(.rankedByCpuSaving|map({omittedSublayer,pairedCpuMsSavedPerFrameVsFull}))}'
+else
+  echo "[HANDOFF $HANDOFF_RUNNER] Filter-stage benchmark unavailable:"
+  if [[ -n "$filter_benchmark" ]]; then echo "$filter_benchmark" | jq -c '{ok,error,diagnostic,completedRuns}' 2>/dev/null || echo "$filter_benchmark" | cut -c1-800; else echo "No response from benchmark endpoint."; fi
+fi
 echo "[HANDOFF $HANDOFF_RUNNER] Starting the real FFmpeg dashboard on the private YouTube test event."
 start_response="$(curl --fail --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/start")"
 echo "$start_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,resolution,targetFPS,encoder,error})}'
