@@ -291,8 +291,8 @@ function composeOdometers(base,largeValue){
    };
    if(item.motion){
     const p=item.motion.progress,dir=item.motion.direction,h=item.spriteH;
-    addDigitLayer(item.motion.from,Math.round(dir*p*h));
-    addDigitLayer(item.char,Math.round(-dir*(1-p)*h));
+    addDigitLayer(item.motion.from,Math.round(-dir*p*h));
+    addDigitLayer(item.char,Math.round(dir*(1-p)*h));
    }else addDigitLayer(item.char,item.relativeY||item.signOffset||item.commaOffset||0);
    const cellDone="[odometerCellDone"+ri+"_"+itemIndex+"]";
    graph.push(cellCurrent+"null"+cellDone);
