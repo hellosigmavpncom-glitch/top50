@@ -10,6 +10,7 @@ export PORT=12159
 export FFMPEG_PATH=/usr/bin/ffmpeg
 export FFPROBE_PATH=/usr/bin/ffprobe
 export FFMPEG_NATIVE_PRECOMPOSITION=1
+export HANDOFF_TEST_DISABLE_DATA_POLLING=1
 FEED_SECONDS="${HANDOFF_FEED_SECONDS:-90}"
 BASE_URL="http://127.0.0.1:$PORT"
 LOG_FILE="$RUNNER_TEMP/dashboard-handoff-$HANDOFF_RUNNER.log"
@@ -59,7 +60,7 @@ for _ in $(seq 1 30); do
   if [[ -n "$diagnostics" ]] && jq -e '.lucan.updated != null and .mine.updated != null' >/dev/null <<<"$diagnostics"; then
     data_ready=1
     echo "[HANDOFF $HANDOFF_RUNNER] Both channel refresh cycles have completed."
-    echo "$diagnostics" | jq -c '{lucan:{updated,sourceErrors},mine:{updated,sourceErrors}}'
+    echo "$diagnostics" | jq -c '{lucan:(.lucan|{updated,sourceErrors}),mine:(.mine|{updated,sourceErrors})}'
     break
   fi
   sleep 2
@@ -70,13 +71,13 @@ if [[ "$data_ready" -ne 1 ]]; then
 fi
 echo "[HANDOFF $HANDOFF_RUNNER] Starting the real FFmpeg dashboard on the private YouTube test event."
 start_response="$(curl --fail --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/start")"
-echo "$start_response" | jq -c '{ok,stream:{active,starting,currentStage,resolution,targetFPS,encoder,error}}'
+echo "$start_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,resolution,targetFPS,encoder,error})}'
 jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"
 previous_frames=0
 for check in $(seq 1 6); do
   sleep 15
   status="$(curl --fail --silent --show-error --max-time 15 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/stream/status")"
-  echo "$status" | jq -c '{stream:{active,starting,frames,fps,currentStage,error}}'
+  echo "$status" | jq -c '{stream:(.stream|{active,starting,frames,fps,currentStage,error,metrics:{frameTotal:.metrics.frameTotal,processCpu:.metrics.processCpu}})}'
   active="$(jq -r '.stream.active' <<<"$status")"
   frames="$(jq -r '.stream.frames // 0' <<<"$status")"
   if [[ "$active" != "true" ]]; then
@@ -91,5 +92,5 @@ for check in $(seq 1 6); do
 done
 echo "[HANDOFF $HANDOFF_RUNNER] Actual dashboard feed ran for ${FEED_SECONDS}s; stopping encoder cleanly for the next runner."
 stop_response="$(curl --fail --silent --show-error --max-time 45 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop")"
-echo "$stop_response" | jq -c '{ok,stream:{active,starting,currentStage,frames,error}}'
+echo "$stop_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,frames,error})}'
 jq -e '.ok == true and .stream.active == false' >/dev/null <<<"$stop_response"
