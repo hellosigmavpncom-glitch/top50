@@ -1,7 +1,8 @@
+
 name: Keep Render Free Service Awake
 on:
   schedule:
-    - cron: "2,12,22,32,42,52 * * * *"
+    - cron: "3-58/5 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +12,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Send inbound health request
+      - name: Send lightweight keep-alive request
+        env:
+          RENDER_HEALTH_URL: https://zhong-vs-fede.onrender.com/healthz
         run: |
-          curl --fail --silent --show-error --max-time 90 "https://zhong-vs-fede.onrender.com/healthz"
+          set -euo pipefail
+          curl \
+            --head \
+            --fail \
+            --silent \
+            --show-error \
+            --connect-timeout 10 \
+            --max-time 25 \
+            --output /dev/null \
+            --write-out 'Render responded: HTTP %{http_code}\n' \
+            "$RENDER_HEALTH_URL"
