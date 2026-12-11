@@ -86,10 +86,10 @@ if [[ "$data_ready" -ne 1 ]]; then
   echo "::error::The dashboard data sources did not complete their first refresh."
   exit 1
 fi
-echo "[HANDOFF $HANDOFF_RUNNER] Measuring the dashboard's individual FFmpeg visual-effect costs before streaming."
-filter_benchmark="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/ffmpeg-native/benchmark" || true)"
-if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-filter-isolated-sublayer-benchmark-v4"' >/dev/null <<<"$filter_benchmark"; then
-  echo "$filter_benchmark" | jq -c '{diagnostic,elapsedMs,summaries:(.summaries|map({strategy,medianCpuMsPerFrame,pairedCpuMsSavedPerFrameVsFull,medianProcessingFps})),rankedByCpuSaving:(.rankedByCpuSaving|map({omittedSublayer,pairedCpuMsSavedPerFrameVsFull}))}'
+echo "[HANDOFF $HANDOFF_RUNNER] Measuring the actual production FFmpeg filter chain before streaming."
+filter_benchmark="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/ffmpeg-native/production-filter-chain-benchmark" || true)"
+if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-production-filter-chain-isolation-v1"' >/dev/null <<<"$filter_benchmark"; then
+  echo "$filter_benchmark" | jq -c '{diagnostic,elapsedMs,resolution,measurement,productionGraph,variants:(.variants|map({name,role,status,framesProcessed,cpuMsPerFrame,processingFps,estimatedOneCorePercent,fields})),comparison}'
 else
   echo "[HANDOFF $HANDOFF_RUNNER] Filter-stage benchmark unavailable:"
   if [[ -n "$filter_benchmark" ]]; then echo "$filter_benchmark" | jq -c '{ok,error,diagnostic,completedRuns}' 2>/dev/null || echo "$filter_benchmark" | cut -c1-800; else echo "No response from benchmark endpoint."; fi
