@@ -89,7 +89,37 @@ fi
 echo "[HANDOFF $HANDOFF_RUNNER] Measuring the actual production FFmpeg filter chain before streaming."
 filter_benchmark="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/ffmpeg-native/production-filter-chain-benchmark" || true)"
 if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-production-filter-chain-isolation-v1"' >/dev/null <<<"$filter_benchmark"; then
-  echo "$filter_benchmark" | jq -c '{diagnostic,elapsedMs,resolution,measurement,productionGraph,variants:(.variants|map({name,role,status,framesProcessed,cpuMsPerFrame,processingFps,estimatedOneCorePercent,fields})),comparison}'
+  echo "::group::Production filter-chain benchmark — overview"
+  echo "$filter_benchmark" | jq '{
+    diagnostic,
+    elapsedMs,
+    resolution,
+    targetFPS,
+    measurement,
+    productionGraph: {
+      sha1: .productionGraph.sha1,
+      filterGraphChars: .productionGraph.filterGraphChars,
+      odometerDrawtextFilterCount: .productionGraph.odometerDrawtextFilterCount,
+      backgroundBytes: .productionGraph.backgroundBytes,
+      rendererMode: .productionGraph.rendererMode
+    }
+  }'
+  echo "::endgroup::"
+  echo "::group::Production filter-chain benchmark — odometer fields"
+  echo "$filter_benchmark" | jq -r '.productionGraph.odometerFields[] | "\(.key): maxSlots=\(.maxSlots), drawtextFilters=\(.drawtextFilters)"'
+  echo "::endgroup::"
+  echo "::group::Production filter-chain benchmark — individual variants"
+  while IFS= read -r variant; do
+    echo "Variant: $(jq -r '.name' <<<"$variant")"
+    jq '.' <<<"$variant"
+  done < <(jq -c '.variants[]' <<<"$filter_benchmark")
+  echo "::endgroup::"
+  echo "::group::Production filter-chain benchmark — comparison and likely bottleneck"
+  echo "$filter_benchmark" | jq '.comparison'
+  echo "::endgroup::"
+  echo "::group::Production filter-chain benchmark — completion checks"
+  echo "$filter_benchmark" | jq '.diagnostics'
+  echo "::endgroup::"
 else
   echo "[HANDOFF $HANDOFF_RUNNER] Filter-stage benchmark unavailable:"
   if [[ -n "$filter_benchmark" ]]; then echo "$filter_benchmark" | jq -c '{ok,error,diagnostic,completedRuns}' 2>/dev/null || echo "$filter_benchmark" | cut -c1-800; else echo "No response from benchmark endpoint."; fi
