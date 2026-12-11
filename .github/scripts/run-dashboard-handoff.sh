@@ -28,7 +28,7 @@ capture_ffmpeg_diagnostics() {
     echo "[HANDOFF $HANDOFF_RUNNER] Could not find the FFmpeg PID in NATIVE_STREAM_STARTED logs."
   fi
   echo "[HANDOFF $HANDOFF_RUNNER] Recent failure markers:"
-  grep -E "\[(NATIVE_STREAM_STARTED|FFMPEG_VIDEO_FRAMES_STALLED|NATIVE_FRAME_METRICS|FFMPEG-ODOMETER-FIELD-INTERACTION-BENCHMARK)\]" "$LOG_FILE" | tail -n 12 || true
+  grep -E "\[(NATIVE_STREAM_STARTED|FFMPEG_VIDEO_FRAMES_STALLED|NATIVE_FRAME_METRICS|FFMPEG-ODOMETER-FIELD-STAGE-BENCHMARK)\]" "$LOG_FILE" | tail -n 12 || true
 }
 mkdir -p music
 find music -maxdepth 1 -type f -iname '*.mp3' -delete
@@ -83,9 +83,9 @@ if [[ "$data_ready" -ne 1 ]]; then
 fi
 echo "[HANDOFF $HANDOFF_RUNNER] Measuring the actual production FFmpeg filter chain before streaming."
 filter_benchmark="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/ffmpeg-native/production-filter-chain-benchmark" || true)"
-if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-odometer-field-interaction-benchmark-v2"' >/dev/null <<<"$filter_benchmark"; then
-  echo "[HANDOFF $HANDOFF_RUNNER] Odometer field interaction benchmark summary:"
-  echo "$filter_benchmark" | jq '{diagnostic,elapsedMs,measurement,productionGraph,analysis,diagnostics,results:[.results[]|{name,kind,fieldCount,fieldKey,fieldKeys,baseFieldCount,status,framesProcessed,cpuMsPerFrame,processingFps,wallMs,error}]}'
+if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-odometer-field-stage-benchmark-v3"' >/dev/null <<<"$filter_benchmark"; then
+  echo "[HANDOFF $HANDOFF_RUNNER] Odometer cumulative per-field stage benchmark summary:"
+  echo "$filter_benchmark" | jq '{diagnostic,elapsedMs,measurement,productionGraph,analysis,diagnostics,results:[.results[]|{name,kind,fieldCount,fieldKey,status,framesProcessed,cpuMsPerFrame,incrementalCpuMsPerFrame,benchmarkWallMsPerFrame,incrementalWallMsPerFrame,processingFps,wallMs,error}]}'
 else
   echo "[HANDOFF $HANDOFF_RUNNER] Filter-stage benchmark unavailable:"
   if [[ -n "$filter_benchmark" ]]; then echo "$filter_benchmark" | jq -c '{ok,error,diagnostic,completedRuns}' 2>/dev/null || echo "$filter_benchmark" | cut -c1-800; else echo "No response from benchmark endpoint."; fi
