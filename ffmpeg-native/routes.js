@@ -158,22 +158,22 @@ function attach(app,controlAuth,getData,getStreamStatus,getProductionZmqDiagnost
   const live=getStreamStatus?.();
   if(live?.active||live?.starting)return r.status(409).json({ok:false,error:"Stop the live stream before running the production filter-chain benchmark; it uses the available CPU quota."});
   benchmarkBusy=true;
-  const startedAt=Date.now(),frames=6,timeoutMs=20000,results=[];
+  const startedAt=Date.now(),frames=1,timeoutMs=15000,results=[];
   let session=null,background=null;
   const round=value=>Number(Number(value).toFixed(3));
   const readTicks=pid=>{try{const raw=fs.readFileSync("/proc/"+pid+"/stat","utf8"),end=raw.lastIndexOf(")"),fields=raw.slice(end+2).trim().split(/\s+/),ticks=Number(fields[11])+Number(fields[12]);return Number.isFinite(ticks)?ticks:null;}catch{return null;}};
   const runVariant=variant=>new Promise(resolve=>{
-   const scriptFile=path.join(os.tmpdir(),"ffmpeg-production-filter-chain-"+process.pid+"-"+crypto.randomBytes(8).toString("hex")+".ffgraph");
+   const scriptFile=path.join(os.tmpdir(),"ffmpeg-filter-chain-"+process.pid+"-"+crypto.randomBytes(6).toString("hex")+".ffgraph");
    fs.writeFileSync(scriptFile,variant.graph,"utf8");
    const args=["-hide_banner","-loglevel","error","-filter_complex_threads","1","-threads","1","-loop","1","-framerate","10","-i",background,"-filter_complex_script",scriptFile,"-map","[v]","-frames:v",String(frames),"-an","-progress","pipe:1","-nostats","-f","null","-"];
    const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"]});
    let stdout="",stderr="",startTicks=null,lastTicks=null,timedOut=false,settled=false,sampleTimer=null,timeout=null,killTimer=null;
    const sample=()=>{const ticks=readTicks(child.pid);if(ticks!==null){if(startTicks===null)startTicks=ticks;lastTicks=ticks;}};
    const runStarted=Date.now();
-   const finish=(code,error=null)=>{if(settled)return;settled=true;if(sampleTimer)clearInterval(sampleTimer);if(timeout)clearTimeout(timeout);if(killTimer)clearTimeout(killTimer);sample();try{fs.unlinkSync(scriptFile);}catch{}const matches=[...stdout.matchAll(/^frame=\s*(\d+)/gm)],processed=matches.length?Number(matches[matches.length-1][1]):0,wallMs=Date.now()-runStarted,cpuMs=startTicks!==null&&lastTicks!==null?Math.max(0,(lastTicks-startTicks)*10):null,stderrLines=stderr.split(/\r?\n/).map(line=>{const marker=line.lastIndexOf("Error :");return marker>=0?line.slice(marker):line;}).filter(line=>line.trim()&&line.length<=2000).slice(-12),cleanStderr=stderrLines.join("\n");resolve({name:variant.name,role:variant.role||"odometer-group",status:code===0&&processed===frames?"completed":timedOut?"timed-out":"incomplete",completed:code===0&&processed===frames,framesRequested:frames,framesProcessed:processed,cpuMs:cpuMs===null?null:round(cpuMs),cpuMsPerFrame:cpuMs!==null&&processed?round(cpuMs/processed):null,wallMs,processingFps:processed?round(processed/(wallMs/1000)):0,estimatedOneCorePercent:cpuMs!==null&&processed?round(cpuMs/processed*10):null,exitCode:code,timedOut,graphSha1:variant.graphSha1,filterGraphChars:variant.graph.length,filterScriptBytes:Buffer.byteLength(variant.graph),spawnError:error?String(error):null,stderrBytes:Buffer.byteLength(stderr),stderrContainsGraph:!!variant.graph&&stderr.includes(variant.graph),stderrTail:cleanStderr.slice(-2000),stdoutTail:stdout.slice(-1200)});};
+   const finish=(code,error=null)=>{if(settled)return;settled=true;if(sampleTimer)clearInterval(sampleTimer);if(timeout)clearTimeout(timeout);if(killTimer)clearTimeout(killTimer);sample();try{fs.unlinkSync(scriptFile);}catch{}const matches=[...stdout.matchAll(/^frame=\s*(\d+)/gm)],processed=matches.length?Number(matches[matches.length-1][1]):0,wallMs=Date.now()-runStarted,cpuMs=startTicks!==null&&lastTicks!==null?Math.max(0,(lastTicks-startTicks)*10):null,cleanError=stderr.split(/\r?\n/).map(line=>{const marker=line.lastIndexOf("Error :");return marker>=0?line.slice(marker):line;}).filter(line=>line.trim()&&line.length<300).slice(-2).join(" | ");resolve({name:variant.name,fieldCount:variant.fieldCount??0,order:variant.order??"production",status:code===0&&processed===frames?"completed":timedOut?"timed-out":"incomplete",framesProcessed:processed,cpuMsPerFrame:cpuMs!==null&&processed?round(cpuMs/processed):null,processingFps:processed?round(processed/(wallMs/1000)):0,wallMs,graphChars:variant.graph.length,exitCode:code,timedOut,error:error?String(error).slice(0,240):cleanError||null});};
    child.once("spawn",()=>{sample();sampleTimer=setInterval(sample,20);});
-   child.stdout.setEncoding("utf8");child.stdout.on("data",chunk=>{stdout=(stdout+chunk).slice(-30000);});
-   child.stderr.setEncoding("utf8");child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-6000);});
+   child.stdout.setEncoding("utf8");child.stdout.on("data",chunk=>{stdout=(stdout+chunk).slice(-5000);});
+   child.stderr.setEncoding("utf8");child.stderr.on("data",chunk=>{stderr=(stderr+chunk).slice(-1200);});
    child.once("error",error=>finish(null,error.message));
    child.once("close",code=>finish(code));
    timeout=setTimeout(()=>{timedOut=true;try{child.kill("SIGTERM");}catch{}killTimer=setTimeout(()=>{try{if(child.exitCode===null&&child.signalCode===null)child.kill("SIGKILL");}catch{}},1000);},timeoutMs);
@@ -186,40 +186,20 @@ function attach(app,controlAuth,getData,getStreamStatus,getProductionZmqDiagnost
    const productionGraph=session.getFilter(),plans=session.getOdometerPlans();
    if(!background||!fs.existsSync(background))throw Error("The actual production live-session background was not created.");
    if(!productionGraph||!plans.length)throw Error("The actual production live-session graph or odometer plans are unavailable.");
-   const groupDefs=[
-    {name:"mainSubscriber",keys:["lucanSubscribers"]},
-    {name:"gainCards",keys:["estimate","hourly","daily"]},
-    {name:"gainAndRemaining",keys:["gainPerSecond","remaining","progressPercent"]},
-    {name:"channelCard",keys:["mineSubscribers","mineViews","mineVideos","mineApiSubscribers","mineApiViews","mineApiVideos"]},
-    {name:"sourceTable",keys:plans.map(field=>field.key).filter(key=>/^(source|free)/.test(key))},
-    {name:"footerMetrics",keys:["updated","growth","perMinute","perHour","perDay"]}
-   ];
-   const productionSha1=crypto.createHash("sha1").update(productionGraph).digest("hex");
-   const measuredProduction=session.getFilterDiagnostics({omitControl:true}),variants=[
-    {name:"productionFullGraph",role:"production-baseline",graph:measuredProduction.graph,graphSha1:measuredProduction.graphSha1},
-    {name:"productionVisualGraphWithoutOdometers",role:"visual-without-odometers",...session.getFilterDiagnostics({omitOdometers:true,omitControl:true})},
-    {name:"productionOdometersOnly",role:"all-odometers-without-visual-filters",...session.getFilterDiagnostics({omitVisualLayers:true,omitControl:true})}
-   ];
-   for(const group of groupDefs){
-    const selected=plans.filter(field=>group.keys.includes(field.key));
-    if(!selected.length)continue;
-    variants.push({name:"odometerGroup:"+group.name,role:"isolated-odometer-group",fields:selected.map(field=>field.key),...session.getFilterDiagnostics({omitVisualLayers:true,omitControl:true,odometerPlans:selected})});
-   }
+   const visual=session.getFilterDiagnostics({omitOdometers:true,omitControl:true});
+   const variants=[{name:"visualBaselineWithoutOdometers",fieldCount:0,order:"baseline",...visual}];
+   const counts=[1,2,4,8,12,16,20,24,28,plans.length].filter((count,index,array)=>count<=plans.length&&array.indexOf(count)===index);
+   for(const count of counts){const selected=plans.slice(0,count);variants.push({name:"cumulative_"+count+"_fields",fieldCount:count,order:"normal",...session.getFilterDiagnostics({omitVisualLayers:true,omitControl:true,odometerPlans:selected})});}
+   variants.push({name:"all_"+plans.length+"_fields_reversed",fieldCount:plans.length,order:"reversed",...session.getFilterDiagnostics({omitVisualLayers:true,omitControl:true,odometerPlans:plans.slice().reverse()})});
    for(const variant of variants)results.push(await runVariant(variant));
-   const baseline=results.find(item=>item.name==="productionFullGraph"),withoutOdometers=results.find(item=>item.name==="productionVisualGraphWithoutOdometers"),odometerOnly=results.find(item=>item.name==="productionOdometersOnly"),groups=results.filter(item=>item.role==="isolated-odometer-group").sort((a,b)=>(b.cpuMsPerFrame??-1)-(a.cpuMsPerFrame??-1));
-   const incrementalOdometerCpuMsPerFrame=baseline?.cpuMsPerFrame!==null&&withoutOdometers?.cpuMsPerFrame!==null&&baseline?.cpuMsPerFrame!==undefined&&withoutOdometers?.cpuMsPerFrame!==undefined?round(baseline.cpuMsPerFrame-withoutOdometers.cpuMsPerFrame):null;
-   let diagnosis="inconclusive";
-   if(!results.length||results.some(item=>!item.completed))diagnosis="inconclusive: one or more variants did not produce all requested frames";
-   else if(!baseline?.completed||!withoutOdometers?.completed||!odometerOnly?.completed)diagnosis="inconclusive: required baseline or comparison is incomplete";
-   else if(odometerOnly.estimatedOneCorePercent>=100)diagnosis=groups[0]?.estimatedOneCorePercent>=100?groups[0].name:"combined-odometer-groups";
-   else if(baseline.completed&&odometerOnly.completed)diagnosis="no isolated odometer group alone reproduces the live stall; inspect interactions between groups";
-   const result={ok:true,diagnostic:"ffmpeg-production-filter-chain-isolation-v1",elapsedMs:Date.now()-startedAt,resolution:"1280x720",targetFPS:10,measurement:{framesPerVariant:frames,timeoutMs,filterThreads:1,videoThreads:1,cpuTimeSource:"Linux /proc/<pid>/stat user+system CPU ticks at 100 ticks/second",scope:"Actual production visual and odometer graph from createLiveSession; no H.264/AAC encoding, RTMPS, realtime input pacing, or live ZMQ control endpoint. Every variant uses the same production 1280x720 session background and FFmpeg filter thread settings.",controlPlaneExcluded:true,frameProgressParser:"accepts frame= values with optional whitespace"},productionGraph:{sha1:productionSha1,filterGraphChars:productionGraph.length,odometerFields:plans.map(field=>({key:field.key,maxSlots:field.maxSlots,drawtextFilters:field.maxSlots*2})),odometerDrawtextFilterCount:plans.reduce((sum,field)=>sum+field.maxSlots*2,0),backgroundBytes:fs.statSync(background).size,rendererMode:session.getMode()},variants:results,comparison:{incrementalOdometerCpuMsPerFrame,allOdometersOnlyCpuMsPerFrame:odometerOnly?.cpuMsPerFrame??null,visualWithoutOdometersCpuMsPerFrame:withoutOdometers?.cpuMsPerFrame??null,rankedOdometerGroups:groups.map(item=>({name:item.name,fields:item.fields,cpuMsPerFrame:item.cpuMsPerFrame,framesProcessed:item.framesProcessed,completed:item.completed})),likelyBottleneck:diagnosis},diagnostics:{allVariantsReported:results.length===variants.length,productionBaselineCompleted:!!baseline?.completed,visualWithoutOdometersCompleted:!!withoutOdometers?.completed,odometerOnlyCompleted:!!odometerOnly?.completed,groupRunsCompleted:groups.filter(item=>item.completed).length,groupRunsExpected:groups.length}};
+   const cumulative=results.filter(item=>item.order==="normal");
+   const result={ok:true,diagnostic:"ffmpeg-cumulative-odometer-field-benchmark-v1",elapsedMs:Date.now()-startedAt,resolution:"1280x720",targetFPS:10,measurement:{framesPerVariant:frames,timeoutMs,filterThreads:1,videoThreads:1,cpuTimeSource:"Linux /proc/<pid>/stat user+system CPU ticks at 100 ticks/second",scope:"Same production background and FFmpeg settings; cumulative field prefixes in production order, plus all fields reversed. Filter graph construction and startup are excluded from timed CPU measurements."},productionGraph:{sha1:crypto.createHash("sha1").update(productionGraph).digest("hex"),filterGraphChars:productionGraph.length,fieldCount:plans.length,odometerDrawtextFilterCount:plans.reduce((sum,field)=>sum+field.maxSlots*2,0),backgroundBytes:fs.statSync(background).size,rendererMode:session.getMode()},results,comparison:{completedRuns:results.filter(item=>item.status==="completed").length,totalRuns:results.length,firstSlowCumulative:cumulative.find(item=>item.status!=="completed"||item.cpuMsPerFrame>=100)?.name??null,normalVsReversed:{normal:cumulative.at(-1)||null,reversed:results.at(-1)||null}},diagnostics:{allVariantsReported:results.length===variants.length,allFieldsNormalCompleted:cumulative.at(-1)?.status==="completed",allFieldsReversedCompleted:results.at(-1)?.status==="completed"}};
    r.set("Cache-Control","no-store").json(result);
-   console.log("[FFMPEG-PRODUCTION-FILTER-CHAIN-BENCHMARK] "+JSON.stringify({elapsedMs:result.elapsedMs,comparison:result.comparison,variants:results.map(item=>({name:item.name,status:item.status,framesProcessed:item.framesProcessed,cpuMsPerFrame:item.cpuMsPerFrame}))}));
+   console.log("[FFMPEG-CUMULATIVE-ODOMETER-BENCHMARK] "+JSON.stringify({elapsedMs:result.elapsedMs,completedRuns:result.comparison.completedRuns,totalRuns:result.comparison.totalRuns,results:results.map(item=>({name:item.name,status:item.status,framesProcessed:item.framesProcessed,cpuMsPerFrame:item.cpuMsPerFrame,wallMs:item.wallMs}))}));
   }catch(error){
-   if(!r.headersSent)r.status(500).json({ok:false,diagnostic:"ffmpeg-production-filter-chain-isolation-v1",error:error?.message||String(error),completedRuns:results.length,variants:results});
-   console.error("[FFMPEG-PRODUCTION-FILTER-CHAIN-BENCHMARK] "+(error?.stack||error));
-  }finally{if(session)try{await session.stop();}catch(error){console.error("[FFMPEG-PRODUCTION-FILTER-CHAIN-BENCHMARK] session cleanup: "+(error?.message||String(error)));}benchmarkBusy=false;}
+   if(!r.headersSent)r.status(500).json({ok:false,diagnostic:"ffmpeg-cumulative-odometer-field-benchmark-v1",error:error?.message||String(error),completedRuns:results.length,results});
+   console.error("[FFMPEG-CUMULATIVE-ODOMETER-BENCHMARK] "+String(error?.message||error).slice(0,500));
+  }finally{if(session)try{await session.stop();}catch(error){console.error("[FFMPEG-CUMULATIVE-ODOMETER-BENCHMARK] cleanup: "+String(error?.message||error).slice(0,300));}benchmarkBusy=false;}
  });
 
 
