@@ -11,6 +11,7 @@ export FFMPEG_PATH=/usr/bin/ffmpeg
 export FFPROBE_PATH=/usr/bin/ffprobe
 export FFMPEG_NATIVE_PRECOMPOSITION=1
 export HANDOFF_TEST_DISABLE_DATA_POLLING=1
+export HANDOFF_TEST_USE_LAVFI_AUDIO=1
 FEED_SECONDS="${HANDOFF_FEED_SECONDS:-90}"
 BASE_URL="http://127.0.0.1:$PORT"
 LOG_FILE="$RUNNER_TEMP/dashboard-handoff-$HANDOFF_RUNNER.log"
@@ -81,6 +82,13 @@ for check in $(seq 1 6); do
   active="$(jq -r '.stream.active' <<<"$status")"
   frames="$(jq -r '.stream.frames // 0' <<<"$status")"
   if [[ "$active" != "true" ]]; then
+    ffmpeg_pid="$(grep "NATIVE_STREAM_STARTED" "$LOG_FILE" | tail -n 1 | sed -n 's/.*"pid":\([0-9][0-9]*\).*/\1/p')"
+    if [[ -n "$ffmpeg_pid" ]]; then
+      echo "[HANDOFF $HANDOFF_RUNNER] FFmpeg process diagnostics for PID $ffmpeg_pid:"
+      ps -o pid,ppid,stat,pcpu,pmem,etime,wchan:32,comm -p "$ffmpeg_pid" || true
+      if [[ -r "/proc/$ffmpeg_pid/status" ]]; then grep -E "^(State|Threads|VmRSS|voluntary_ctxt_switches|nonvoluntary_ctxt_switches):" "/proc/$ffmpeg_pid/status" || true; fi
+      if [[ -r "/proc/$ffmpeg_pid/wchan" ]]; then printf "wchan="; cat "/proc/$ffmpeg_pid/wchan"; fi
+    fi
     echo "::error::The actual FFmpeg dashboard stopped before the handoff feed completed."
     exit 1
   fi
