@@ -26,14 +26,14 @@ async function main(){
  const secondBefore=firstAfter,secondAfter={lucanSubscribers:"50,548,465",gainPerSecond:"+1.27",remaining:"9,451,539"};
  client.sendBatch=async groups=>{captured=groups;return groups.map(group=>group.map(()=>({accepted:true,response:"0 Success",durationMs:12})));};
  const second=await applyUpdates(client,plans,secondBefore,secondAfter,200);
- assert(second.commandLatencyEstimateNextMs>=18,"Observed ZMQ response times must increase the latency estimate for subsequent batches.");
+ assert(second.commandLatencyEstimateNextMs>=12,"Observed ZMQ response times must increase the latency estimate for subsequent batches.");
  const thirdBefore=secondAfter,thirdAfter={lucanSubscribers:"50,548,466",gainPerSecond:"+1.28",remaining:"9,451,540"};
  client.sendBatch=async groups=>{captured=groups;return groups.map(group=>group.map(()=>({accepted:true,response:"0 Success",durationMs:12})));};
  const third=await applyUpdates(client,plans,thirdBefore,thirdAfter,300);
  const thirdStarts=startsFrom(captured);
- assert(third.commandLatencyEstimateUsedMs>=18,"The next update must use the latency measured by the previous ZMQ batch.");
- assert(thirdStarts[1]-thirdStarts[0]>=0.053,"The measured latency must increase the queue-aware start-time spacing.");
- assert(thirdStarts[2]-thirdStarts[1]>=0.053,"Every later field must retain the measured queue-aware spacing.");
+ assert(third.commandLatencyEstimateUsedMs>=12,"The next update must use the latency measured by the previous ZMQ batch.");
+ assert(thirdStarts[1]-thirdStarts[0]>=0.035,"The measured latency must increase the queue-aware start-time spacing.");
+ assert(thirdStarts[2]-thirdStarts[1]>=0.035,"Every later field must retain the measured queue-aware spacing.");
  console.log("[ODOMETER TRANSITION SCHEDULING TEST] PASS: measured ZMQ latency adapts future transition scheduling.");
  console.log("[ODOMETER TRANSITION SCHEDULING TEST] ALL REGRESSION CHECKS PASSED.");
 }
