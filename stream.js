@@ -31,6 +31,7 @@ function nativePrecompositedMediaArgs(output,playlistFile,background,filter,seco
 async function runFilterProbe(stage,graph,graphSha1,seconds,inputCount,outputFile=null,playlistFile=null,background=null,staticOverlay=null,metadata={},inputFiles=[]){
  const args=["-hide_banner","-loglevel","info","-nostats","-benchmark","-filter_complex_threads","1"];
  if(stage==="combined")args.push(...nativeMediaArgs(outputFile,playlistFile,background,graph,seconds,staticOverlay));else if(stage==="combinedPrecomposited")args.push(...nativePrecompositedMediaArgs(outputFile,playlistFile,background,graph,seconds));
+ const progressIndex=args.indexOf("-progress");if(progressIndex>=0&&args[progressIndex+1]==="pipe:3")args.splice(progressIndex,2);
  else{for(let i=0;i<inputCount;i++){const input=inputFiles[i];if(input)args.push("-re","-loop","1","-framerate",String(FPS),"-i",input);else args.push("-re","-f","lavfi","-i","color=c=white:s="+W+"x"+H+":r="+FPS);}args.push("-filter_complex",graph,"-map","[v]","-an","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-threads","1","-filter_threads","1","-t",String(seconds),"-f","null","-");}
  ffmpegLaunchConfig=ffmpegConfigFromArgs(args);for(const k of ["benchmarkNode","benchmarkFfmpeg","benchmarkContainer","benchmarkUnattributed"])processCpuSamples[k].length=0;
  let proc=null,stderrLineBuffer="",stderrTail="",stderrBytes=0,benchSamples=[],evidence=[],evidenceBytes=0,timingLines=0,aggregate={},started=performance.now();
