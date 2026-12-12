@@ -15,6 +15,11 @@ print_failure_summary() {
   echo "[FILTER DIAGNOSTIC] Relevant failure lines (truncated):"
   grep -E '\[RAWFLVTEST\]|\[FFMPEG_RENDERER_COMMAND_FAILED\]|\[FFMPEG_STARTUP_DIAGNOSTICS\]|ReferenceError:|SyntaxError:|Error:|::error::' "$LOG_FILE" 2>/dev/null | tail -n 12 | cut -c1-700 || true
 }
+print_result_summary() {
+  if [[ -s "$RESULT_FILE" ]]; then
+    jq -c '.result | {name,completed,passed,visualComparisonStatus,visualComparisonReason,independentReference:{method:.independentReference.method,file:.independentReference.file,bytes:.independentReference.bytes},pixelValidation:{directReference:{pass:.pixelComparisons.directReference.pass,meanAbsoluteChannelError:.pixelComparisons.directReference.meanAbsoluteChannelError,pixelsOver8:.pixelComparisons.directReference.pixelsOver8,pixelCount:.pixelComparisons.directReference.pixelCount},directClipping:{pass:.pixelComparisons.directClipping.pass,comparedFrames:.pixelComparisons.directClipping.comparedFrames,fieldCount:.pixelComparisons.directClipping.fieldCount},scopedMaskedClipping:{pass:.pixelComparisons.scopedMaskedClipping.pass,comparedFrames:.pixelComparisons.scopedMaskedClipping.comparedFrames,fieldCount:.pixelComparisons.scopedMaskedClipping.fieldCount}},comparison,runs:[.runs[]|{variant,status,frames,wallSeconds,ffmpegPercentOfOneCore:(.cpuQuota.ffmpegPercentOfOneCore//.cpuAtFailure.ffmpegCpuPercent),errorPresent:(.error!=null)}]}' "$RESULT_FILE" 2>/dev/null || echo "[FILTER DIAGNOSTIC] Result JSON is unavailable or invalid."
+  fi
+}
 echo "[FILTER DIAGNOSTIC] Checking JavaScript and shell syntax before server startup."
 node --check ffmpeg-native/renderer.js
 node --check ffmpeg-native/diagnostics.js
@@ -74,15 +79,15 @@ echo "[FILTER DIAGNOSTIC] Printing CPU, frame, decoded-pixel, and visual-validat
 http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?odometerMaskedCompositionExperiment=1" || true)"
 if [[ "$http_code" != "200" ]]; then
   echo "::error::Filter-stage diagnostic returned HTTP $http_code."
-  if [[ -s "$RESULT_FILE" ]]; then jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"; fi
+  print_result_summary
   print_failure_summary
   exit 1
 fi
 if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-scoped-clipping-comparison" and .result.completed == true and (.result.runs|length)==4' "$RESULT_FILE" >/dev/null; then
   echo "::error::The detailed production filter-stage diagnostic did not pass."
-  jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"
+  print_result_summary
   print_failure_summary
   exit 1
 fi
-jq -c '.result | {name,completed,passed,visualComparisonStatus,visualComparisonReason,independentReference,pixelComparisons,renderer,resolution,probeSeconds,controls,comparison,runs}' "$RESULT_FILE"
+print_result_summary
 echo "[FILTER DIAGNOSTIC] Experiment completed. Review both CPU results and output validation before any production change."
