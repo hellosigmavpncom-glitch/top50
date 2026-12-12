@@ -194,7 +194,7 @@ function ensureBackground(){
   if(build.error||build.status!==0||!fs.existsSync(tmp)||fs.statSync(tmp).size<100)throw Error("FFmpeg clean dashboard background generation failed: "+(build.stderr||build.error?.message||"empty PNG").slice(-2200));
   fs.renameSync(tmp,BG_FILE);
   const nextReport={version:BG_VERSION,renderer:"ffmpeg-native-clean-background",width:W,height:H,generatedAt:new Date().toISOString()};
-  fs.writeFileSync(reportFile,JSON.stringify(nextReport)+"\\n","utf8");
+  fs.writeFileSync(reportFile,JSON.stringify(nextReport)+"\n","utf8");
   report=nextReport;
  }
  if(!fs.existsSync(BG_FILE)||report?.version!==BG_VERSION)throw Error("FFmpeg background version verification failed; expected "+BG_VERSION+".");
