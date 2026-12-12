@@ -36,6 +36,9 @@ const {createFieldPlans,createAbsoluteUpdatePlans,appendFieldGraphsDirect,inspec
   const match=command.match(/:x=([0-9.]+):y=/);
   assert.ok(match,"missing x coordinate for "+absolute[i].key);
   assert.equal(Number(match[1]),expected,"ZMQ update must use full-frame x for "+absolute[i].key);
+  const yMatch=command.match(/:y='([^']+)':alpha=/);
+  assert.ok(yMatch,"missing y coordinate for "+absolute[i].key);
+  assert.ok(yMatch[1].startsWith(String(absolute[i].baselineY)),"ZMQ update must use full-frame y for "+absolute[i].key);
  }
  console.log(JSON.stringify({ok:true,test:"direct-drawtext-odometer-coordinates-and-clipping",fields:30,changedDigits:report.changedDigits,sharedMaskedMerges:mask.groupCount,maskRectangles:30,perFieldCropFilters:0,perFieldOverlayFilters:0}));
 })().catch(error=>{console.error(error.stack||error);process.exitCode=1;});
