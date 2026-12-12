@@ -4,7 +4,7 @@ const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
 const {reservePort}=require("./zmq-probe");
 const {connectPersistent,runProductionControlDiagnostic,inspectFilterInventory,runRenderedDigitProof}=require("./production-zmq");
-const {createFieldPlans,appendFieldGraphs:appendOdometerGraph,appendFieldGraphsDirect:appendOdometerDirectGraph,appendFieldGraphsMasked:appendOdometerMaskedGraph,appendFieldGraphsScopedMasked:appendOdometerScopedMaskedGraph,inspectFieldMask:inspectOdometerFieldMask,inspectScopedFieldMask:inspectOdometerScopedFieldMask,applyUpdates:applyOdometerUpdates}=require("./odometer-zmq");
+const {createFieldPlans,appendFieldGraphs:appendOdometerGraph,appendFieldGraphsDirect:appendOdometerDirectGraph,appendFieldGraphsMasked:appendOdometerMaskedGraph,appendFieldGraphsScopedMasked:appendOdometerScopedMaskedGraph,inspectFieldMask:inspectOdometerFieldMask,inspectScopedFieldMask:inspectOdometerScopedFieldMask,applyUpdates:applyOdometerUpdates,createAbsoluteUpdatePlans}=require("./odometer-zmq");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 require("./diagnostics").runFfmpegStartupDiagnostics(FFMPEG).catch(error=>console.error("[FFMPEG_STARTUP_DIAGNOSTICS_FAILED] "+(error?.stack||error)));
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
@@ -358,7 +358,7 @@ const LIVE_UPDATE_INTERVAL_MS=5000;
 function createLiveSession(options={}){
  const getData=options.getData,onUpdate=options.onUpdate,onError=options.onError,getAvatars=options.getAvatars,precomposited=!["0","false","off"].includes(String(process.env.FFMPEG_NATIVE_PRECOMPOSITION??"1").toLowerCase()),odometerComposition=String(process.env.FFMPEG_NATIVE_ODOMETER_COMPOSITION??"directDrawtext").trim();if(!["directDrawtext","cropped"].includes(odometerComposition))throw Error("FFMPEG_NATIVE_ODOMETER_COMPOSITION must be directDrawtext or cropped");
  if(typeof getData!=="function")throw Error("FFmpeg-native live session requires a getData callback.");
- let timer=null,stopped=false,refreshing=null,revision=0,lastData=null,lastBackground=null,lastOutputBackground=null,lastStaticOverlay=null,lastAvatars={lucan:"",mine:""},lastUpdatedAt=null,lastError=null,filterGraph=null,controlPort=null,controlClient=null,controlProcess=null,lastOdometerValues=null,odometerPlans=null;
+ let timer=null,stopped=false,refreshing=null,revision=0,lastData=null,lastBackground=null,lastOutputBackground=null,lastStaticOverlay=null,lastAvatars={lucan:"",mine:""},lastUpdatedAt=null,lastError=null,filterGraph=null,controlPort=null,controlClient=null,controlProcess=null,lastOdometerValues=null,odometerPlans=null,odometerUpdatePlans=null;
  const odometerKeys=["lucanSubscribers",...ODOMETER_LAYOUT.map(v=>v.key)];
  const snapshot=()=>({active:!stopped,revision,intervalMs:LIVE_UPDATE_INTERVAL_MS,updatedAt:lastUpdatedAt,background:lastBackground,error:lastError});
  async function refresh(){
@@ -371,8 +371,8 @@ function createLiveSession(options={}){
     for(const key of odometerKeys){const next=String(data[key]??sample[key]??""),previous=lastData?String(lastData[key]??sample[key]??""):null;if(previous!==null&&previous!==next)changedOdometers.push(key);}
     writeData(data);
     const currentOdometerValues=Object.fromEntries(odometerKeys.map(key=>[key,String(lastValues.get(key)??sample[key]??" ")]));
-    if(!odometerPlans)odometerPlans=createFieldPlans(LIVE_ODOMETER_LAYOUT,currentOdometerValues,boldFont,ODOMETER_FONT_ALIGNMENT);
-    if(controlClient&&lastOdometerValues){const digitUpdates=await applyOdometerUpdates(controlClient,odometerPlans,lastOdometerValues,currentOdometerValues,typeof options.getMediaTime==="function"?options.getMediaTime():0);if(digitUpdates.commands)console.log("[FFMPEG_NATIVE_ZMQ_ODOMETER_UPDATE] "+JSON.stringify(digitUpdates));}
+    if(!odometerPlans){odometerPlans=createFieldPlans(LIVE_ODOMETER_LAYOUT,currentOdometerValues,boldFont,ODOMETER_FONT_ALIGNMENT);odometerUpdatePlans=odometerComposition==="directDrawtext"?createAbsoluteUpdatePlans(odometerPlans):odometerPlans;}
+    if(controlClient&&lastOdometerValues){const digitUpdates=await applyOdometerUpdates(controlClient,odometerUpdatePlans||odometerPlans,lastOdometerValues,currentOdometerValues,typeof options.getMediaTime==="function"?options.getMediaTime():0);if(digitUpdates.commands)console.log("[FFMPEG_NATIVE_ZMQ_ODOMETER_UPDATE] "+JSON.stringify(digitUpdates));}
     lastOdometerValues=currentOdometerValues;
     if(!filterGraph)filterGraph=buildLiveFilterGraph({precomposited,zmqPort:controlPort,odometerPlans,odometerComposition:odometerComposition==="directDrawtext"?"directDrawtext":undefined});
     const avatars=typeof getAvatars==="function"?(await getAvatars(data)||{}):{};
