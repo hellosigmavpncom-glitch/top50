@@ -11,6 +11,10 @@ BASE_URL="http://127.0.0.1:$PORT"
 LOG_FILE="${RUNNER_TEMP:-/tmp}/ffmpeg-filter-stage-diagnostic.log"
 RESULT_FILE="$PWD/artifacts/ffmpeg-filter-stage-diagnostic.json"
 mkdir -p artifacts
+print_failure_summary() {
+  echo "[FILTER DIAGNOSTIC] Relevant failure lines (truncated):"
+  grep -E '\[RAWFLVTEST\]|\[FFMPEG_RENDERER_COMMAND_FAILED\]|\[FFMPEG_STARTUP_DIAGNOSTICS\]|ReferenceError:|SyntaxError:|Error:|::error::' "$LOG_FILE" 2>/dev/null | tail -n 12 | cut -c1-700 || true
+}
 echo "[FILTER DIAGNOSTIC] Starting the actual dashboard server; no YouTube stream will be started."
 node server.js >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
@@ -28,7 +32,7 @@ ready=0
 for _ in $(seq 1 60); do
   if ! kill -0 "$SERVER_PID" 2>/dev/null; then
     echo "::error::Dashboard server exited during startup."
-    tail -n 160 "$LOG_FILE" || true
+    print_failure_summary
     exit 1
   fi
   if curl --fail --silent --show-error --max-time 5 "$BASE_URL/healthz" >/dev/null 2>&1; then
@@ -39,7 +43,7 @@ for _ in $(seq 1 60); do
 done
 if [[ "$ready" -ne 1 ]]; then
   echo "::error::Dashboard server did not become healthy."
-  tail -n 160 "$LOG_FILE" || true
+  print_failure_summary
   exit 1
 fi
 data_ready=0
@@ -55,7 +59,7 @@ for _ in $(seq 1 30); do
 done
 if [[ "$data_ready" -ne 1 ]]; then
   echo "::error::Dashboard data sources did not complete their first refresh."
-  tail -n 160 "$LOG_FILE" || true
+  print_failure_summary
   exit 1
 fi
 echo "[FILTER DIAGNOSTIC] Generating an independent digit-atlas reference; comparing direct drawtext and 30-field clipping during rolling transitions."
@@ -65,13 +69,13 @@ http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_C
 if [[ "$http_code" != "200" ]]; then
   echo "::error::Filter-stage diagnostic returned HTTP $http_code."
   if [[ -s "$RESULT_FILE" ]]; then jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"; fi
-  tail -n 200 "$LOG_FILE" || true
+  print_failure_summary
   exit 1
 fi
 if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-scoped-clipping-comparison" and .result.completed == true and (.result.runs|length)==4' "$RESULT_FILE" >/dev/null; then
   echo "::error::The detailed production filter-stage diagnostic did not pass."
   jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"
-  tail -n 200 "$LOG_FILE" || true
+  print_failure_summary
   exit 1
 fi
 jq -c '.result | {name,completed,passed,visualComparisonStatus,visualComparisonReason,independentReference,pixelComparisons,renderer,resolution,probeSeconds,controls,comparison,runs}' "$RESULT_FILE"
