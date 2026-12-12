@@ -19,7 +19,7 @@ async function main(){
  assert(firstStarts[0]>=100.55,"The first transition must retain the initial FFmpeg scheduling safety delay.");
  assert(firstStarts[1]-firstStarts[0]>=0.023,"The second field must start after its queued ZMQ commands, not at the first field's timestamp.");
  assert(firstStarts[2]-firstStarts[1]>=0.023,"The third field must also be scheduled after its place in the ZMQ command queue.");
- assert(first.commands===6&&first.changedDigits===3,"Each changed digit must receive its old/new filter updates.");
+ assert(first.commands===6&&first.scheduledCommandCount===6&&first.changedDigits===3,"Each changed digit must receive its old/new filter updates.");
  assert(first.transitionStartRangeSeconds?.count===3,"The update report must expose the staggered transition range.");
  assert(plans.every(plan=>plan.activeLayers.filter(layer=>layer==="new").length===1),"Each changed digit must switch its active layer after accepted ZMQ replies.");
  console.log("[ODOMETER TRANSITION SCHEDULING TEST] PASS: fields receive distinct start times in ZMQ queue order.");
