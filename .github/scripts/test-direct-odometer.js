@@ -16,11 +16,13 @@ const {createFieldPlans,createAbsoluteUpdatePlans,appendFieldGraphsDirect,inspec
  const graph=[];
  appendFieldGraphsDirect(graph,"input",plans);
  const joined=graph.join(";");
- assert.equal((joined.match(/maskedmerge/g)||[]).length,1,"direct graph must use exactly one shared clipping merge");
- assert.equal((joined.match(/drawbox=x=/g)||[]).length,30,"shared clipping mask must contain all 30 field rectangles");
+ const mask=inspectFieldMask(plans);
+ assert.equal((joined.match(/maskedmerge/g)||[]).length,mask.groupCount,"one clipping merge is required for each conflict-safe group");
+ assert.ok(mask.groupCount<30,"clipping must not create one mask branch per field");
+ assert.equal((joined.match(/drawbox=x=/g)||[]).length,30,"group masks must contain all 30 field rectangles");
+ for(const group of mask.groups){for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length;j++)assert.ok(!mask.transitionSpillRiskPairs.some(pair=>pair.includes(group[i])&&pair.includes(group[j])),"conflicting fields must be assigned to different masks");}
  assert.doesNotMatch(joined,/(?:^|[,;])crop=/,"direct graph must not restore per-field crop filters");
  assert.doesNotMatch(joined,/overlay=/,"direct graph must not restore per-field overlay filters");
- const mask=inspectFieldMask(plans);
  assert.equal(mask.fieldCount,30);
  const sent=[];
  const fake={sendBatch:async groups=>{sent.push(...groups);return groups.map(group=>group.map(()=>({accepted:true,response:"OK"})));}};
@@ -35,5 +37,5 @@ const {createFieldPlans,createAbsoluteUpdatePlans,appendFieldGraphsDirect,inspec
   assert.ok(match,"missing x coordinate for "+absolute[i].key);
   assert.equal(Number(match[1]),expected,"ZMQ update must use full-frame x for "+absolute[i].key);
  }
- console.log(JSON.stringify({ok:true,test:"direct-drawtext-odometer-coordinates-and-clipping",fields:30,changedDigits:report.changedDigits,sharedMaskedMerge:1,maskRectangles:30,perFieldCropFilters:0,perFieldOverlayFilters:0}));
+ console.log(JSON.stringify({ok:true,test:"direct-drawtext-odometer-coordinates-and-clipping",fields:30,changedDigits:report.changedDigits,sharedMaskedMerges:mask.groupCount,maskRectangles:30,perFieldCropFilters:0,perFieldOverlayFilters:0}));
 })().catch(error=>{console.error(error.stack||error);process.exitCode=1;});
