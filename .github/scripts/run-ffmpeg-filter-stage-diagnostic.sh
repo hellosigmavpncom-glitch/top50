@@ -9,9 +9,7 @@ export HANDOFF_TEST_USE_LAVFI_AUDIO=1
 BASE_URL="http://127.0.0.1:$PORT"
 LOG_FILE="${RUNNER_TEMP:-/tmp}/ffmpeg-filter-stage-diagnostic.log"
 RESULT_FILE="$PWD/artifacts/ffmpeg-filter-stage-diagnostic.json"
-mkdir -p music artifacts
-find music -maxdepth 1 -type f -iname '*.mp3' -delete
-ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100" -t 8 -c:a libmp3lame -b:a 128k -y "music/00 - Filter Diagnostic Silence.mp3"
+mkdir -p artifacts
 echo "[FILTER DIAGNOSTIC] Starting the actual dashboard server; no YouTube stream will be started."
 node server.js >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
@@ -59,21 +57,21 @@ if [[ "$data_ready" -ne 1 ]]; then
   tail -n 160 "$LOG_FILE" || true
   exit 1
 fi
-echo "[FILTER DIAGNOSTIC] Running isolated production filter-stage measurements (10-second full-graph capture)."
-echo "[FILTER DIAGNOSTIC] The diagnostic uses FFmpeg bench markers in separate processes; live-stream startup and YouTube publishing are not invoked."
-echo "[FILTER DIAGNOSTIC] Server and FFmpeg detail logs are captured privately; only the final three-variant CPU summary is printed."
-http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?fullGraphIsolation=1&seconds=5" || true)"
+echo "[FILTER DIAGNOSTIC] Inspecting the actual production odometer graph; no benchmark is run."
+echo "[FILTER DIAGNOSTIC] This is a read-only graph inspection; no FFmpeg stream, benchmark, or YouTube publishing is started."
+echo "[FILTER DIAGNOSTIC] Server details are captured privately; one compact odometer report is printed."
+http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?odometerInspection=1" || true)"
 if [[ "$http_code" != "200" ]]; then
   echo "::error::Filter-stage diagnostic returned HTTP $http_code."
   if [[ -s "$RESULT_FILE" ]]; then jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"; fi
   tail -n 200 "$LOG_FILE" || true
   exit 1
 fi
-if ! jq -e '.ok == true and .result.passed == true and .result.rtmps == "DISABLED" and (.result.runs|length)==3 and ([.result.runs[].variant] | index("fullGraphWithoutOdometers") != null and index("fullGraphWithOdometers") != null and index("fullGraphWithoutControl") != null)' "$RESULT_FILE" >/dev/null; then
+if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-graph-inspection" and .result.passed == true and (.result.odometerInspection.fields|length)>0 and .result.odometerInspection.inventoryConsistent == true' "$RESULT_FILE" >/dev/null; then
   echo "::error::The detailed production filter-stage diagnostic did not pass."
   jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"
   tail -n 200 "$LOG_FILE" || true
   exit 1
 fi
-jq -c '.result | {name,passed,renderer,resolution,probeSeconds,background,productionGraphSha1,outputSettings,comparison,runs,interpretation}' "$RESULT_FILE"
+jq -c '.result | {name,passed,renderer,rendererMode,resolution,graphSha1,graphBytes,odometerInspection}' "$RESULT_FILE"
 echo "[FILTER DIAGNOSTIC] Passed. Full machine-readable results saved to $RESULT_FILE."
