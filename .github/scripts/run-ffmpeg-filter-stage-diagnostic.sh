@@ -57,21 +57,21 @@ if [[ "$data_ready" -ne 1 ]]; then
   tail -n 160 "$LOG_FILE" || true
   exit 1
 fi
-echo "[FILTER DIAGNOSTIC] Inspecting the actual production odometer graph; no benchmark is run."
-echo "[FILTER DIAGNOSTIC] This is a read-only graph inspection; no FFmpeg stream, benchmark, or YouTube publishing is started."
-echo "[FILTER DIAGNOSTIC] Server details are captured privately; one compact odometer report is printed."
-http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?odometerInspection=1" || true)"
+echo "[FILTER DIAGNOSTIC] Comparing current odometer branches against one direct drawtext chain."
+echo "[FILTER DIAGNOSTIC] Diagnostic-only FFmpeg A/B; no YouTube publishing or production graph changes."
+echo "[FILTER DIAGNOSTIC] Server details are captured privately; only the compact A/B CPU and frame report is printed."
+http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?odometerCompositionExperiment=1" || true)"
 if [[ "$http_code" != "200" ]]; then
   echo "::error::Filter-stage diagnostic returned HTTP $http_code."
   if [[ -s "$RESULT_FILE" ]]; then jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"; fi
   tail -n 200 "$LOG_FILE" || true
   exit 1
 fi
-if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-graph-inspection" and .result.passed == true and (.result.odometerInspection.fields|length)>0 and .result.odometerInspection.inventoryConsistent == true' "$RESULT_FILE" >/dev/null; then
+if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-composition-ab" and .result.completed == true and (.result.runs|length)==2' "$RESULT_FILE" >/dev/null; then
   echo "::error::The detailed production filter-stage diagnostic did not pass."
   jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"
   tail -n 200 "$LOG_FILE" || true
   exit 1
 fi
-jq -c '.result | {name,passed,renderer,rendererMode,resolution,graphSha1,graphBytes,odometerInspection}' "$RESULT_FILE"
+jq -c '.result | {name,completed,renderer,resolution,probeSeconds,controls,comparison,runs}' "$RESULT_FILE"
 echo "[FILTER DIAGNOSTIC] Passed. Full machine-readable results saved to $RESULT_FILE."
