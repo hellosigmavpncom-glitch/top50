@@ -1,16 +1,16 @@
-name: YouTube Actual Dashboard Handoff Test
+name: YouTube Actual Dashboard Live Feed Test
 on:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: youtube-encoder-handoff-test
+  group: youtube-actual-dashboard-live-feed
   cancel-in-progress: false
 jobs:
-  runner-a:
-    name: Runner A - actual FFmpeg dashboard feed
+  live-feed:
+    name: Actual FFmpeg dashboard live feed
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - name: Check out dashboard
         uses: actions/checkout@v4
@@ -34,35 +34,5 @@ jobs:
         env:
           YOUTUBE_HANDOFF_TEST_STREAM_KEY: ${{ secrets.YOUTUBE_HANDOFF_TEST_STREAM_KEY }}
           HANDOFF_RUNNER: A
-          HANDOFF_FEED_SECONDS: "90"
-        run: bash .github/scripts/run-dashboard-handoff.sh
-  runner-b:
-    name: Runner B - reconnect actual FFmpeg dashboard
-    needs: runner-a
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Check out dashboard
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: Install FFmpeg and fonts
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
-          ffmpeg -hide_banner -version | head -n 1
-          ffmpeg -hide_banner -filters 2>/dev/null | grep -E '(^|[[:space:]])drawtext([[:space:]]|$)'
-          ffmpeg -hide_banner -filters 2>/dev/null | grep -E '(^|[[:space:]])zmq([[:space:]]|$)'
-          ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '(^|[[:space:]])libx264([[:space:]]|$)'
-      - name: Install repository dependencies
-        run: npm ci --no-audit --no-fund
-      - name: Reconnect actual dashboard from Runner B
-        env:
-          YOUTUBE_HANDOFF_TEST_STREAM_KEY: ${{ secrets.YOUTUBE_HANDOFF_TEST_STREAM_KEY }}
-          HANDOFF_RUNNER: B
-          HANDOFF_FEED_SECONDS: "90"
+          HANDOFF_FEED_SECONDS: "1800"
         run: bash .github/scripts/run-dashboard-handoff.sh
