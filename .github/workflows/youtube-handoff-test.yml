@@ -35,6 +35,8 @@ jobs:
         run: node .github/scripts/test-odometer-media-clock.js
       - name: Verify queue-aware odometer transition scheduling
         run: node .github/scripts/test-odometer-transition-scheduling.js
+      - name: Verify rendered production odometers roll in video
+        run: node .github/scripts/test-production-odometer-rendered.js
       - name: Run real Supabase ownership and concurrency tests
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

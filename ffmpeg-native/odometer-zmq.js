@@ -1,7 +1,8 @@
 "use strict";
 const DURATION_SECONDS=0.38;
-const INITIAL_COMMAND_LATENCY_MS=12,COMMAND_LATENCY_SAFETY_FACTOR=1.5;
-let commandLatencyEstimateMs=INITIAL_COMMAND_LATENCY_MS;
+// The 10 FPS FFmpeg filter loop services serialized ZMQ requests at roughly one frame per command.
+const INITIAL_COMMAND_LATENCY_MS=100,COMMAND_LATENCY_SAFETY_FACTOR=1.15;
+let commandLatencyEstimateMs=INITIAL_COMMAND_LATENCY_MS,lastTransitionEndTime=0,lastObservedMediaTime=0;
 function number(value){const n=Number(value);return Number.isFinite(n)?n:0;}
 function esc(value){return String(value??" ").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/g,"\\'").replace(/,/g,"\\,").replace(/%/g,"\\%");}
 function commandEsc(value){return String(value??" ").replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/:/g,"\\:");}
@@ -22,9 +23,14 @@ function numericValue(value){const raw=String(value??"").replace(/,/g,"").replac
 function transitionDirection(before,after){const a=numericValue(before),b=numericValue(after);if(a!==null&&b!==null&&a!==b)return b>a?1:-1;return String(after)>String(before)?1:-1;}
 function commandFor(name,char,x,y,alpha){return name+" reinit text='"+commandEsc(char)+"':x="+x+":y='"+y+"':alpha='"+alpha+"'";}
 async function applyUpdates(client,plans,beforeValues,afterValues,mediaTime){
- const result={fields:[],commands:0,changedDigits:0,unchangedDigits:0,durationSeconds:DURATION_SECONDS};
+ const result={fields:[],commands:0,changedDigits:0,movedDigits:0,unchangedDigits:0,durationSeconds:DURATION_SECONDS};
  if(!client)return result;
- const jobs=[],clock=number(mediaTime),latencyEstimateUsedMs=commandLatencyEstimateMs,scheduledStarts=[];let scheduledCommands=0;
+ let clock=number(mediaTime);
+ if(clock+1<lastObservedMediaTime)lastTransitionEndTime=0;
+ const waitStarted=Date.now();
+ if(lastTransitionEndTime>clock){const waitMs=(lastTransitionEndTime-clock)*1000;await new Promise(resolve=>setTimeout(resolve,waitMs));clock+=(Date.now()-waitStarted)/1000;}
+ lastObservedMediaTime=clock;
+ const jobs=[],latencyEstimateUsedMs=commandLatencyEstimateMs;
  for(const field of plans){
   const before=String(beforeValues?.[field.key]??field.initialValue),after=String(afterValues?.[field.key]??field.initialValue);
   if(before===after)continue;
@@ -33,29 +39,42 @@ async function applyUpdates(client,plans,beforeValues,afterValues,mediaTime){
   for(let i=0;i<field.maxSlots;i++){
    const old=oldCells[i],next=newCells[i],base="drawtext@odometer_digit_"+field.key+"_"+i,owner=field.activeLayers[i]==="new"?"new":"old",target=owner==="old"?"new":"old";
    if(old.char===next.char){
+    if(!old.active&&!next.active){entry.unchangedCellCount++;result.unchangedDigits++;continue;}
     if(Math.abs(old.x-next.x)<0.5){entry.unchangedCellCount++;result.unchangedDigits++;continue;}
-    const move=commandFor(base+"_"+owner,next.active?next.char:" ",next.x,String(number(field.baselineY)+glyphYOffset(field,next.char)),"1");
-    jobs.push({field,index:i,entry,target:null,kind:"move",commands:[move]});entry.commands++;scheduledCommands++;continue;
+    jobs.push({field,index:i,entry,target:null,kind:"move",owner,old,next,base,direction,commands:[]});entry.commands++;continue;
    }
-   // ZMQ REQ/REP commands are serialized; stagger each digit after the estimated dispatch time of earlier commands.
-   const start=clock+0.55+(scheduledCommands+2)*latencyEstimateUsedMs*COMMAND_LATENCY_SAFETY_FACTOR/1000,progress="clip((t-"+start.toFixed(3)+")/"+DURATION_SECONDS.toFixed(3)+",0,1)",oldAlpha="1-("+progress+")",newAlpha=progress,oldBaseY=number(field.baselineY)+glyphYOffset(field,old.char),nextBaseY=number(field.baselineY)+glyphYOffset(field,next.char),oldY=direction>0?String(oldBaseY)+"-"+field.height+"*("+progress+")":String(oldBaseY)+"+"+field.height+"*("+progress+")",newY=direction>0?String(nextBaseY)+"+"+field.height+"*(1-("+progress+"))":String(nextBaseY)+"-"+field.height+"*(1-("+progress+"))",oldCommand=commandFor(base+"_"+owner,old.active?old.char:" ",old.x,oldY,old.active?oldAlpha:"0"),newCommand=commandFor(base+"_"+target,next.active?next.char:" ",next.x,newY,next.active?newAlpha:"0");
-   jobs.push({field,index:i,entry,target,kind:"transition",commands:[oldCommand,newCommand]});entry.commands+=2;scheduledCommands+=2;scheduledStarts.push(start);
+   jobs.push({field,index:i,entry,target,kind:"transition",owner,old,next,base,direction,commands:[]});entry.commands+=2;
   }
   if(entry.commands)result.fields.push(entry);
+ }
+ const commandCount=jobs.reduce((sum,job)=>sum+(job.kind==="transition"?2:1),0);
+ if(!commandCount)return result;
+ const start=clock+0.55+commandCount*latencyEstimateUsedMs*COMMAND_LATENCY_SAFETY_FACTOR/1000;
+ const progress="clip((t-"+start.toFixed(3)+")/"+DURATION_SECONDS.toFixed(3)+",0,1)";
+ for(const job of jobs){
+  const {field,owner,target,old,next,base,direction}=job;
+  if(job.kind==="move"){
+   const x=String(old.x)+"+("+(next.x-old.x).toFixed(2)+")*("+progress+")",y=String(number(field.baselineY)+glyphYOffset(field,next.char));
+   job.commands=[commandFor(base+"_"+owner,next.active?next.char:" ",x,y,"1")];
+  }else{
+   const oldAlpha="1-("+progress+")",newAlpha=progress,oldBaseY=number(field.baselineY)+glyphYOffset(field,old.char),nextBaseY=number(field.baselineY)+glyphYOffset(field,next.char),oldY=direction>0?String(oldBaseY)+"-"+field.height+"*("+progress+")":String(oldBaseY)+"+"+field.height+"*("+progress+")",newY=direction>0?String(nextBaseY)+"+"+field.height+"*(1-("+progress+"))":String(nextBaseY)+"-"+field.height+"*(1-("+progress+"))",oldCommand=commandFor(base+"_"+owner,old.active?old.char:" ",old.x,oldY,old.active?oldAlpha:"0"),newCommand=commandFor(base+"_"+target,next.active?next.char:" ",next.x,newY,next.active?newAlpha:"0");
+   job.commands=[oldCommand,newCommand];
+  }
  }
  const groups=jobs.map(job=>job.commands);let replies=[];
  if(typeof client.sendBatch==="function")replies=await client.sendBatch(groups);
  else{for(const group of groups){const groupReplies=[];for(const command of group)groupReplies.push(await client.send(command));replies.push(groupReplies);}}
- const failures=[],commandDurations=replies.flat().map(reply=>Number(reply?.durationMs)).filter(value=>Number.isFinite(value)&&value>=0),batchDurationMs=commandDurations.reduce((sum,value)=>sum+value,0);if(commandDurations.length){const observedAverage=commandDurations.reduce((sum,value)=>sum+value,0)/commandDurations.length;commandLatencyEstimateMs=Math.max(2,Math.min(25,Math.max(commandLatencyEstimateMs*0.75,observedAverage)));}
+ const failures=[],commandDurations=replies.flat().map(reply=>Number(reply?.durationMs)).filter(value=>Number.isFinite(value)&&value>=0),batchDurationMs=commandDurations.reduce((sum,value)=>sum+value,0);if(commandDurations.length){const observedAverage=commandDurations.reduce((sum,value)=>sum+value,0)/commandDurations.length;commandLatencyEstimateMs=Math.max(2,Math.min(500,commandLatencyEstimateMs*0.25+observedAverage*0.75));}
  for(let i=0;i<jobs.length;i++){
   const job=jobs[i],responses=replies[i]||[],ok=responses.length===job.commands.length&&responses.every(x=>x?.accepted===true);
   result.commands+=job.commands.length;
   if(!ok){failures.push(job.field.key+" cell "+job.index+": "+(responses.find(x=>!x?.accepted)?.response||"missing ZMQ reply"));continue;}
-  job.entry.changedCellIndexes.push(job.index);result.changedDigits++;
+  job.entry.changedCellIndexes.push(job.index);result.changedDigits++;if(job.kind==="move")result.movedDigits++;
   if(job.kind==="transition")job.field.activeLayers[job.index]=job.target;
  }
  if(failures.length)throw Error("FFmpeg rejected batched odometer updates: "+failures.join("; "));
- result.batchDurationMs=batchDurationMs;result.scheduledCommandCount=scheduledCommands;result.commandLatencyEstimateUsedMs=latencyEstimateUsedMs;result.commandLatencyEstimateNextMs=commandLatencyEstimateMs;result.transitionStartRangeSeconds=scheduledStarts.length?{first:scheduledStarts[0],last:scheduledStarts[scheduledStarts.length-1],count:scheduledStarts.length}:null;
+ lastTransitionEndTime=start+DURATION_SECONDS;
+ result.batchDurationMs=batchDurationMs;result.scheduledCommandCount=commandCount;result.commandLatencyEstimateUsedMs=latencyEstimateUsedMs;result.commandLatencyEstimateNextMs=commandLatencyEstimateMs;result.transitionStartRangeSeconds={first:start,last:start,count:jobs.filter(job=>job.kind==="transition").length};result.predictedDispatchDurationMs=commandCount*latencyEstimateUsedMs;result.transitionWaitMs=Math.max(0,(start-(clock+0.55))*1000);
  return result;
 }
 function renderProofGraph(port,fontFile){const filters=[];for(let i=0;i<3;i++){const x=5+i*44,field={fontFile,size:48,color:"#ffffff",baselineY:8};filters.push(drawtext("odometer_digit_proof_"+i+"_old",field,"1",x,1),drawtext("odometer_digit_proof_"+i+"_new",field," ",x,0));}return["[0:v]split=2[proof_base][proof_crop]","[proof_crop]crop=132:72:24:24,"+filters.join(",")+"[proof_cell]","[proof_base][proof_cell]overlay=24:24:format=auto:shortest=1,drawbox@production_zmq_probe=x=0:y=0:w=1:h=1:color=black@0:t=fill,zmq=bind_address=tcp\\://127.0.0.1\\:"+port+"[v]"].join(";");}
