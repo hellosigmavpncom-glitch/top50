@@ -1,5 +1,5 @@
 "use strict";
-const {createFieldPlans,createAbsoluteUpdatePlans,applyUpdates}=require("../ffmpeg-native/odometer-zmq");
+const {createFieldPlans,createAbsoluteUpdatePlans,applyUpdates}=require("../../ffmpeg-native/odometer-zmq");
 function assert(value,message){if(!value)throw Error(message);}
 function startsFrom(groups){return groups.map((group,index)=>{const match=String(group[0]||"").match(/clip\(\(t-([0-9.]+)\)/);assert(match,"Changed digit "+index+" must use a time-based rolling transition.");return Number(match[1]);});}
 async function main(){
