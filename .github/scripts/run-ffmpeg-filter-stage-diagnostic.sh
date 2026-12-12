@@ -15,6 +15,17 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=channel_layout=stereo:
 echo "[FILTER DIAGNOSTIC] Starting the actual dashboard server; no YouTube stream will be started."
 node server.js >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
+cleanup() {
+  set +e
+  if [[ -n "${LOG_TAIL_PID:-}" ]]; then kill "$LOG_TAIL_PID" 2>/dev/null || true; fi
+  if [[ -n "${SERVER_PID:-}" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
+    kill -TERM "$SERVER_PID" 2>/dev/null
+    for _ in $(seq 1 15); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 1; done
+    kill -KILL "$SERVER_PID" 2>/dev/null
+    wait "$SERVER_PID" 2>/dev/null
+  fi
+}
+trap cleanup EXIT
 ready=0
 for _ in $(seq 1 60); do
   if ! kill -0 "$SERVER_PID" 2>/dev/null; then
@@ -54,17 +65,6 @@ echo "[FILTER DIAGNOSTIC] The diagnostic uses FFmpeg bench markers in separate p
 echo "[FILTER DIAGNOSTIC] Live server diagnostics will be streamed below; each FFmpeg probe will emit a start line and a 5-second heartbeat."
 tail -n 0 -F "$LOG_FILE" &
 LOG_TAIL_PID=$!
-cleanup() {
-  if [[ -n "${LOG_TAIL_PID:-}" ]]; then kill "$LOG_TAIL_PID" 2>/dev/null || true; fi
-  set +e
-  if [[ -n "${SERVER_PID:-}" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
-    kill -TERM "$SERVER_PID" 2>/dev/null
-    for _ in $(seq 1 15); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 1; done
-    kill -KILL "$SERVER_PID" 2>/dev/null
-    wait "$SERVER_PID" 2>/dev/null
-  fi
-}
-trap cleanup EXIT
 http_code="$(curl --silent --show-error --max-time 1200 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?detail=1&seconds=10" || true)"
 if [[ "$http_code" != "200" ]]; then
   echo "::error::Filter-stage diagnostic returned HTTP $http_code."
