@@ -68,7 +68,7 @@ if [[ "$http_code" != "200" ]]; then
   tail -n 200 "$LOG_FILE" || true
   exit 1
 fi
-if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-masked-composition" and .result.completed == true and (.result.runs|length)==3' "$RESULT_FILE" >/dev/null; then
+if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-scoped-clipping-comparison" and .result.completed == true and (.result.runs|length)==3' "$RESULT_FILE" >/dev/null; then
   echo "::error::The detailed production filter-stage diagnostic did not pass."
   jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"
   tail -n 200 "$LOG_FILE" || true
