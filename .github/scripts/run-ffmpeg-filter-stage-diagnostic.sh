@@ -13,11 +13,10 @@ mkdir -p music artifacts
 find music -maxdepth 1 -type f -iname '*.mp3' -delete
 ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100" -t 8 -c:a libmp3lame -b:a 128k -y "music/00 - Filter Diagnostic Silence.mp3"
 echo "[FILTER DIAGNOSTIC] Starting the actual dashboard server; no YouTube stream will be started."
-node server.js >"$LOG_FILE" 2>&1 &
+node server.js > >(tee "$LOG_FILE") 2>&1 &
 SERVER_PID=$!
 cleanup() {
   set +e
-  if [[ -n "${LOG_TAIL_PID:-}" ]]; then kill "$LOG_TAIL_PID" 2>/dev/null || true; fi
   if [[ -n "${SERVER_PID:-}" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
     kill -TERM "$SERVER_PID" 2>/dev/null
     for _ in $(seq 1 15); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 1; done
@@ -62,9 +61,7 @@ if [[ "$data_ready" -ne 1 ]]; then
 fi
 echo "[FILTER DIAGNOSTIC] Running isolated production filter-stage measurements (10-second full-graph capture)."
 echo "[FILTER DIAGNOSTIC] The diagnostic uses FFmpeg bench markers in separate processes; live-stream startup and YouTube publishing are not invoked."
-echo "[FILTER DIAGNOSTIC] Live server diagnostics will be streamed below; each FFmpeg probe will emit a start line and a 5-second heartbeat."
-tail -n 0 -F "$LOG_FILE" &
-LOG_TAIL_PID=$!
+echo "[FILTER DIAGNOSTIC] Server output is streamed live below. Each FFmpeg probe reports its stage, elapsed time, and 5-second heartbeat."
 http_code="$(curl --silent --show-error --max-time 1200 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?detail=1&seconds=10" || true)"
 if [[ "$http_code" != "200" ]]; then
   echo "::error::Filter-stage diagnostic returned HTTP $http_code."
