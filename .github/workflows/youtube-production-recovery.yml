@@ -19,12 +19,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
-      - name: Recover only the cancelled runner lease and queue one successor
+      - name: Check GitHub production runs and queue one successor
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
           WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node .github/scripts/production-rotation-supervisor.js

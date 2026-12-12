@@ -37,11 +37,6 @@ jobs:
         run: node .github/scripts/test-odometer-transition-scheduling.js
       - name: Verify rendered production odometers roll in video
         run: node .github/scripts/test-production-odometer-rendered.js
-      - name: Run real Supabase ownership and concurrency tests
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node .github/scripts/test-supabase-ownership.js
       - name: Verify shared stream ownership and overlap protection
         run: node .github/scripts/test-handoff-ownership.js
       - name: Verify 330-minute production rotation and re-queue contract
@@ -60,8 +55,6 @@ jobs:
       - name: Stream from Runner A for 30 seconds
         env:
           YOUTUBE_HANDOFF_TEST_STREAM_KEY: ${{ secrets.YOUTUBE_HANDOFF_TEST_STREAM_KEY }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           HANDOFF_RUNNER: A
           HANDOFF_FEED_SECONDS: "30"
         run: bash .github/scripts/run-dashboard-handoff.sh
