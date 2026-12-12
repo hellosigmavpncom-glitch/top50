@@ -10,9 +10,9 @@ export PORT=12159
 export FFMPEG_PATH=/usr/bin/ffmpeg
 export FFPROBE_PATH=/usr/bin/ffprobe
 export FFMPEG_NATIVE_PRECOMPOSITION=1
-export HANDOFF_TEST_DISABLE_DATA_POLLING=1
 export HANDOFF_TEST_USE_LAVFI_AUDIO=1
-FEED_SECONDS="${HANDOFF_FEED_SECONDS:-90}"
+FEED_SECONDS="${HANDOFF_FEED_SECONDS:-1800}"
+if [[ ! "$FEED_SECONDS" =~ ^[1-9][0-9]*$ ]]; then echo "::error::HANDOFF_FEED_SECONDS must be a positive integer."; exit 1; fi
 BASE_URL="http://127.0.0.1:$PORT"
 LOG_FILE="$RUNNER_TEMP/dashboard-handoff-$HANDOFF_RUNNER.log"
 capture_ffmpeg_diagnostics() {
@@ -81,29 +81,23 @@ if [[ "$data_ready" -ne 1 ]]; then
   echo "::error::The dashboard data sources did not complete their first refresh."
   exit 1
 fi
-if [[ "$HANDOFF_RUNNER" == "A" ]]; then
-  echo "[HANDOFF $HANDOFF_RUNNER] Running the new three-way odometer comparison against the renderer-composed dashboard background."
-  BENCH_FRAMES=8 BENCH_ROUNDS=3 node ffmpeg-native/odometer-three-way-benchmark.js
-  echo "[HANDOFF $HANDOFF_RUNNER] Three-way odometer comparison finished."
-else
-  echo "[HANDOFF $HANDOFF_RUNNER] Three-way odometer comparison already runs on Runner A; skipping duplicate benchmark."
-fi
-echo "[HANDOFF $HANDOFF_RUNNER] Measuring the actual production FFmpeg filter chain before streaming."
-filter_benchmark="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/ffmpeg-native/production-filter-chain-benchmark" || true)"
-if [[ -n "$filter_benchmark" ]] && jq -e '.ok == true and .diagnostic == "ffmpeg-odometer-field-stage-benchmark-v3"' >/dev/null <<<"$filter_benchmark"; then
-  echo "[HANDOFF $HANDOFF_RUNNER] Odometer cumulative per-field stage benchmark summary:"
-  echo "$filter_benchmark" | jq '{diagnostic,elapsedMs,measurement,productionGraph,analysis,diagnostics,results:[.results[]|{name,kind,fieldCount,fieldKey,status,framesProcessed,cpuMsPerFrame,incrementalCpuMsPerFrame,benchmarkWallMsPerFrame,incrementalWallMsPerFrame,processingFps,wallMs,error}]}'
-else
-  echo "[HANDOFF $HANDOFF_RUNNER] Filter-stage benchmark unavailable:"
-  if [[ -n "$filter_benchmark" ]]; then echo "$filter_benchmark" | jq -c '{ok,error,diagnostic,completedRuns}' 2>/dev/null || echo "$filter_benchmark" | cut -c1-800; else echo "No response from benchmark endpoint."; fi
-fi
+echo "[HANDOFF $HANDOFF_RUNNER] Benchmark steps are excluded from live-stream startup."
 echo "[HANDOFF $HANDOFF_RUNNER] Starting the real FFmpeg dashboard on the private YouTube test event."
 start_response="$(curl --fail --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/start")"
 echo "$start_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,resolution,targetFPS,encoder,error})}'
 jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"
 previous_frames=0
-for check in $(seq 1 6); do
-  sleep 15
+previous_lucan_updated="$(jq -r '.lucan.updated' <<<"$diagnostics")"
+previous_mine_updated="$(jq -r '.mine.updated' <<<"$diagnostics")"
+elapsed=0
+check=0
+while (( elapsed < FEED_SECONDS )); do
+  interval=15
+  remaining=$((FEED_SECONDS-elapsed))
+  if (( remaining < interval )); then interval=$remaining; fi
+  sleep "$interval"
+  elapsed=$((elapsed+interval))
+  check=$((check+1))
   status="$(curl --fail --silent --show-error --max-time 15 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/stream/status")"
   echo "$status" | jq -c '{stream:(.stream|{active,starting,frames,fps,currentStage,error,processCpu:(.metrics.processCpu|{samples,quotaCores,ffmpegAverage:.ffmpeg.average,containerAverage:.container.average,latest:(.latest|{mode,ffmpegCpuPercent,containerCpuPercent,ffmpegThreadCount,ffmpegThreadCpuPercent})})})}'
   active="$(jq -r '.stream.active' <<<"$status")"
@@ -120,8 +114,20 @@ for check in $(seq 1 6); do
     exit 1
   fi
   previous_frames="$frames"
+  data_status="$(curl --fail --silent --show-error --max-time 10 "$BASE_URL/api/diagnostics")"
+  lucan_updated="$(jq -r '.lucan.updated // 0' <<<"$data_status")"
+  mine_updated="$(jq -r '.mine.updated // 0' <<<"$data_status")"
+  if (( lucan_updated <= previous_lucan_updated || mine_updated <= previous_mine_updated )); then
+    echo "::error::The 5-second channel data refresh did not advance during the live feed."
+    echo "$data_status" | jq -c '{lucan:(.lucan|{updated,sourceErrors}),mine:(.mine|{updated,sourceErrors})}'
+    capture_ffmpeg_diagnostics
+    exit 1
+  fi
+  previous_lucan_updated="$lucan_updated"
+  previous_mine_updated="$mine_updated"
+  echo "[HANDOFF $HANDOFF_RUNNER] Live data refresh verified for both channels at ${elapsed}s."
 done
-echo "[HANDOFF $HANDOFF_RUNNER] Actual dashboard feed ran for ${FEED_SECONDS}s; stopping encoder cleanly for the next runner."
+echo "[HANDOFF $HANDOFF_RUNNER] Actual dashboard feed ran continuously for ${FEED_SECONDS}s; stopping encoder cleanly at the configured test limit."
 stop_response="$(curl --fail --silent --show-error --max-time 45 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop")"
 echo "$stop_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,frames,error})}'
 jq -e '.ok == true and .stream.active == false' >/dev/null <<<"$stop_response"
