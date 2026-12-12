@@ -1,16 +1,16 @@
-name: YouTube Actual Dashboard Live Feed Test
+name: YouTube Actual Dashboard Handoff Test
 on:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: youtube-actual-dashboard-live-feed
+  group: youtube-actual-dashboard-handoff
   cancel-in-progress: false
 jobs:
-  live-feed:
-    name: Actual FFmpeg dashboard live feed
+  runner-a:
+    name: Runner A - first 30-second live connection
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - name: Check out dashboard
         uses: actions/checkout@v4
@@ -30,9 +30,39 @@ jobs:
           ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '(^|[[:space:]])libx264([[:space:]]|$)'
       - name: Install repository dependencies
         run: npm ci --no-audit --no-fund
-      - name: Run actual dashboard feed from Runner A
+      - name: Stream from Runner A for 30 seconds
         env:
           YOUTUBE_HANDOFF_TEST_STREAM_KEY: ${{ secrets.YOUTUBE_HANDOFF_TEST_STREAM_KEY }}
           HANDOFF_RUNNER: A
-          HANDOFF_FEED_SECONDS: "1800"
+          HANDOFF_FEED_SECONDS: "30"
+        run: bash .github/scripts/run-dashboard-handoff.sh
+  runner-b:
+    name: Runner B - reconnect for another 30 seconds
+    needs: runner-a
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out dashboard
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install FFmpeg and fonts
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          ffmpeg -hide_banner -version | head -n 1
+          ffmpeg -hide_banner -filters 2>/dev/null | grep -E '(^|[[:space:]])drawtext([[:space:]]|$)'
+          ffmpeg -hide_banner -filters 2>/dev/null | grep -E '(^|[[:space:]])zmq([[:space:]]|$)'
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '(^|[[:space:]])libx264([[:space:]]|$)'
+      - name: Install repository dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Reconnect from Runner B for 30 seconds
+        env:
+          YOUTUBE_HANDOFF_TEST_STREAM_KEY: ${{ secrets.YOUTUBE_HANDOFF_TEST_STREAM_KEY }}
+          HANDOFF_RUNNER: B
+          HANDOFF_FEED_SECONDS: "30"
         run: bash .github/scripts/run-dashboard-handoff.sh
