@@ -33,6 +33,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Verify live odometer animation clock wiring
         run: node .github/scripts/test-odometer-media-clock.js
+      - name: Verify queue-aware odometer transition scheduling
+        run: node .github/scripts/test-odometer-transition-scheduling.js
       - name: Run real Supabase ownership and concurrency tests
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
