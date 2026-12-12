@@ -1,0 +1,24 @@
+name: Odometer Transition Regression
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  odometer-transition:
+    name: Queue-aware FFmpeg odometer scheduling
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out dashboard
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check odometer source and regression test syntax
+        run: |
+          set -euo pipefail
+          node --check ffmpeg-native/odometer-zmq.js
+          node --check .github/scripts/test-odometer-transition-scheduling.js
+      - name: Verify queue-aware digit transitions
+        run: node .github/scripts/test-odometer-transition-scheduling.js
