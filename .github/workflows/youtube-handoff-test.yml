@@ -30,6 +30,15 @@ jobs:
           ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '(^|[[:space:]])libx264([[:space:]]|$)'
       - name: Install repository dependencies
         run: npm ci --no-audit --no-fund
+      - name: Audit FFmpeg font paths and render preview
+        run: node .github/scripts/diagnose-fonts.js artifacts/font-preview.png
+      - name: Upload font diagnostic artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: font-diagnostic-runner-a
+          path: artifacts/
+          if-no-files-found: warn
       - name: Verify direct-drawtext odometer coordinates and field clipping
         run: node .github/scripts/test-direct-odometer.js
       - name: Stream from Runner A for 30 seconds
@@ -62,6 +71,15 @@ jobs:
           ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '(^|[[:space:]])libx264([[:space:]]|$)'
       - name: Install repository dependencies
         run: npm ci --no-audit --no-fund
+      - name: Audit FFmpeg font paths and render preview
+        run: node .github/scripts/diagnose-fonts.js artifacts/font-preview.png
+      - name: Upload font diagnostic artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: font-diagnostic-runner-b
+          path: artifacts/
+          if-no-files-found: warn
       - name: Reconnect from Runner B for 30 seconds
         env:
           YOUTUBE_HANDOFF_TEST_STREAM_KEY: ${{ secrets.YOUTUBE_HANDOFF_TEST_STREAM_KEY }}
