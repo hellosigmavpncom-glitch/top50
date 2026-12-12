@@ -58,7 +58,7 @@ if [[ "$data_ready" -ne 1 ]]; then
   tail -n 160 "$LOG_FILE" || true
   exit 1
 fi
-echo "[FILTER DIAGNOSTIC] Comparing current branches, direct drawtext, and one union-mask composition with a real rolling update."
+echo "[FILTER DIAGNOSTIC] Comparing current branches, direct drawtext, and individually scoped per-field clipping with real rolling updates."
 echo "[FILTER DIAGNOSTIC] Diagnostic-only FFmpeg A/B; no YouTube publishing or production graph changes."
 echo "[FILTER DIAGNOSTIC] Server details are captured privately; only the compact A/B CPU and frame report is printed."
 http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?odometerMaskedCompositionExperiment=1" || true)"
