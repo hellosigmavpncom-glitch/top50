@@ -71,7 +71,7 @@ if [[ "$http_code" != "200" ]]; then
   tail -n 200 "$LOG_FILE" || true
   exit 1
 fi
-if ! jq -e '.ok == true and .result.passed == true and .result.stageTiming != null' "$RESULT_FILE" >/dev/null; then
+if ! jq -e '.ok == true and .result.passed == true and .result.rtmps == "DISABLED" and ([.result.stageTiming.staticWhiteOverlayOnly.status,.result.stageTiming.animatedForegroundOnly.status,.result.stageTiming.foregroundWithoutFastLayers.status,.result.stageTiming.ribbonsOnly.status,.result.stageTiming.staticDashboardOverlayOnly.status,.result.stageTiming.ribbonsPlusRemainingForeground.status,.result.stageTiming.ribbonsPlusStaticOverlay.status,.result.stageTiming.ribbonsStaticPlusRemainingForeground.status,.result.stageTiming.ribbonsStaticPlusFullForeground.status,.result.stageTiming.mainSubscriberPanelOnly.status,.result.stageTiming.gainChartOnly.status,.result.stageTiming.combinedFullGraph.status,.result.stageTiming.combinedPrecompositedFullGraph.status] | all(. == "measured"))' "$RESULT_FILE" >/dev/null; then
   echo "::error::The detailed production filter-stage diagnostic did not pass."
   jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"
   tail -n 200 "$LOG_FILE" || true
