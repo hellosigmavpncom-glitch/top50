@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+ # Shared repository-wide lock: all stream-starting workflows must use this same group.
 concurrency:
   group: youtube-actual-dashboard-handoff
   cancel-in-progress: false
@@ -30,6 +31,8 @@ jobs:
           ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '(^|[[:space:]])libx264([[:space:]]|$)'
       - name: Install repository dependencies
         run: npm ci --no-audit --no-fund
+      - name: Verify shared stream ownership and overlap protection
+        run: node .github/scripts/test-handoff-ownership.js
       - name: Audit FFmpeg font paths and render preview
         run: node .github/scripts/diagnose-fonts.js artifacts/font-preview.png
       - name: Upload font diagnostic artifacts
