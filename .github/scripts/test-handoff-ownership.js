@@ -30,6 +30,9 @@ for (const file of files) {
   if (group && group[1] === LOCK_GROUP && cancel && cancel[1] === "false") console.log("[HANDOFF OWNERSHIP TEST] PASS: " + relative + " shares the single-owner concurrency lock.");
 }
 if (protectedCount === 0) fail("No workflow references the handoff runner; ownership coverage was not verified.");
+const handoffRunnerSource = fs.readFileSync(path.resolve(__dirname, "run-dashboard-handoff.sh"), "utf8");
+if (handoffRunnerSource.includes("HANDOFF_TEST_USE_LAVFI_AUDIO=1") || handoffRunnerSource.includes("anullsrc") || handoffRunnerSource.includes("Handoff Test Silence") || /find music[^\\n]*-delete/.test(handoffRunnerSource)) fail("The actual handoff test must not replace repository music with a silent audio fixture.");
+if (!handoffRunnerSource.includes("unset HANDOFF_TEST_USE_LAVFI_AUDIO") || !handoffRunnerSource.includes("MUSIC_FILES") || !handoffRunnerSource.includes("ffprobe") || !handoffRunnerSource.includes('"audio":"NCS MP3 playlist')) fail("The actual handoff test must preflight repository MP3 tracks and verify the live FFmpeg playlist input.");
 const serverSource = fs.readFileSync(SERVER_FILE, "utf8");
 if (!serverSource.includes('require("./stream-lease")') || !serverSource.includes("streamLease.acquire()") || !serverSource.includes("streamLease.release()")) fail("The production server does not enforce the shared Supabase lease around stream start/stop.");
 const handoffWorkflow = fs.readFileSync(path.join(ROOT, "youtube-handoff-test.yml"), "utf8");

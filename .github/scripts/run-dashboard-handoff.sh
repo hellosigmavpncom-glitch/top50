@@ -10,7 +10,7 @@ export PORT=12159
 export FFMPEG_PATH=/usr/bin/ffmpeg
 export FFPROBE_PATH=/usr/bin/ffprobe
 export FFMPEG_NATIVE_PRECOMPOSITION=1
-export HANDOFF_TEST_USE_LAVFI_AUDIO=1
+unset HANDOFF_TEST_USE_LAVFI_AUDIO || true
 FEED_SECONDS="${HANDOFF_FEED_SECONDS:-1800}"
 if [[ ! "$FEED_SECONDS" =~ ^[1-9][0-9]*$ ]]; then echo "::error::HANDOFF_FEED_SECONDS must be a positive integer."; exit 1; fi
 BASE_URL="http://127.0.0.1:$PORT"
@@ -30,9 +30,20 @@ capture_ffmpeg_diagnostics() {
   echo "[HANDOFF $HANDOFF_RUNNER] Recent failure markers:"
   grep -E "\[(NATIVE_STREAM_STARTED|FFMPEG_VIDEO_FRAMES_STALLED|NATIVE_FRAME_METRICS|FFMPEG-ODOMETER-FIELD-STAGE-BENCHMARK)\]" "$LOG_FILE" | tail -n 12 || true
 }
-mkdir -p music
-find music -maxdepth 1 -type f -iname '*.mp3' -delete
-ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100" -t 8 -c:a libmp3lame -b:a 128k -y "music/00 - Handoff Test Silence.mp3"
+if [[ ! -d music ]]; then echo "::error::Repository music/ directory is missing."; exit 1; fi
+mapfile -d '' MUSIC_FILES < <(find music -maxdepth 1 -type f -iname '*.mp3' -print0 | sort -z)
+if (( ${#MUSIC_FILES[@]} == 0 )); then echo "::error::No repository MP3 music tracks were found; refusing to stream silence."; exit 1; fi
+echo "[HANDOFF $HANDOFF_RUNNER] Validating ${#MUSIC_FILES[@]} repository music tracks before starting the stream."
+for track in "${MUSIC_FILES[@]}"; do
+  codec="$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 "$track")"
+  duration="$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$track")"
+  if [[ -z "$codec" ]] || ! awk -v d="$duration" 'BEGIN { exit !(d+0 > 0) }'; then
+    echo "::error::Music preflight failed for $track (codec=$codec duration=$duration)."
+    exit 1
+  fi
+  echo "[HANDOFF $HANDOFF_RUNNER] MUSIC_TRACK_OK file=$(basename "$track") codec=$codec duration_seconds=$duration"
+done
+echo "[HANDOFF $HANDOFF_RUNNER] Music preflight passed; original repository MP3 files are preserved."
 echo "[HANDOFF $HANDOFF_RUNNER] Starting the repository's actual Node.js + FFmpeg dashboard application."
 node server.js >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
@@ -86,6 +97,17 @@ echo "[HANDOFF $HANDOFF_RUNNER] Starting the real FFmpeg dashboard on the privat
 start_response="$(curl --fail --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/start")"
 echo "$start_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,resolution,targetFPS,encoder,error})}'
 jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"
+if ! grep -F '"stage":"music-playlist-loaded"' "$LOG_FILE" >/dev/null; then
+  echo "::error::The server did not confirm loading the repository music playlist."
+  tail -n 100 "$LOG_FILE"
+  exit 1
+fi
+if ! grep -F '"audio":"NCS MP3 playlist' "$LOG_FILE" >/dev/null; then
+  echo "::error::The live FFmpeg process did not confirm the NCS MP3 playlist audio input."
+  tail -n 100 "$LOG_FILE"
+  exit 1
+fi
+echo "[HANDOFF $HANDOFF_RUNNER] Verified that FFmpeg started with the repository NCS MP3 playlist, not a silence source."
 if ! grep -F "[HANDOFF OWNERSHIP] ACQUIRED" "$LOG_FILE"; then echo "::error::The server did not emit an explicit ACQUIRED ownership event."; exit 1; fi
 previous_frames=0
 previous_lucan_updated="$(jq -r '.lucan.updated' <<<"$diagnostics")"
