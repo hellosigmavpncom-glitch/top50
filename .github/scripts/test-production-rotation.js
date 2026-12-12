@@ -10,7 +10,7 @@ function read(file){if(!fs.existsSync(file))throw Error("Missing required file: 
 function assert(ok,message){if(!ok)throw Error(message);}
 function section(source,start,end){const a=source.indexOf(start);assert(a>=0,"Missing section: "+start);const b=source.indexOf(end,a+start.length);assert(b>=0,"Missing section boundary: "+end);return source.slice(a,b);}
 function main(){
- const workflow=read(workflowFile),runner=read(runnerFile),handoff=read(handoffFile),handoffRunner=read(path.join(__dirname,"run-dashboard-handoff.sh")),recoveryMigration=read(recoveryMigrationFile),server=read(path.resolve(__dirname,"../../server.js")),supervisor=read(path.resolve(__dirname,"production-rotation-supervisor.js")),supervisorWorkflow=read(path.join(root,"workflows","youtube-production-recovery.yml"));
+ const workflow=read(workflowFile),runner=read(runnerFile),handoff=read(handoffFile),recoveryMigration=read(recoveryMigrationFile),server=read(path.resolve(__dirname,"../../server.js")),supervisor=read(path.resolve(__dirname,"production-rotation-supervisor.js")),supervisorWorkflow=read(path.join(root,"workflows","youtube-production-recovery.yml"));
  assert(/on:\s*\n\s+workflow_dispatch:\s*(?:\n|$)/.test(workflow),"Production rotation must remain manually dispatchable.");
  assert(!/^\s{2}schedule:/m.test(workflow),"Production rotation must not gain an independent cron schedule; it self-queues after each successful session.");
  assert(workflow.includes('HANDOFF_FEED_SECONDS: "19800"'),"Production feed must be exactly 19,800 seconds (330 minutes).");
@@ -20,7 +20,7 @@ function main(){
  assert(workflow.includes("group: youtube-actual-dashboard-handoff")&&workflow.includes("cancel-in-progress: false"),"Production rotation must share the non-cancelling stream concurrency lock.");
  assert(workflow.includes("HANDOFF_RUNNER: production-${{ github.run_id }}"),"Every production lease owner must identify its GitHub run for safe cancellation recovery.");
  assert(server.includes('process.env.GITHUB_ACTIONS==="true"&&process.env.FFMPEG_PUBLISHER_MODE==="github-actions"')&&server.includes("Only the GitHub Actions production runner may start the stream."),"Render and all non-GitHub hosts must fail closed on stream start.");
- assert(runner.includes("FFMPEG_PUBLISHER_MODE=github-actions")&&handoffRunner.includes("FFMPEG_PUBLISHER_MODE=github-actions"),"Only explicitly enabled GitHub runner processes may start production or handoff FFmpeg.");
+ assert(runner.includes("FFMPEG_PUBLISHER_MODE=github-actions")&&handoff.includes("FFMPEG_PUBLISHER_MODE=github-actions"),"Only explicitly enabled GitHub runner processes may start production or handoff FFmpeg.");
  assert(supervisorWorkflow.includes("workflow_run:")&&supervisorWorkflow.includes("types: [completed]")&&supervisorWorkflow.includes("actions: write")&&supervisorWorkflow.includes('workflows: ["YouTube Production Stream Rotation"]'),"Cancellation recovery must be driven by completed production workflow events.");
  assert(supervisor.includes('conclusion!=="cancelled"')&&supervisor.includes('"queued","in_progress"')&&supervisor.includes("hasActiveRun")&&supervisor.includes("recover_cancelled_production_stream_lease"),"Supervisor must recover cancellations only, avoid duplicate active runs, and use the scoped lease RPC.");
  assert(!/HANDOFF_FEED_SECONDS:\s*["']?30["']?/.test(workflow),"The production workflow must never use the 30-second handoff-test duration.");

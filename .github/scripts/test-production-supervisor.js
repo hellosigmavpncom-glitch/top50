@@ -13,9 +13,9 @@ async function main(){
  assert.equal(skipped.action,"skipped");
  let dispatches=0,recoveries=0,reads=0;
  const done=await runSupervisor({env:{WORKFLOW_CONCLUSION:"cancelled",WORKFLOW_RUN_ID:"123",GITHUB_REPOSITORY:"owner/repo",GITHUB_TOKEN:"token",SUPABASE_URL:"https://example.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"x".repeat(30)},sleepImpl:async()=>{},fetchImpl:async(url,options={})=>{
+  if(url.endsWith("/dispatches")){dispatches++;return{ok:true};}
   if(url.includes("/actions/workflows/")){reads++;return{ok:true,json:async()=>({workflow_runs:[]})};}
   if(url.includes("/rpc/")){recoveries++;assert.deepEqual(JSON.parse(options.body),{p_expected_owner_prefix:"production-123:"});return{ok:true,json:async()=>({recovered:true,already_clear:false})};}
-  if(url.endsWith("/dispatches")){dispatches++;return{ok:true};}
   throw Error("unexpected URL "+url);
  }});
  assert.equal(done.action,"dispatched");assert.equal(reads,2);assert.equal(recoveries,1);assert.equal(dispatches,1);
