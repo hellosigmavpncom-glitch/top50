@@ -184,14 +184,18 @@ function buildFilterLayers(){buildFilter();return {...(filterLayerCache||{})};}
 function buildFilterSublayers(){buildFilter();return Object.fromEntries(Object.entries(filterSublayerCache||{}).map(([layer,groups])=>[layer,{...groups}]));}
 function ensureBackground(){
  stageMemory("ensure-background-enter");
- const reportFile=path.join(path.dirname(BG_FILE),"dashboard-ocr-report.json");
+ const reportFile=path.join(path.dirname(BG_FILE),"dashboard-ocr-report.json"),tmp=BG_FILE+".tmp.png";
  let report=null;try{report=JSON.parse(fs.readFileSync(reportFile,"utf8"));}catch{}
  if(backgroundReady&&fs.existsSync(BG_FILE)&&report?.version===BG_VERSION)return BG_FILE;
  if(!fs.existsSync(BG_FILE)||report?.version!==BG_VERSION){
   fs.mkdirSync(path.dirname(BG_FILE),{recursive:true});
-  const build=spawnSync(process.execPath,[path.join(ROOT,"template","build-template.js"),"--out-dir",path.dirname(BG_FILE)],{encoding:"utf8",timeout:120000,maxBuffer:4*1024*1024});
-  if(build.error||build.status!==0)throw Error("FFmpeg background rebuild failed: "+(build.stderr||build.error?.message||"build script exited "+build.status).slice(-2200));
-  try{report=JSON.parse(fs.readFileSync(reportFile,"utf8"));}catch{throw Error("FFmpeg background rebuild did not produce its version report.");}
+  const filter="format=rgba,drawbox=x=0:y=0:w=1280:h=720:color=0x07142b@0.24:t=fill,drawbox=x=0:y=0:w=1280:h=240:color=0x10234a@0.10:t=fill,drawbox=x=0:y=480:w=1280:h=240:color=0x160b35@0.10:t=fill,drawbox=x=0:y=0:w=1280:h=2:color=0x27a9ff@0.16:t=fill";
+  const build=runFfmpegSync("clean-dashboard-background",["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=0x050713:s="+W+"x"+H+":r=1","-vf",filter,"-frames:v","1","-threads","1","-pix_fmt","rgba","-y",tmp],{encoding:"utf8",timeout:30000,maxBuffer:2*1024*1024});
+  if(build.error||build.status!==0||!fs.existsSync(tmp)||fs.statSync(tmp).size<100)throw Error("FFmpeg clean dashboard background generation failed: "+(build.stderr||build.error?.message||"empty PNG").slice(-2200));
+  fs.renameSync(tmp,BG_FILE);
+  const nextReport={version:BG_VERSION,renderer:"ffmpeg-native-clean-background",width:W,height:H,generatedAt:new Date().toISOString()};
+  fs.writeFileSync(reportFile,JSON.stringify(nextReport)+"\\n","utf8");
+  report=nextReport;
  }
  if(!fs.existsSync(BG_FILE)||report?.version!==BG_VERSION)throw Error("FFmpeg background version verification failed; expected "+BG_VERSION+".");
  backgroundReady=true;stageMemory("ensure-background-ready",{fileBytes:fs.statSync(BG_FILE).size});return BG_FILE;
