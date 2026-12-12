@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${YOUTUBE_STREAM_KEY:?Add the production YOUTUBE_STREAM_KEY GitHub Actions secret}"
+: "${SUPABASE_URL:?Missing SUPABASE_URL secret}"
+: "${SUPABASE_SERVICE_ROLE_KEY:?Missing SUPABASE_SERVICE_ROLE_KEY secret}"
+: "${HANDOFF_RUNNER:?Set HANDOFF_RUNNER}"
+echo "::add-mask::${YOUTUBE_STREAM_KEY}"
+echo "::add-mask::${SUPABASE_SERVICE_ROLE_KEY}"
+export YOUTUBE_PROTOCOL=rtmps
+export STREAM_CONTROL_TOKEN="$(openssl rand -hex 32)"
+export PORT=12159 FFMPEG_PATH=/usr/bin/ffmpeg FFPROBE_PATH=/usr/bin/ffprobe
+export FFMPEG_NATIVE_PRECOMPOSITION=1
+FEED_SECONDS="${HANDOFF_FEED_SECONDS:-19800}"
+[[ "$FEED_SECONDS" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Invalid HANDOFF_FEED_SECONDS"; exit 1; }
+BASE_URL="http://127.0.0.1:$PORT"
+LOG_FILE="$RUNNER_TEMP/dashboard-production-$HANDOFF_RUNNER.log"
+echo "[PRODUCTION $HANDOFF_RUNNER] Starting production dashboard; repository music is preserved."
+node server.js >"$LOG_FILE" 2>&1 &
+SERVER_PID=$!
+cleanup(){ set +e; if kill -0 "$SERVER_PID" 2>/dev/null; then curl --fail --silent --show-error --max-time 45 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop" >/dev/null 2>&1; kill -TERM "$SERVER_PID" 2>/dev/null; for _ in $(seq 1 20); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 1; done; kill -KILL "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; fi; }
+trap cleanup EXIT
+ready=0
+for _ in $(seq 1 60); do kill -0 "$SERVER_PID" 2>/dev/null || { echo "::error::Dashboard server exited."; tail -n 80 "$LOG_FILE"; exit 1; }; if curl --fail --silent --max-time 5 "$BASE_URL/healthz" >/dev/null 2>&1; then ready=1; break; fi; sleep 2; done
+[[ "$ready" == 1 ]] || { echo "::error::Dashboard did not become healthy."; exit 1; }
+data_ready=0
+for _ in $(seq 1 45); do diagnostics="$(curl --fail --silent --max-time 10 "$BASE_URL/api/diagnostics" || true)"; if [[ -n "$diagnostics" ]] && jq -e '.lucan.updated != null and .mine.updated != null' >/dev/null <<<"$diagnostics"; then data_ready=1; break; fi; sleep 2; done
+[[ "$data_ready" == 1 ]] || { echo "::error::Channel data did not initialize."; exit 1; }
+echo "[PRODUCTION $HANDOFF_RUNNER] Channel data ready; starting the existing YouTube live event with the production stream key."
+start_response="$(curl --fail --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/start")"
+echo "$start_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,resolution,targetFPS,encoder,error})}'
+jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"
+grep -F "[HANDOFF OWNERSHIP] ACQUIRED" "$LOG_FILE"
+previous_frames=0
+elapsed=0
+while (( elapsed < FEED_SECONDS )); do
+  interval=300; remaining=$((FEED_SECONDS-elapsed)); (( remaining < interval )) && interval=$remaining
+  sleep "$interval"; elapsed=$((elapsed+interval))
+  status="$(curl --fail --silent --show-error --max-time 20 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/stream/status")"
+  active="$(jq -r '.stream.active' <<<"$status")"; frames="$(jq -r '.stream.frames // 0' <<<"$status")"
+  [[ "$active" == true ]] || { echo "::error::Production FFmpeg stopped unexpectedly."; tail -n 100 "$LOG_FILE"; exit 1; }
+  (( frames > previous_frames )) || { echo "::error::Production FFmpeg frame counter stalled."; tail -n 100 "$LOG_FILE"; exit 1; }
+  previous_frames="$frames"
+  echo "[PRODUCTION $HANDOFF_RUNNER] Healthy at ${elapsed}s; frames=$frames."
+done
+echo "[PRODUCTION $HANDOFF_RUNNER] Feed duration reached; stopping FFmpeg cleanly."
+stop_response="$(curl --fail --silent --show-error --max-time 60 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop")"
+echo "$stop_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,frames,error})}'
+jq -e '.ok == true and .stream.active == false' >/dev/null <<<"$stop_response"
+grep -F "[HANDOFF OWNERSHIP] RELEASED" "$LOG_FILE"

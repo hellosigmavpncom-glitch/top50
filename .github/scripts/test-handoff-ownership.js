@@ -34,5 +34,14 @@ const serverSource = fs.readFileSync(SERVER_FILE, "utf8");
 if (!serverSource.includes('require("./stream-lease")') || !serverSource.includes("streamLease.acquire()") || !serverSource.includes("streamLease.release()")) fail("The production server does not enforce the shared Supabase lease around stream start/stop.");
 const handoffWorkflow = fs.readFileSync(path.join(ROOT, "youtube-handoff-test.yml"), "utf8");
 if (!handoffWorkflow.includes("secrets.SUPABASE_URL") || !handoffWorkflow.includes("secrets.SUPABASE_SERVICE_ROLE_KEY") || !handoffWorkflow.includes("test-supabase-ownership.js")) fail("The handoff workflow is missing Supabase credentials or the real database-backed ownership test.");
+
+const productionWorkflow = fs.readFileSync(path.join(ROOT, "youtube-production-rotation.yml"), "utf8");
+const historyMigration = fs.readFileSync(path.resolve(__dirname, "../../supabase/migrations/20261212010000_dashboard_history.sql"), "utf8");
+const dashboardSource = fs.readFileSync(path.resolve(__dirname, "../../index.html"), "utf8");
+if (!productionWorkflow.includes("run-production-stream.sh") || !productionWorkflow.includes('HANDOFF_FEED_SECONDS: "19800"') || !productionWorkflow.includes("timeout-minutes: 350") || !productionWorkflow.includes("actions: write") || !productionWorkflow.includes("youtube-production-rotation.yml/dispatches")) fail("Production rotation must run a 330-minute feed, stay below the six-hour job limit, and queue its next run.");
+if (!productionWorkflow.includes('group: youtube-actual-dashboard-handoff') || !productionWorkflow.includes("cancel-in-progress: false")) fail("Production rotation must share the existing non-cancelling stream ownership concurrency group.");
+if (!historyMigration.includes("create table if not exists public.dashboard_history") || !historyMigration.includes("enable row level security") || !historyMigration.includes("to service_role")) fail("Dashboard history migration must create a service-role-only persistent history table.");
+if (!serverSource.includes('"/api/history"') || !serverSource.includes("writeDashboardHistory") || !dashboardSource.includes("restoreChartHistory")) fail("Persistent dashboard history must be written by the server and restored by the dashboard.");
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log("[HANDOFF OWNERSHIP TEST] PASS: " + protectedCount + " handoff workflow(s) use the shared concurrency group and production Supabase lease enforcement.");

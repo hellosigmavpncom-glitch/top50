@@ -1,0 +1,64 @@
+name: YouTube Production Stream Rotation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: youtube-actual-dashboard-handoff
+  cancel-in-progress: false
+jobs:
+  production-stream:
+    name: Production YouTube stream - 5h30m rotation
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Check out production dashboard
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install FFmpeg and fonts
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          ffmpeg -hide_banner -version | head -n 1
+          ffmpeg -hide_banner -filters 2>/dev/null | grep -E '(^|[[:space:]])drawtext([[:space:]]|$)'
+          ffmpeg -hide_banner -filters 2>/dev/null | grep -E '(^|[[:space:]])zmq([[:space:]]|$)'
+          ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '(^|[[:space:]])libx264([[:space:]]|$)'
+      - name: Install repository dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Validate production Supabase history storage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_SERVICE_ROLE_KEY"
+          code="$(curl --silent --output /dev/null --write-out '%{http_code}' "$SUPABASE_URL/rest/v1/dashboard_history?select=id&limit=1" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")"
+          test "$code" = "200" || { echo "::error::dashboard_history is unavailable. Apply the committed Supabase migration first."; exit 1; }
+      - name: Publish for 330 minutes and stop cleanly
+        env:
+          YOUTUBE_STREAM_KEY: ${{ secrets.YOUTUBE_STREAM_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          HANDOFF_RUNNER: production
+          HANDOFF_FEED_SECONDS: "19800"
+        run: bash .github/scripts/run-production-stream.sh
+      - name: Queue the next 330-minute rotation
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --request POST \
+            --url "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/dispatches" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data '{"ref":"main"}'
+          echo "[PRODUCTION ROTATION] Next runner queued; the shared concurrency lock prevents overlap."
