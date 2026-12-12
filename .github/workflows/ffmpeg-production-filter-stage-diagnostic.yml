@@ -40,5 +40,6 @@ jobs:
           path: |
             artifacts/ffmpeg-filter-stage-diagnostic.json
             artifacts/odometer-independent-reference.png
+            artifacts/odometer-visual-*.png
           if-no-files-found: warn
           retention-days: 7
