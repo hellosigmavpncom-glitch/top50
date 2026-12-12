@@ -1,0 +1,30 @@
+name: YouTube Production Cancellation Recovery
+on:
+  workflow_run:
+    workflows: ["YouTube Production Stream Rotation"]
+    types: [completed]
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: youtube-production-cancellation-recovery
+  cancel-in-progress: false
+jobs:
+  recover-cancelled-rotation:
+    if: github.event.workflow_run.conclusion == 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out production recovery code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Recover only the cancelled runner lease and queue one successor
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node .github/scripts/production-rotation-supervisor.js

@@ -5,6 +5,7 @@ set -euo pipefail
 echo "::add-mask::${YOUTUBE_HANDOFF_TEST_STREAM_KEY}"
 export YOUTUBE_STREAM_KEY="$YOUTUBE_HANDOFF_TEST_STREAM_KEY"
 export YOUTUBE_PROTOCOL=rtmps
+export FFMPEG_PUBLISHER_MODE=github-actions
 export STREAM_CONTROL_TOKEN="$(openssl rand -hex 32)"
 export PORT=12159
 export FFMPEG_PATH=/usr/bin/ffmpeg

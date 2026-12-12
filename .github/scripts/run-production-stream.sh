@@ -7,6 +7,7 @@ set -euo pipefail
 echo "::add-mask::${YOUTUBE_STREAM_KEY}"
 echo "::add-mask::${SUPABASE_SERVICE_ROLE_KEY}"
 export YOUTUBE_PROTOCOL=rtmps
+export FFMPEG_PUBLISHER_MODE=github-actions
 export STREAM_CONTROL_TOKEN="$(openssl rand -hex 32)"
 export PORT=12159 FFMPEG_PATH=/usr/bin/ffmpeg FFPROBE_PATH=/usr/bin/ffprobe
 export FFMPEG_NATIVE_PRECOMPOSITION=1
