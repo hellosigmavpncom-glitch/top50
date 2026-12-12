@@ -38,6 +38,8 @@ jobs:
         run: node .github/scripts/test-supabase-ownership.js
       - name: Verify shared stream ownership and overlap protection
         run: node .github/scripts/test-handoff-ownership.js
+      - name: Verify 330-minute production rotation and re-queue contract
+        run: node .github/scripts/test-production-rotation.js
       - name: Audit FFmpeg font paths and render preview
         run: node .github/scripts/diagnose-fonts.js artifacts/font-preview.png
       - name: Upload font diagnostic artifacts
