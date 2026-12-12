@@ -17,11 +17,13 @@ print_failure_summary() {
 }
 print_result_summary() {
   if [[ -s "$RESULT_FILE" ]]; then
-    jq -c '.result | {name,completed,passed,visualComparisonStatus,visualComparisonReason,independentReference:{method:.independentReference.method,file:.independentReference.file,bytes:.independentReference.bytes},pixelValidation:{directReference:{pass:.pixelComparisons.directReference.pass,meanAbsoluteChannelError:.pixelComparisons.directReference.meanAbsoluteChannelError,pixelsOver8:.pixelComparisons.directReference.pixelsOver8,pixelCount:.pixelComparisons.directReference.pixelCount},directClipping:{pass:.pixelComparisons.directClipping.pass,comparedFrames:.pixelComparisons.directClipping.comparedFrames,fieldCount:.pixelComparisons.directClipping.fieldCount},scopedMaskedClipping:{pass:.pixelComparisons.scopedMaskedClipping.pass,comparedFrames:.pixelComparisons.scopedMaskedClipping.comparedFrames,fieldCount:.pixelComparisons.scopedMaskedClipping.fieldCount}},comparison,runs:[.runs[]|{variant,status,frames,wallSeconds,ffmpegPercentOfOneCore:(.cpuQuota.ffmpegPercentOfOneCore//.cpuAtFailure.ffmpegCpuPercent),errorPresent:(.error!=null)}]}' "$RESULT_FILE" 2>/dev/null || echo "[FILTER DIAGNOSTIC] Result JSON is unavailable or invalid."
+    jq -c '.result | {name,completed,passed,visualComparisonStatus,visualComparisonReason,animationValidation,independentReference:{method:.independentReference.method,file:.independentReference.file,bytes:.independentReference.bytes},pixelValidation:{directReference:{pass:.pixelComparisons.directReference.pass,meanAbsoluteChannelError:.pixelComparisons.directReference.meanAbsoluteChannelError,pixelsOver8:.pixelComparisons.directReference.pixelsOver8,pixelCount:.pixelComparisons.directReference.pixelCount},directClipping:{pass:.pixelComparisons.directClipping.pass,comparedFrames:.pixelComparisons.directClipping.comparedFrames,fieldCount:.pixelComparisons.directClipping.fieldCount}},comparison,runs:[.runs[]|{variant,status,frames,wallSeconds,ffmpegPercentOfOneCore:(.cpuQuota.ffmpegPercentOfOneCore//.cpuAtFailure.ffmpegCpuPercent),errorPresent:(.error!=null)}]}' "$RESULT_FILE" 2>/dev/null || echo "[FILTER DIAGNOSTIC] Result JSON is unavailable or invalid."
   fi
 }
 echo "[FILTER DIAGNOSTIC] Checking JavaScript and shell syntax before server startup."
 node --check ffmpeg-native/renderer.js
+node --check ffmpeg-native/odometer-zmq.js
+node --check ffmpeg-native/routes.js
 node --check ffmpeg-native/diagnostics.js
 node --check stream.js
 bash -n "$0"
@@ -73,17 +75,17 @@ if [[ "$data_ready" -ne 1 ]]; then
   print_failure_summary
   exit 1
 fi
-echo "[FILTER DIAGNOSTIC] Generating an independent digit-atlas reference; comparing direct drawtext and 30-field clipping during rolling transitions."
-echo "[FILTER DIAGNOSTIC] Diagnostic-only FFmpeg A/B; no YouTube publishing or production graph changes."
+echo "[FILTER DIAGNOSTIC] Generating an independent digit-atlas reference; isolating direct drawtext and checking all 30 fields during rolling transitions."
+echo "[FILTER DIAGNOSTIC] Direct-chain versus no-odometer CPU A/B; no crop/overlay or masked variants, no YouTube publishing, and no production graph changes."
 echo "[FILTER DIAGNOSTIC] Printing CPU, frame, decoded-pixel, and visual-validation results."
-http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?odometerMaskedCompositionExperiment=1" || true)"
+http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?odometerDirectChainExperiment=1" || true)"
 if [[ "$http_code" != "200" ]]; then
   echo "::error::Filter-stage diagnostic returned HTTP $http_code."
   print_result_summary
   print_failure_summary
   exit 1
 fi
-if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-scoped-clipping-comparison" and .result.completed == true and (.result.runs|length)==4' "$RESULT_FILE" >/dev/null; then
+if ! jq -e '.ok == true and .result.name == "ffmpeg-native-direct-drawtext-isolation" and .result.completed == true and .result.passed == true and (.result.runs|length)==2' "$RESULT_FILE" >/dev/null; then
   echo "::error::The detailed production filter-stage diagnostic did not pass."
   print_result_summary
   print_failure_summary
