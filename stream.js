@@ -52,7 +52,7 @@ async function runRawFlvTest(_renderer,getData,options={}){
   try{
    if(state.active||state.starting||startPromise||stopPromise)throw Error("Stop the live stream before running the FFmpeg-native local FLV test");
    if(typeof getData!=="function")throw Error("Dashboard data callback is required");
-   fs.mkdirSync(dir,{recursive:true});playlist=loadMusicPlaylist();
+   fs.mkdirSync(dir,{recursive:true});if(String(options.odometerInspection||"")!=="1")playlist=loadMusicPlaylist();
    session=nativeRenderer.createLiveSession({getData:async()=>nativeDashboardData(await getData()),getAvatars:async data=>{const [lucan,mine]=await Promise.all([nativeCacheAvatar(data.profileAvatarUrl,"lucan"),nativeCacheAvatar(data.mineAvatarUrl,"mine")]);return{lucan:lucan||"",mine:mine||""};}});
    const ready=await session.start(),liveSessionBackground=session.getBackground();
    if(!ready?.active||!liveSessionBackground)throw Error("FFmpeg-native live session did not initialize a complete dashboard");
