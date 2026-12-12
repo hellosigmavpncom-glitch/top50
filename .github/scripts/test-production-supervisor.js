@@ -9,9 +9,15 @@ async function main(){
  let calls=0;
  const ignored=await runSupervisor({env:{WORKFLOW_CONCLUSION:"failure"},fetchImpl:async()=>{calls++;throw Error("must not call");},sleepImpl:async()=>{}});
  assert.equal(ignored.action,"ignored");assert.equal(calls,0);
- const skipped=await runSupervisor({env:{WORKFLOW_CONCLUSION:"cancelled",WORKFLOW_RUN_ID:"123",GITHUB_REPOSITORY:"owner/repo",GITHUB_TOKEN:"token",SUPABASE_URL:"https://example.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"x".repeat(30)},sleepImpl:async()=>{},fetchImpl:async()=>({ok:true,json:async()=>({workflow_runs:[{id:456,status:"in_progress"}]})})});
- assert.equal(skipped.action,"skipped");
  let dispatches=0,recoveries=0,reads=0;
+ const skipped=await runSupervisor({env:{WORKFLOW_CONCLUSION:"cancelled",WORKFLOW_RUN_ID:"123",GITHUB_REPOSITORY:"owner/repo",GITHUB_TOKEN:"token",SUPABASE_URL:"https://example.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"x".repeat(30)},sleepImpl:async()=>{},fetchImpl:async(url,options={})=>{
+  if(url.endsWith("/dispatches")){dispatches++;return{ok:true};}
+  if(url.includes("/actions/workflows/")){reads++;return{ok:true,json:async()=>({workflow_runs:[{id:456,status:"in_progress"}]})};}
+  if(url.includes("/rpc/")){recoveries++;return{ok:true,json:async()=>({recovered:false,reason:"lease is owned by active run"})};}
+  throw Error("unexpected URL "+url);
+ }});
+ assert.equal(skipped.action,"skipped");assert.equal(dispatches,0);assert.equal(recoveries,1);assert.equal(reads,1);
+ dispatches=0;recoveries=0;reads=0;
  const done=await runSupervisor({env:{WORKFLOW_CONCLUSION:"cancelled",WORKFLOW_RUN_ID:"123",GITHUB_REPOSITORY:"owner/repo",GITHUB_TOKEN:"token",SUPABASE_URL:"https://example.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"x".repeat(30)},sleepImpl:async()=>{},fetchImpl:async(url,options={})=>{
   if(url.endsWith("/dispatches")){dispatches++;return{ok:true};}
   if(url.includes("/actions/workflows/")){reads++;return{ok:true,json:async()=>({workflow_runs:[]})};}
