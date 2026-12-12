@@ -58,7 +58,7 @@ if [[ "$data_ready" -ne 1 ]]; then
   tail -n 160 "$LOG_FILE" || true
   exit 1
 fi
-echo "[FILTER DIAGNOSTIC] Comparing current branches, direct drawtext, and individually scoped per-field clipping with real rolling updates."
+echo "[FILTER DIAGNOSTIC] Generating an independent digit-atlas reference; comparing direct drawtext and 30-field clipping during rolling transitions."
 echo "[FILTER DIAGNOSTIC] Diagnostic-only FFmpeg A/B; no YouTube publishing or production graph changes."
 echo "[FILTER DIAGNOSTIC] Printing CPU, frame, decoded-pixel, and visual-validation results."
 http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?odometerMaskedCompositionExperiment=1" || true)"
@@ -68,11 +68,11 @@ if [[ "$http_code" != "200" ]]; then
   tail -n 200 "$LOG_FILE" || true
   exit 1
 fi
-if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-scoped-clipping-comparison" and .result.completed == true and (.result.runs|length)==3' "$RESULT_FILE" >/dev/null; then
+if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-scoped-clipping-comparison" and .result.completed == true and (.result.runs|length)==4' "$RESULT_FILE" >/dev/null; then
   echo "::error::The detailed production filter-stage diagnostic did not pass."
   jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"
   tail -n 200 "$LOG_FILE" || true
   exit 1
 fi
-jq -c '.result | {name,completed,passed,visualComparisonStatus,visualComparisonReason,pixelComparisons,renderer,resolution,probeSeconds,controls,comparison,runs}' "$RESULT_FILE"
+jq -c '.result | {name,completed,passed,visualComparisonStatus,visualComparisonReason,independentReference,pixelComparisons,renderer,resolution,probeSeconds,controls,comparison,runs}' "$RESULT_FILE"
 echo "[FILTER DIAGNOSTIC] Experiment completed. Review both CPU results and output validation before any production change."
