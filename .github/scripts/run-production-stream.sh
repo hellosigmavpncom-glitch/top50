@@ -26,7 +26,35 @@ data_ready=0
 for _ in $(seq 1 45); do diagnostics="$(curl --fail --silent --max-time 10 "$BASE_URL/api/diagnostics" || true)"; if [[ -n "$diagnostics" ]] && jq -e '.lucan.updated != null and .mine.updated != null' >/dev/null <<<"$diagnostics"; then data_ready=1; break; fi; sleep 2; done
 [[ "$data_ready" == 1 ]] || { echo "::error::Channel data did not initialize."; exit 1; }
 echo "[PRODUCTION $HANDOFF_RUNNER] Channel data ready; starting the existing YouTube live event with the production stream key."
-start_response="$(curl --fail --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/start")"
+START_RESPONSE_FILE="$RUNNER_TEMP/dashboard-production-$HANDOFF_RUNNER-start-response.json"
+set +e
+start_http_status="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/start" -o "$START_RESPONSE_FILE" -w '%{http_code}')"
+start_curl_status=$?
+set -e
+start_response="$(cat "$START_RESPONSE_FILE" 2>/dev/null || true)"
+if (( start_curl_status != 0 )) || [[ ! "$start_http_status" =~ ^2[0-9][0-9]$ ]]; then
+  echo "::error::Production stream start failed; curl_exit=$start_curl_status http_status=${start_http_status:-000}."
+  if [[ -n "$start_response" ]]; then
+    echo "[PRODUCTION $HANDOFF_RUNNER] Start API response:"
+    if jq -e . >/dev/null 2>&1 <<<"$start_response"; then
+      jq -c '{ok,error,stream:(.stream|if type == "object" then {active,starting,currentStage,resolution,targetFPS,encoder,error} else . end)}' <<<"$start_response" 2>/dev/null || head -c 2000 "$START_RESPONSE_FILE"
+      echo
+    else
+      head -c 2000 "$START_RESPONSE_FILE"
+      echo
+    fi
+  else
+    echo "[PRODUCTION $HANDOFF_RUNNER] Start API returned an empty response body."
+  fi
+  echo "[PRODUCTION $HANDOFF_RUNNER] Dashboard ownership/start diagnostics:"
+  if ! grep -E '\[HANDOFF OWNERSHIP\]|\[STREAM START\]|\[STREAM CONTROL\]' "$LOG_FILE"; then
+    echo "[PRODUCTION $HANDOFF_RUNNER] No ownership/start log entries were written by the dashboard server."
+  fi
+  echo "[PRODUCTION $HANDOFF_RUNNER] Last 80 dashboard server log lines:"
+  tail -n 80 "$LOG_FILE" || true
+  exit 1
+fi
+rm -f "$START_RESPONSE_FILE"
 echo "$start_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,resolution,targetFPS,encoder,error})}'
 jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"
 grep -F "[HANDOFF OWNERSHIP] ACQUIRED" "$LOG_FILE"
