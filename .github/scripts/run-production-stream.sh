@@ -28,7 +28,7 @@ for _ in $(seq 1 45); do diagnostics="$(curl --fail --silent --max-time 10 "$BAS
 echo "[PRODUCTION $HANDOFF_RUNNER] Channel data ready; checking the verified cancelled-run lease before stream startup."
 RECOVERY_RESPONSE_FILE="$RUNNER_TEMP/dashboard-production-$HANDOFF_RUNNER-lease-recovery.json"
 set +e
-recovery_http_status="$(curl --silent --show-error --max-time 20 --request POST "$SUPABASE_URL/rest/v1/rpc/recover_stream_lease" --header "apikey: $SUPABASE_SERVICE_ROLE_KEY" --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" --header "Content-Type: application/json" --data '{"p_expected_owner_id":"production:3491:886433e1-3016-4a42-9206-b1e68b4b8154","p_expected_generation":27}' -o "$RECOVERY_RESPONSE_FILE" -w '%{http_code}')"
+recovery_http_status="$(curl --silent --show-error --max-time 20 --request POST "$SUPABASE_URL/rest/v1/rpc/recover_stream_lease" --header "apikey: $SUPABASE_SERVICE_ROLE_KEY" --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" --header "Content-Type: application/json" --data '{"p_expected_owner_id":"production:3551:bf6d09fd-a63b-4fb0-86f6-a8134c719eab","p_expected_generation":28}' -o "$RECOVERY_RESPONSE_FILE" -w '%{http_code}')"
 recovery_curl_status=$?
 set -e
 recovery_response="$(cat "$RECOVERY_RESPONSE_FILE" 2>/dev/null || true)"
@@ -36,13 +36,13 @@ if (( recovery_curl_status != 0 )) || [[ ! "$recovery_http_status" =~ ^2[0-9][0-
   echo "::error::Verified stale-lease recovery did not complete; curl_exit=$recovery_curl_status http_status=${recovery_http_status:-000}."
   if [[ -n "$recovery_response" ]]; then jq -c . <<<"$recovery_response" 2>/dev/null || head -c 2000 "$RECOVERY_RESPONSE_FILE"; else echo "[PRODUCTION $HANDOFF_RUNNER] Recovery RPC returned an empty response."; fi
   echo
-  echo "::error::Apply supabase/migrations/20261212020000_recover_cancelled_production_lease.sql in Supabase SQL Editor, then retry. No active or different owner was cleared."
+  echo "::error::Apply supabase/migrations/20261212030000_recover_cancelled_production_lease_generation_28.sql in Supabase SQL Editor, then retry. No active or different owner was cleared."
   exit 1
 fi
 if jq -e '.already_clear == true' >/dev/null 2>&1 <<<"$recovery_response"; then
   echo "[HANDOFF OWNERSHIP] RECOVERY_NOT_NEEDED verified stale owner is already clear."
 else
-  echo "[HANDOFF OWNERSHIP] RECOVERED verified cancelled owner production:3491:886433e1-3016-4a42-9206-b1e68b4b8154 generation=27."
+  echo "[HANDOFF OWNERSHIP] RECOVERED verified cancelled owner production:3551:bf6d09fd-a63b-4fb0-86f6-a8134c719eab generation=28."
 fi
 rm -f "$RECOVERY_RESPONSE_FILE"
 echo "[PRODUCTION $HANDOFF_RUNNER] Starting the existing YouTube live event; repository music is preserved."

@@ -5,11 +5,12 @@ const root=path.resolve(__dirname,"..");
 const workflowFile=path.join(root,"workflows","youtube-production-rotation.yml");
 const handoffFile=path.join(root,"workflows","youtube-handoff-test.yml");
 const runnerFile=path.join(__dirname,"run-production-stream.sh");
+const recoveryMigrationFile=path.resolve(__dirname,"../../supabase/migrations/20261212030000_recover_cancelled_production_lease_generation_28.sql");
 function read(file){if(!fs.existsSync(file))throw Error("Missing required file: "+path.relative(process.cwd(),file));return fs.readFileSync(file,"utf8");}
 function assert(ok,message){if(!ok)throw Error(message);}
 function section(source,start,end){const a=source.indexOf(start);assert(a>=0,"Missing section: "+start);const b=source.indexOf(end,a+start.length);assert(b>=0,"Missing section boundary: "+end);return source.slice(a,b);}
 function main(){
- const workflow=read(workflowFile),runner=read(runnerFile),handoff=read(handoffFile);
+ const workflow=read(workflowFile),runner=read(runnerFile),handoff=read(handoffFile),recoveryMigration=read(recoveryMigrationFile);
  assert(/on:\s*\n\s+workflow_dispatch:\s*(?:\n|$)/.test(workflow),"Production rotation must remain manually dispatchable.");
  assert(!/^\s{2}schedule:/m.test(workflow),"Production rotation must not gain an independent cron schedule; it self-queues after each successful session.");
  assert(workflow.includes('HANDOFF_FEED_SECONDS: "19800"'),"Production feed must be exactly 19,800 seconds (330 minutes).");
@@ -19,6 +20,10 @@ function main(){
  assert(workflow.includes("group: youtube-actual-dashboard-handoff")&&workflow.includes("cancel-in-progress: false"),"Production rotation must share the non-cancelling stream concurrency lock.");
  assert(!/HANDOFF_FEED_SECONDS:\s*["']?30["']?/.test(workflow),"The production workflow must never use the 30-second handoff-test duration.");
  assert(runner.includes('FEED_SECONDS="${HANDOFF_FEED_SECONDS:-19800}"'),"Production runner default must also be 19,800 seconds.");
+ const recoveredOwner="production:3551:bf6d09fd-a63b-4fb0-86f6-a8134c719eab";
+ assert(runner.includes(recoveredOwner)&&runner.includes('"p_expected_generation":28')&&runner.includes("generation=28."),"Production runner must request recovery for the exact verified cancelled owner and generation 28.");
+ assert(recoveryMigration.includes(recoveredOwner)&&recoveryMigration.includes("p_expected_generation is distinct from 28")&&recoveryMigration.includes("v_lease.generation is distinct from p_expected_generation")&&recoveryMigration.includes("v_lease.lease_expires_at >= v_now"),"Generation-28 recovery migration must enforce the exact owner, generation, and expired-lease checks.");
+ assert(runner.includes("20261212030000_recover_cancelled_production_lease_generation_28.sql"),"Recovery failure instructions must point to the generation-28 migration.");
  assert(runner.includes("while (( elapsed < FEED_SECONDS ))"),"Production runner must hold the feed for the configured full duration.");
  assert(runner.includes("interval=300")&&runner.includes('[[ "$active" == true ]]')&&runner.includes("frames > previous_frames"),"Production runner must check stream activity and advancing frames during the session.");
  assert(runner.includes('curl --fail --silent --show-error --max-time 60')&&runner.includes("/api/stream/stop")&&runner.includes("stream.active == false"),"Production runner must explicitly stop FFmpeg and verify it is inactive.");
