@@ -1,6 +1,6 @@
 "use strict";
 const crypto=require("node:crypto");
-const base=String(process.env.SUPABASE_URL||"").replace(/\\/$/,"");
+const base=String(process.env.SUPABASE_URL||"").replace(/\/$/,"");
 const key=String(process.env.SUPABASE_SERVICE_ROLE_KEY||"");
 if(!/^https:\/\/[a-z0-9.-]+$/i.test(base)||key.length<20){console.error("[SUPABASE LEASE TEST] FAIL: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");process.exit(1);}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
