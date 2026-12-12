@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ROOT = path.resolve(__dirname, "..", "workflows");
 const LOCK_GROUP = "youtube-actual-dashboard-handoff";
+const SERVER_FILE = path.resolve(__dirname, "../../server.js");
 function fail(message) { console.error("[HANDOFF OWNERSHIP TEST] FAIL: " + message); process.exitCode = 1; }
 function workflowFiles(dir) {
   if (!fs.existsSync(dir)) throw new Error("Workflow directory not found: " + dir);
@@ -29,5 +30,9 @@ for (const file of files) {
   if (group && group[1] === LOCK_GROUP && cancel && cancel[1] === "false") console.log("[HANDOFF OWNERSHIP TEST] PASS: " + relative + " shares the single-owner concurrency lock.");
 }
 if (protectedCount === 0) fail("No workflow references the handoff runner; ownership coverage was not verified.");
+const serverSource = fs.readFileSync(SERVER_FILE, "utf8");
+if (!serverSource.includes('require("./stream-lease")') || !serverSource.includes("streamLease.acquire()") || !serverSource.includes("streamLease.release()")) fail("The production server does not enforce the shared Supabase lease around stream start/stop.");
+const handoffWorkflow = fs.readFileSync(path.join(ROOT, "youtube-handoff-test.yml"), "utf8");
+if (!handoffWorkflow.includes("secrets.SUPABASE_URL") || !handoffWorkflow.includes("secrets.SUPABASE_SERVICE_ROLE_KEY") || !handoffWorkflow.includes("test-supabase-ownership.js")) fail("The handoff workflow is missing Supabase credentials or the real database-backed ownership test.");
 if (process.exitCode) process.exit(process.exitCode);
-console.log("[HANDOFF OWNERSHIP TEST] PASS: " + protectedCount + " handoff workflow(s) are protected by the shared concurrency group.");
+console.log("[HANDOFF OWNERSHIP TEST] PASS: " + protectedCount + " handoff workflow(s) use the shared concurrency group and production Supabase lease enforcement.");

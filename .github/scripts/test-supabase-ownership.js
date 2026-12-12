@@ -1,0 +1,23 @@
+"use strict";
+const crypto=require("node:crypto");
+const base=String(process.env.SUPABASE_URL||"").replace(/\\/$/,"");
+const key=String(process.env.SUPABASE_SERVICE_ROLE_KEY||"");
+if(!/^https:\/\/[a-z0-9.-]+$/i.test(base)||key.length<20){console.error("[SUPABASE LEASE TEST] FAIL: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");process.exit(1);}
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function rpc(name,args){const response=await fetch(base+"/rest/v1/rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json","apikey":key,"Authorization":"Bearer "+key,"Accept":"application/json"},body:JSON.stringify(args),signal:AbortSignal.timeout(10000)});const raw=await response.text();let value;try{value=JSON.parse(raw);}catch{throw Error("RPC "+name+" returned non-JSON HTTP "+response.status+": "+raw.slice(0,500));}if(!response.ok)throw Error("RPC "+name+" failed HTTP "+response.status+": "+raw.slice(0,500));return Array.isArray(value)?value[0]:value;}
+const id=prefix=>prefix+"-"+crypto.randomUUID();
+async function main(){let aId=id("db-test-runner-a"),bId=id("db-test-runner-b"),cId=id("db-test-runner-c"),dId=id("db-test-race-d"),eId=id("db-test-race-e"),aGen=null,bGen=null,cGen=null,raceOwners=[];try{
+ const a=await rpc("acquire_stream_lease",{p_owner_id:aId,p_ttl_seconds:15});if(a.acquired!==true)throw Error("Runner A could not acquire an empty lease: "+JSON.stringify(a));aGen=Number(a.generation);console.log("[SUPABASE LEASE TEST] PASS: Runner A acquired generation "+aGen);
+ const bDenied=await rpc("acquire_stream_lease",{p_owner_id:bId,p_ttl_seconds:15});if(bDenied.acquired!==false)throw Error("Runner B acquired an active Runner A lease");console.log("[SUPABASE LEASE TEST] PASS: Runner B was rejected while A owned the lease");
+ console.log("[SUPABASE LEASE TEST] Waiting 16 seconds to verify expiry cannot transfer ownership.");await wait(16000);
+ const afterExpiry=await rpc("acquire_stream_lease",{p_owner_id:bId,p_ttl_seconds:15});if(afterExpiry.acquired!==false)throw Error("An expired lease was silently transferred; apply the stream-lease hardening migration.");console.log("[SUPABASE LEASE TEST] PASS: Expiry did not transfer ownership");
+ const releaseA=await rpc("release_stream_lease",{p_owner_id:aId,p_generation:aGen});if(releaseA.released!==true)throw Error("Runner A could not release its own lease: "+JSON.stringify(releaseA));console.log("[SUPABASE LEASE TEST] PASS: Runner A released its matching lease");
+ const c=await rpc("acquire_stream_lease",{p_owner_id:cId,p_ttl_seconds:30});if(c.acquired!==true)throw Error("Runner C could not acquire after A released: "+JSON.stringify(c));cGen=Number(c.generation);
+ const oldRelease=await rpc("release_stream_lease",{p_owner_id:aId,p_generation:aGen});if(oldRelease.released!==false)throw Error("Old Runner A released Runner C's newer lease");console.log("[SUPABASE LEASE TEST] PASS: Old owner could not release a newer generation");
+ const renewed=await rpc("renew_stream_lease",{p_owner_id:cId,p_generation:cGen,p_ttl_seconds:30});if(renewed.renewed!==true)throw Error("Current owner could not renew: "+JSON.stringify(renewed));console.log("[SUPABASE LEASE TEST] PASS: Current owner renewed its lease");
+ const releaseC=await rpc("release_stream_lease",{p_owner_id:cId,p_generation:cGen});if(releaseC.released!==true)throw Error("Current owner could not release its lease");
+ const race=await Promise.all([rpc("acquire_stream_lease",{p_owner_id:dId,p_ttl_seconds:30}),rpc("acquire_stream_lease",{p_owner_id:eId,p_ttl_seconds:30})]);const winners=race.map((x,i)=>x.acquired===true?{id:i===0?dId:eId,generation:Number(x.generation)}:null).filter(Boolean);if(winners.length!==1)throw Error("Concurrent acquisition did not produce exactly one winner: "+JSON.stringify(race));raceOwners=winners;console.log("[SUPABASE LEASE TEST] PASS: Concurrent acquisition produced exactly one owner");
+ const winner=winners[0],raceRelease=await rpc("release_stream_lease",{p_owner_id:winner.id,p_generation:winner.generation});if(raceRelease.released!==true)throw Error("Concurrent winner could not release its lease");
+ console.log("[SUPABASE LEASE TEST] ALL DATABASE-BACKED OWNERSHIP TESTS PASSED");
+ }finally{if(aGen!==null)try{await rpc("release_stream_lease",{p_owner_id:aId,p_generation:aGen});}catch{}if(cGen!==null)try{await rpc("release_stream_lease",{p_owner_id:cId,p_generation:cGen});}catch{}for(const x of raceOwners)try{await rpc("release_stream_lease",{p_owner_id:x.id,p_generation:x.generation});}catch{}}}
+main().catch(error=>{console.error("[SUPABASE LEASE TEST] FAIL:",error.stack||error.message);process.exitCode=1;});
