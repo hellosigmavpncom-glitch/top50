@@ -222,7 +222,9 @@ function ensureOdometerAtlas(){
  if(result.error||result.status!==0||!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg odometer digit atlas generation failed: "+(result.stderr||result.error?.message||"empty atlas").slice(-1200));
  stageMemory("odometer-atlas-ready",{fileBytes:fs.statSync(out).size,cellHeight:cellH,digitCropHeight:87});return out;
 }
-function prepareOdometerMotion(){}\nfunction getOdometerMotion(){return null;}\nfunction composeOdometers(base,largeValue){
+function prepareOdometerMotion(){}
+function getOdometerMotion(){return null;}
+function composeOdometers(base,largeValue){
  stageMemory("odometer-composition-enter");
  const atlas=ensureOdometerAtlas(),items=[];
  prepareOdometerMotion("lucanSubscribers",largeValue??sample.lucanSubscribers);
