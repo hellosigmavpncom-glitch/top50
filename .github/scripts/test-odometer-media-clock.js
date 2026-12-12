@@ -17,7 +17,6 @@ function main(){
  assert(/getMediaTime\s*:\s*estimatedFfmpegMediaTime/.test(sessionOptions),"Production createLiveSession() MUST pass getMediaTime: estimatedFfmpegMediaTime; otherwise digit transitions use mediaTime=0 and appear frozen/flickery.");
  const refresh=renderer.match(/const digitUpdates=await applyOdometerUpdates\([\s\S]{0,500}?\);/);
  assert(refresh,"Renderer refresh must send live odometer transitions through applyOdometerUpdates().");
- assert(/typeof options\.getMediaTime\(\)===/.test(""),"");
  assert(refresh[0].includes('typeof options.getMediaTime==="function"?options.getMediaTime():0'),"Renderer must use the injected live media clock when calculating every odometer transition.");
  console.log("[ODOMETER MEDIA CLOCK TEST] PASS: FFmpeg playback clock is estimated from progress updates.");
  console.log("[ODOMETER MEDIA CLOCK TEST] PASS: production stream injects estimatedFfmpegMediaTime into createLiveSession().");
