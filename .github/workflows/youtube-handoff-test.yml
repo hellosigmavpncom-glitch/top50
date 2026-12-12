@@ -57,6 +57,16 @@ jobs:
           HANDOFF_RUNNER: A
           HANDOFF_FEED_SECONDS: "30"
         run: bash .github/scripts/run-dashboard-handoff.sh
+      - name: Upload Runner A dashboard server log and start response
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-server-log-runner-a
+          path: |
+            ${{ runner.temp }}/dashboard-handoff-A.log
+            ${{ runner.temp }}/dashboard-handoff-A-start-response.json
+          if-no-files-found: warn
+          retention-days: 7
   runner-b:
     name: Runner B - reconnect for another 30 seconds
     needs: runner-a
@@ -98,3 +108,13 @@ jobs:
           HANDOFF_RUNNER: B
           HANDOFF_FEED_SECONDS: "30"
         run: bash .github/scripts/run-dashboard-handoff.sh
+      - name: Upload Runner B dashboard server log and start response
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-server-log-runner-b
+          path: |
+            ${{ runner.temp }}/dashboard-handoff-B.log
+            ${{ runner.temp }}/dashboard-handoff-B-start-response.json
+          if-no-files-found: warn
+          retention-days: 7
