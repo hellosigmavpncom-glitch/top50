@@ -37,6 +37,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ffmpeg-production-filter-stage-diagnostic
-          path: artifacts/ffmpeg-filter-stage-diagnostic.json
+          path: |
+            artifacts/ffmpeg-filter-stage-diagnostic.json
+            artifacts/odometer-independent-reference.png
           if-no-files-found: warn
           retention-days: 7
