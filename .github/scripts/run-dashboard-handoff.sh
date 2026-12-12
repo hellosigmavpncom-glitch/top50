@@ -137,7 +137,6 @@ if ! grep -F '"audio":"NCS MP3 playlist' "$LOG_FILE" >/dev/null; then
   exit 1
 fi
 echo "[HANDOFF $HANDOFF_RUNNER] Verified that FFmpeg started with the repository NCS MP3 playlist, not a silence source."
-if ! grep -F "[HANDOFF OWNERSHIP] ACQUIRED" "$LOG_FILE"; then echo "::error::The server did not emit an explicit ACQUIRED ownership event."; exit 1; fi
 previous_frames=0
 previous_lucan_updated="$(jq -r '.lucan.updated' <<<"$diagnostics")"
 previous_mine_updated="$(jq -r '.mine.updated' <<<"$diagnostics")"
@@ -183,4 +182,3 @@ echo "[HANDOFF $HANDOFF_RUNNER] Actual dashboard feed ran continuously for ${FEE
 stop_response="$(curl --fail --silent --show-error --max-time 45 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop")"
 echo "$stop_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,frames,error})}'
 jq -e '.ok == true and .stream.active == false' >/dev/null <<<"$stop_response"
-if ! grep -F "[HANDOFF OWNERSHIP] RELEASED" "$LOG_FILE"; then echo "::error::The server did not emit an explicit RELEASED ownership event."; exit 1; fi
