@@ -62,18 +62,18 @@ fi
 echo "[FILTER DIAGNOSTIC] Running isolated production filter-stage measurements (10-second full-graph capture)."
 echo "[FILTER DIAGNOSTIC] The diagnostic uses FFmpeg bench markers in separate processes; live-stream startup and YouTube publishing are not invoked."
 echo "[FILTER DIAGNOSTIC] Server output is streamed live below. Each FFmpeg probe reports its stage, elapsed time, and 5-second heartbeat."
-http_code="$(curl --silent --show-error --max-time 1200 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?detail=1&seconds=10" || true)"
+http_code="$(curl --silent --show-error --max-time 300 --user "actions:$STREAM_CONTROL_TOKEN" -o "$RESULT_FILE" -w '%{http_code}' "$BASE_URL/api/stream/raw-flv-test?fullGraphIsolation=1&seconds=5" || true)"
 if [[ "$http_code" != "200" ]]; then
   echo "::error::Filter-stage diagnostic returned HTTP $http_code."
   if [[ -s "$RESULT_FILE" ]]; then jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"; fi
   tail -n 200 "$LOG_FILE" || true
   exit 1
 fi
-if ! jq -e '.ok == true and .result.passed == true and .result.rtmps == "DISABLED" and ([.result.stageTiming.staticWhiteOverlayOnly.status,.result.stageTiming.animatedForegroundOnly.status,.result.stageTiming.foregroundWithoutFastLayers.status,.result.stageTiming.ribbonsOnly.status,.result.stageTiming.staticDashboardOverlayOnly.status,.result.stageTiming.ribbonsPlusRemainingForeground.status,.result.stageTiming.ribbonsPlusStaticOverlay.status,.result.stageTiming.ribbonsStaticPlusRemainingForeground.status,.result.stageTiming.ribbonsStaticPlusFullForeground.status,.result.stageTiming.mainSubscriberPanelOnly.status,.result.stageTiming.gainChartOnly.status,.result.stageTiming.combinedFullGraph.status,.result.stageTiming.combinedPrecompositedFullGraph.status] | all(. == "measured"))' "$RESULT_FILE" >/dev/null; then
+if ! jq -e '.ok == true and .result.passed == true and .result.rtmps == "DISABLED" and (.result.runs|length)==3 and ([.result.runs[].variant] | index("fullGraphWithoutOdometers") != null and index("fullGraphWithOdometers") != null and index("fullGraphWithoutControl") != null)' "$RESULT_FILE" >/dev/null; then
   echo "::error::The detailed production filter-stage diagnostic did not pass."
   jq -c . "$RESULT_FILE" || cat "$RESULT_FILE"
   tail -n 200 "$LOG_FILE" || true
   exit 1
 fi
-jq -c '.result | {name,passed,renderer,liveSessionRendererMode,frames,captureFPS,wallSeconds,totalMeasurementWallSeconds,filterGraph,stageTiming}' "$RESULT_FILE"
+jq -c '.result | {name,passed,renderer,resolution,probeSeconds,background,productionGraphSha1,outputSettings,comparison,runs,interpretation}' "$RESULT_FILE"
 echo "[FILTER DIAGNOSTIC] Passed. Full machine-readable results saved to $RESULT_FILE."
