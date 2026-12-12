@@ -94,9 +94,37 @@ if [[ "$data_ready" -ne 1 ]]; then
 fi
 echo "[HANDOFF $HANDOFF_RUNNER] Benchmark steps are excluded from live-stream startup."
 echo "[HANDOFF $HANDOFF_RUNNER] Starting the real FFmpeg dashboard on the private YouTube test event."
-start_response="$(curl --fail --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/start")"
+START_RESPONSE_FILE="$RUNNER_TEMP/dashboard-handoff-$HANDOFF_RUNNER-start-response.json"
+if http_status="$(curl --silent --show-error --max-time 240 --user "actions:$STREAM_CONTROL_TOKEN" --output "$START_RESPONSE_FILE" --write-out '%{http_code}' -X POST "$BASE_URL/api/stream/start")"; then
+  curl_exit=0
+else
+  curl_exit=$?
+fi
+start_response="$(cat "$START_RESPONSE_FILE" 2>/dev/null || true)"
+echo "[HANDOFF $HANDOFF_RUNNER] Stream-start HTTP status: ${http_status:-unavailable}; curl exit: $curl_exit"
+if [[ -n "$start_response" ]]; then
+  echo "[HANDOFF $HANDOFF_RUNNER] Stream-start response body:"
+  printf '%s\\n' "$start_response"
+else
+  echo "[HANDOFF $HANDOFF_RUNNER] Stream-start response body was empty."
+fi
+if (( curl_exit != 0 )) || [[ ! "${http_status:-}" =~ ^2[0-9][0-9]$ ]]; then
+  echo "::error::Dashboard stream-start request failed (HTTP ${http_status:-unavailable}, curl exit $curl_exit). Server log follows."
+  if [[ -s "$LOG_FILE" ]]; then
+    echo "[HANDOFF $HANDOFF_RUNNER] Last 200 lines of $LOG_FILE:"
+    tail -n 200 "$LOG_FILE"
+  else
+    echo "::error::Dashboard server log is missing or empty: $LOG_FILE"
+  fi
+  exit 1
+fi
+if ! jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"; then
+  echo "::error::Dashboard returned HTTP success but did not confirm an active stream. Server log follows."
+  printf '%s\\n' "$start_response"
+  if [[ -s "$LOG_FILE" ]]; then tail -n 200 "$LOG_FILE"; else echo "::error::Dashboard server log is missing or empty: $LOG_FILE"; fi
+  exit 1
+fi
 echo "$start_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,resolution,targetFPS,encoder,error})}'
-jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"
 if ! grep -F '"stage":"music-playlist-loaded"' "$LOG_FILE" >/dev/null; then
   echo "::error::The server did not confirm loading the repository music playlist."
   tail -n 100 "$LOG_FILE"
