@@ -15,6 +15,12 @@ print_failure_summary() {
   echo "[FILTER DIAGNOSTIC] Relevant failure lines (truncated):"
   grep -E '\[RAWFLVTEST\]|\[FFMPEG_RENDERER_COMMAND_FAILED\]|\[FFMPEG_STARTUP_DIAGNOSTICS\]|ReferenceError:|SyntaxError:|Error:|::error::' "$LOG_FILE" 2>/dev/null | tail -n 12 | cut -c1-700 || true
 }
+echo "[FILTER DIAGNOSTIC] Checking JavaScript and shell syntax before server startup."
+node --check ffmpeg-native/renderer.js
+node --check ffmpeg-native/diagnostics.js
+node --check stream.js
+bash -n "$0"
+echo "[FILTER DIAGNOSTIC] Syntax checks passed."
 echo "[FILTER DIAGNOSTIC] Starting the actual dashboard server; no YouTube stream will be started."
 node server.js >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
