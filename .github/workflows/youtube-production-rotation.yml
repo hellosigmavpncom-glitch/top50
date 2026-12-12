@@ -31,6 +31,8 @@ jobs:
           ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '(^|[[:space:]])libx264([[:space:]]|$)'
       - name: Install repository dependencies
         run: npm ci --no-audit --no-fund
+      - name: Verify live odometer animation clock wiring
+        run: node .github/scripts/test-odometer-media-clock.js
       - name: Validate production Supabase history storage
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
