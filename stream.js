@@ -13,7 +13,7 @@ function nativeMediaArgs(output,playlistFile,background,filter,seconds,staticOve
  if(!playlistFile||!fs.existsSync(playlistFile))throw Error("Music playlist file is missing");
  if(!background||!fs.existsSync(background))throw Error("FFmpeg-native live-session background is missing");
  if(!staticOverlay||!fs.existsSync(staticOverlay))throw Error("FFmpeg-native static dashboard overlay is missing");
- const args=["-hide_banner","-loglevel","info","-nostats","-benchmark","-re","-loop","1","-framerate",String(FPS),"-i",background,"-loop","1","-framerate",String(FPS),"-i",staticOverlay,"-thread_queue_size","64","-stream_loop","-1","-re","-f","concat","-safe","0","-i",playlistFile];
+ const args=["-hide_banner","-loglevel","info","-nostats","-benchmark","-filter_complex_threads","1","-re","-loop","1","-framerate",String(FPS),"-i",background,"-loop","1","-framerate",String(FPS),"-i",staticOverlay,"-thread_queue_size","64","-stream_loop","-1","-re","-f","concat","-safe","0","-i",playlistFile];
  const graphScript=writeFilterScript(filter);args.push(graphScript.option,graphScript.file,"-map","[v]","-map","2:a:0","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-g",String(FPS*2),"-keyint_min",String(FPS*2),"-sc_threshold","0","-b:v","1500k","-maxrate","1500k","-bufsize","3000k","-threads","1","-filter_threads","1","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-progress","pipe:3","-stats_period","0.5","-shortest","-flvflags","no_duration_filesize","-f","flv");
  if(Number.isFinite(Number(seconds))&&Number(seconds)>0)args.push("-t",String(Number(seconds)));
  args.push("-y",output);return args;
@@ -22,7 +22,7 @@ function nativePrecompositedMediaArgs(output,playlistFile,background,filter,seco
  if(!background||!fs.existsSync(background))throw Error("Precomposited FFmpeg-native background is missing");
  const useLavfiTestAudio=process.env.HANDOFF_TEST_USE_LAVFI_AUDIO==="1";
  if(!useLavfiTestAudio&&(!playlistFile||!fs.existsSync(playlistFile)))throw Error("Music playlist file is missing");
- const args=["-hide_banner","-loglevel",process.env.HANDOFF_TEST_QUIET_FFMPEG==="1"?"warning":"info","-nostats","-benchmark","-re","-loop","1","-framerate",String(FPS),"-i",background];
+ const args=["-hide_banner","-loglevel",process.env.HANDOFF_TEST_QUIET_FFMPEG==="1"?"warning":"info","-nostats","-benchmark","-filter_complex_threads","1","-re","-loop","1","-framerate",String(FPS),"-i",background];
  if(useLavfiTestAudio){args.push("-re","-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100");}else args.push("-thread_queue_size","64","-stream_loop","-1","-re","-f","concat","-safe","0","-i",playlistFile);
  const graphScript=writeFilterScript(filter);args.push(graphScript.option,graphScript.file,"-map","[v]","-map","1:a:0","-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-pix_fmt","yuv420p","-r",String(FPS),"-g",String(FPS*2),"-keyint_min",String(FPS*2),"-sc_threshold","0","-b:v","1500k","-maxrate","1500k","-bufsize","3000k","-threads","1","-filter_threads","1","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-progress","pipe:3","-stats_period","0.5","-shortest","-flvflags","no_duration_filesize","-f","flv");
  if(Number.isFinite(Number(seconds))&&Number(seconds)>0)args.push("-t",String(Number(seconds)));
