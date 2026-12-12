@@ -30,6 +30,8 @@ jobs:
           ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '(^|[[:space:]])libx264([[:space:]]|$)'
       - name: Install repository dependencies
         run: npm ci --no-audit --no-fund
+      - name: Verify direct-drawtext odometer coordinates and field clipping
+        run: node .github/scripts/test-direct-odometer.js
       - name: Stream from Runner A for 30 seconds
         env:
           YOUTUBE_HANDOFF_TEST_STREAM_KEY: ${{ secrets.YOUTUBE_HANDOFF_TEST_STREAM_KEY }}
