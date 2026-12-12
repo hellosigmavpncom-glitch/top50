@@ -74,4 +74,4 @@ if ! jq -e '.ok == true and .result.name == "ffmpeg-native-odometer-composition-
   exit 1
 fi
 jq -c '.result | {name,completed,renderer,resolution,probeSeconds,controls,comparison,runs}' "$RESULT_FILE"
-echo "[FILTER DIAGNOSTIC] Passed. Full machine-readable results saved to $RESULT_FILE."
+echo "[FILTER DIAGNOSTIC] Experiment completed. Review both CPU results and output validation before any production change."
