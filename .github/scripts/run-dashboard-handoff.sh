@@ -104,7 +104,7 @@ start_response="$(cat "$START_RESPONSE_FILE" 2>/dev/null || true)"
 echo "[HANDOFF $HANDOFF_RUNNER] Stream-start HTTP status: ${http_status:-unavailable}; curl exit: $curl_exit"
 if [[ -n "$start_response" ]]; then
   echo "[HANDOFF $HANDOFF_RUNNER] Stream-start response body:"
-  printf '%s\\n' "$start_response"
+  printf '%s\n' "$start_response"
 else
   echo "[HANDOFF $HANDOFF_RUNNER] Stream-start response body was empty."
 fi
@@ -120,7 +120,7 @@ if (( curl_exit != 0 )) || [[ ! "${http_status:-}" =~ ^2[0-9][0-9]$ ]]; then
 fi
 if ! jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"; then
   echo "::error::Dashboard returned HTTP success but did not confirm an active stream. Server log follows."
-  printf '%s\\n' "$start_response"
+  printf '%s\n' "$start_response"
   if [[ -s "$LOG_FILE" ]]; then tail -n 200 "$LOG_FILE"; else echo "::error::Dashboard server log is missing or empty: $LOG_FILE"; fi
   exit 1
 fi
