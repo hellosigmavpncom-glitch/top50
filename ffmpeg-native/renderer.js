@@ -45,7 +45,7 @@ const ODOMETER_LAYOUT=[
  {key:"daily",x:890,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
  
  {key:"remaining",x:500,y:374,size:42,color:"#ffffff",width:600,align:"center"},
- {key:"progressPercent",x:1110,y:397,size:26,color:"#ffffff",width:135,align:"center"},
+
  {key:"sourceEstSubscribers",x:188,y:570,size:17,color:"#25e5c0",width:245,align:"left"},
  {key:"sourceApiSubscribers",x:458,y:570,size:17,color:"#e9eaff",width:245,align:"left"},
  {key:"freeEstSubscribers",x:728,y:570,size:17,color:"#25e5c0",width:245,align:"left"},
@@ -87,14 +87,14 @@ function buildFilter(){
  setSubLayer("headingAndIcon");ico("trendIcon",432,143,34,"#18dfff",42);add("mainLabel",477,150,19,"#eaf3ff",510,true);add("mainSubLabel",477,176,13,"#aab8df",510,true);
  setSubLayer("subscriberValue");add("lucanSubscribers",400,215,76,"#ffffff",850,true,"center");
  activeLayer="remainingPanel";
- ico("flagIcon",520,312,25,"#eaf3ff",32);add("remainingLabel",560,319,15,"#eaf3ff",500,true,"center");add("remainingSubLabel",560,341,12,"#aab8df",500,true,"center");
+ add("remainingLabel",560,319,15,"#eaf3ff",500,true,"center");add("remainingSubLabel",560,341,12,"#aab8df",500,true,"center");
  add("remaining",500,374,42,"#ffffff",600,true,"center");
  
  f.push("drawbox=x=430:y=430:w=760:h=10:color=0x07152f@1.0:t=fill","drawbox=x=430:y=430:w=760:h=2:color=0x27a9ff@1.0:t=fill","drawbox=x=430:y=438:w=760:h=2:color=0x8b36ff@1.0:t=fill");
  const pct=Math.max(0,Math.min(100,Number(String(lastValues.get("progressPercent")||sample.progressPercent).replace("%",""))||0)),progressWidth=Math.max(0,Math.round(7.6*pct));
  f.push("drawbox=x=430:y=430:w="+progressWidth+":h=10:color=0x9b22ff@1.0:t=fill");
  const pctSteps=Math.ceil(progressWidth/4);for(let i=0;i<pctSteps;i++){const x=430+i*4,w=Math.min(4,progressWidth-i*4),t=i/Math.max(1,pctSteps-1),r=Math.round(139*(1-t)),g=Math.round(34+156*t),b=255;f.push("drawbox=x="+x+":y=430:w="+w+":h=10:color=0x"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("")+"@1.0:t=fill");}
- add("progressPercent",1140,426,17,"#f5f7ff",80,true,"center");
+ add("progressPercent",1080,394,25,"#ffffff",135,true,"center");
  setSubLayer("metricLabels");add("estimateLabel",420,452,12,"#eaf3ff",220,true,"center");add("hourlyLabel",690,452,12,"#eaf3ff",220,true,"center");add("dailyLabel",960,452,12,"#eaf3ff",220,true,"center");
  setSubLayer("metricValues");add("estimate",420,477,23,"#25e5c0",220,true,"center");add("hourly",690,477,23,"#25e5c0",220,true,"center");add("daily",960,477,23,"#25e5c0",220,true,"center");
  activeLayer="musicTicker";
