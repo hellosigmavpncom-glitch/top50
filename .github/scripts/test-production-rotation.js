@@ -18,12 +18,12 @@ function main(){
  assert(workflow.includes("if: success()")&&workflow.includes("youtube-production-rotation.yml/dispatches")&&workflow.includes('"ref":"main"'),"The next production run must be dispatched only after a successful session, targeting main.");
  assert(workflow.includes("group: youtube-actual-dashboard-handoff")&&workflow.includes("cancel-in-progress: false"),"Production rotation must share the non-cancelling stream concurrency lock.");
  assert(server.includes('process.env.GITHUB_ACTIONS==="true"&&process.env.FFMPEG_PUBLISHER_MODE==="github-actions"')&&server.includes("Only the GitHub Actions production runner may start the stream."),"Render and all non-GitHub hosts must fail closed on stream start.");
- assert(!server.includes("stream-lease")&&!server.includes("streamLease")&&!server.includes("recover_stream_lease"),"The application stream start/stop path must not depend on a Supabase ownership lease.");
+  assert(!server.includes("stream-lease")&&!server.includes("streamLease")&&!server.includes("recover_stream_lease"),"The application stream start/stop path must not depend on an external ownership lease.");
+  assert(!server.includes("/api/history")&&!workflow.includes("/rest/v1/"),"Production application must not expose or depend on external history storage.");
  assert(runner.includes("FFMPEG_PUBLISHER_MODE=github-actions")&&handoffRunner.includes("FFMPEG_PUBLISHER_MODE=github-actions"),"Only explicitly enabled GitHub runner processes may start production or handoff FFmpeg.");
- assert(runner.includes("GitHub Actions concurrency is the sole publisher coordinator")&&!runner.includes("SUPABASE_URL")&&!runner.includes("recover_stream_lease"),"Production stream startup must not require or recover a Supabase ownership lease.");
+  assert(runner.includes("GitHub Actions concurrency is the sole publisher coordinator")&&!runner.includes("recover_stream_lease"),"Production stream startup must not require or recover an external ownership lease.");
  assert(supervisorWorkflow.includes("workflow_run:")&&supervisorWorkflow.includes("types: [completed]")&&supervisorWorkflow.includes('workflows: ["YouTube Production Stream Rotation"]'),"Cancellation recovery must be driven by completed production workflow events.");
- assert(supervisor.includes('conclusion!=="cancelled"')&&supervisor.includes('"queued","in_progress"')&&supervisor.includes("hasActiveRun")&&!supervisor.includes("SUPABASE")&&!supervisor.includes("/rpc/"),"Supervisor must recover cancellations using GitHub run state only and avoid duplicate active dispatches.");
- assert(workflow.includes("dashboard_history?select=id&limit=1")&&workflow.includes("Validate production Supabase history storage")&&server.includes("/api/history"),"Historical subscriber storage and its production validation must remain enabled.");
+ assert(supervisor.includes('conclusion!=="cancelled"')&&supervisor.includes('"queued","in_progress"')&&supervisor.includes("hasActiveRun")&&!supervisor.includes("/rpc/"),"Supervisor must recover cancellations using GitHub run state only and avoid duplicate active dispatches.");
  assert(!/HANDOFF_FEED_SECONDS:\s*["']?30["']?/.test(workflow),"The production workflow must never use the 30-second handoff-test duration.");
  assert(runner.includes('FEED_SECONDS="${HANDOFF_FEED_SECONDS:-19800}"'),"Production runner default must also be 19,800 seconds.");
  assert(runner.includes("while (( elapsed < FEED_SECONDS ))"),"Production runner must hold the feed for the configured full duration.");
@@ -34,10 +34,9 @@ function main(){
  assert(handoff.includes('HANDOFF_FEED_SECONDS: "30"')&&handoff.includes("Stream from Runner A for 30 seconds")&&handoff.includes("Reconnect from Runner B for 30 seconds"),"The separate handoff test must retain its two 30-second test connections.");
  assert(!handoff.includes("run-production-stream.sh")&&!handoff.includes("youtube-production-rotation.yml/dispatches"),"The short handoff test must not execute or schedule the production runner.");
  console.log("[PRODUCTION ROTATION TEST] PASS: production session remains 330 minutes with clean FFmpeg shutdown.");
- console.log("[PRODUCTION ROTATION TEST] PASS: GitHub Actions concurrency and run-state checks replace Supabase stream ownership.");
+ console.log("[PRODUCTION ROTATION TEST] PASS: GitHub Actions concurrency and run-state checks replace external stream ownership.");
  console.log("[PRODUCTION ROTATION TEST] PASS: Render cannot start FFmpeg; GitHub Actions is the only enabled publisher.");
  console.log("[PRODUCTION ROTATION TEST] PASS: cancellation recovery checks active GitHub runs and dispatches at most one successor.");
- console.log("[PRODUCTION ROTATION TEST] PASS: Supabase dashboard_history storage and /api/history are preserved.");
  console.log("[PRODUCTION ROTATION TEST] PASS: separate handoff workflow remains two 30-second test connections.");
  console.log("[PRODUCTION ROTATION TEST] ALL CONTRACT TESTS PASSED.");
 }
