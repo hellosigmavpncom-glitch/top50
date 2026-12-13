@@ -31,7 +31,7 @@ const sample={
  sourceEstSubscribers:"83,900,000",sourceApiSubscribers:"83,900,000",freeEstSubscribers:"83,900,000",freeApiSubscribers:"83,900,000",
  sourceEstViews:"33,079,127,667",sourceApiViews:"0",freeEstViews:"0",freeApiViews:"33,079,127,667",
  sourceEstVideos:"1,789",sourceApiVideos:"1,789",freeEstVideos:"1,789",freeApiVideos:"1,789",
- updated:"WAITING FOR DATA",updatedLabel:"UPDATED",growth:"0.000 / sec",growthLabel:"GROWTH RATE",perMinute:"0",perMinuteLabel:"Per minute",perHour:"0",perHourLabel:"Per hour",perDay:"0",perDayLabel:"Per day",
+ updated:"WAITING FOR DATA",updatedLabel:"UPDATED",growth:"0.000 / sec",growthLabel:"GROWTH RATE / SEC",perMinute:"0",perMinuteLabel:"Per minute",perHour:"0",perHourLabel:"Per hour",perDay:"0",perDayLabel:"Per day",
  youtubeMark:"▶",roadIcon:"▶",verifiedLucan:"✓",verifiedMine:"✓",crown:"♛",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"↻",liveDot:"●",connectedDot:"●",musicNote:"♫",musicLabel:"NOW PLAYING",musicTrack:"MUSIC WILL APPEAR WHEN STREAMING"
 };const fields=Object.keys(sample),lastValues=new Map();
 const DEFAULT_TEXT_RELOAD_FRAMES=5;
