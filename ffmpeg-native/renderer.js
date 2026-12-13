@@ -2,9 +2,7 @@
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto");
 const {spawn,spawnSync}=require("node:child_process");
 const {performance}=require("node:perf_hooks");
-const {reservePort}=require("./zmq-probe");
-const {connectPersistent,runProductionControlDiagnostic,inspectFilterInventory,runRenderedDigitProof}=require("./production-zmq");
-const {createFieldPlans,appendFieldGraphs:appendOdometerGraph,appendFieldGraphsDirect:appendOdometerDirectGraph,appendFieldGraphsMasked:appendOdometerMaskedGraph,appendFieldGraphsScopedMasked:appendOdometerScopedMaskedGraph,inspectFieldMask:inspectOdometerFieldMask,inspectScopedFieldMask:inspectOdometerScopedFieldMask,applyUpdates:applyOdometerUpdates,createAbsoluteUpdatePlans}=require("./odometer-zmq");
+const {reservePort,connectPersistent,runProductionControlDiagnostic,inspectFilterInventory,runRenderedDigitProof,createFieldPlans,createAbsoluteUpdatePlans,appendFieldGraphs:appendOdometerGraph,appendFieldGraphsDirect:appendOdometerDirectGraph,appendFieldGraphsMasked:appendOdometerMaskedGraph,appendFieldGraphsScopedMasked:appendOdometerScopedMaskedGraph,inspectFieldMask:inspectOdometerFieldMask,inspectScopedFieldMask:inspectOdometerScopedFieldMask,applyUpdates:applyOdometerUpdates}=require("./zmq");
 const W=1280,H=720,FPS=10,FFMPEG=process.env.FFMPEG_PATH||"ffmpeg";
 require("./diagnostics").runFfmpegStartupDiagnostics(FFMPEG).catch(error=>console.error("[FFMPEG_STARTUP_DIAGNOSTICS_FAILED] "+(error?.stack||error)));
 const ROOT=__dirname,DATA_DIR=path.join(os.tmpdir(),"ffmpeg-native-dashboard-"+process.pid);
