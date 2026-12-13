@@ -25,7 +25,7 @@ const sample={
  profileName:"Fede Vigevani",profileHandle:"@fedevigevani",descriptionLine1:"hola soy fede :)",descriptionLine2:"",descriptionLine3:"",descriptionLine4:"",descriptionLine5:"",descriptionLine6:"",descriptionLine7:"",descriptionLine8:"",roadBadge:"ROAD TO 90M",channelTitle:"CHANNEL DATA",mineName:"VYStats",mineHandle:"@vystatsyt",
  channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",mineSubscribers:"219",mineViews:"69",mineVideos:"0",mineApiSubscribers:"219",mineApiViews:"0",mineApiVideos:"3",
  lucanSubscribers:"83,900,000",estimateLabel:"SUBSCRIBER ESTIMATE",hourlyLabel:"HOURLY GAIN",dailyLabel:"DAILY GAIN",estimate:"83,900,000",hourly:"0",daily:"0",gainPerSecond:"+0.00",liveAverageLabel:"LIVE AVERAGE",
- remaining:"6,100,000",progressPercent:"93.2%",progressLabel:"PROGRESS TO 90M",
+ remaining:"6,100,000",progressPercent:"93.2",progressLabel:"PROGRESS TO 90M",
  sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",
  rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",
  sourceEstSubscribers:"83,900,000",sourceApiSubscribers:"83,900,000",freeEstSubscribers:"83,900,000",freeApiSubscribers:"83,900,000",
@@ -41,6 +41,7 @@ const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/
 function ensureTextFile(key){fs.mkdirSync(DATA_DIR,{recursive:true});const file=path.join(DATA_DIR,key+".txt");if(!fs.existsSync(file))fs.writeFileSync(file,String(sample[key]??" "),"utf8");return file;}
 const ODOMETER_LAYOUT=[
  {key:"growth",x:205,y:680,size:22,color:"#e8a0ff",width:200,align:"center"},
+ {key:"progressPercent",x:1080,y:394,size:25,color:"#ffffff",width:100,align:"center"},
  {key:"estimate",x:440,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
  {key:"hourly",x:665,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
  {key:"daily",x:890,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
@@ -95,7 +96,7 @@ function buildFilter(){
  const pct=Math.max(0,Math.min(100,Number(String(lastValues.get("progressPercent")||sample.progressPercent).replace("%",""))||0)),progressWidth=Math.max(0,Math.round(7.6*pct));
  f.push("drawbox=x=430:y=430:w="+progressWidth+":h=10:color=0x9b22ff@1.0:t=fill");
  const pctSteps=Math.ceil(progressWidth/4);for(let i=0;i<pctSteps;i++){const x=430+i*4,w=Math.min(4,progressWidth-i*4),t=i/Math.max(1,pctSteps-1),r=Math.round(139*(1-t)),g=Math.round(34+156*t),b=255;f.push("drawbox=x="+x+":y=430:w="+w+":h=10:color=0x"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("")+"@1.0:t=fill");}
- add("progressPercent",1080,394,25,"#ffffff",135,true,"center");
+ add("progressPercent",1080,394,25,"#ffffff",135,true,"center");add("progressPercentUnit",1185,394,25,"#ffffff",35,true,"left");
  setSubLayer("metricLabels");add("estimateLabel",420,452,12,"#eaf3ff",220,true,"center");add("hourlyLabel",690,452,12,"#eaf3ff",220,true,"center");add("dailyLabel",960,452,12,"#eaf3ff",220,true,"center");
  setSubLayer("metricValues");add("estimate",420,477,23,"#25e5c0",220,true,"center");add("hourly",690,477,23,"#25e5c0",220,true,"center");add("daily",960,477,23,"#25e5c0",220,true,"center");
  activeLayer="musicTicker";
