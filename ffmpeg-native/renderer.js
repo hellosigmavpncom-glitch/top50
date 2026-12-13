@@ -9,7 +9,7 @@ const STAGE_DIAGNOSTICS=process.env.FFMPEG_NATIVE_STAGE_LOG==="1";
 function stageMemory(){}
 function runFfmpegSync(stage,args,options){const started=performance.now(),filterIndex=args.indexOf("-filter_complex"),filter=filterIndex>=0?String(args[filterIndex+1]||""):"",inputs=[];for(let i=0;i<args.length-1;i++)if(args[i]==="-i")inputs.push(path.basename(String(args[i+1])));const outputIndex=args.lastIndexOf("-y"),output=outputIndex>=0?path.basename(String(args[outputIndex+1])):null,details={stage,timeoutMs:options?.timeout??null,inputs,output,filterGraphChars:filter.length,filterNodes:filter?filter.split(";").length:0,filterGraphSha1:filter?crypto.createHash("sha1").update(filter).digest("hex").slice(0,12):null};console.log("[FFMPEG_RENDERER_COMMAND_STARTED] "+JSON.stringify(details));const result=spawnSync(FFMPEG,args,options),durationMs=Number((performance.now()-started).toFixed(1)),summary={...details,durationMs,status:result.status,signal:result.signal,error:result.error?{message:result.error.message,code:result.error.code,errno:result.error.errno,syscall:result.error.syscall,path:result.error.path}:null,stderrTail:String(result.stderr||"").slice(-3000),stdoutTail:String(result.stdout||"").slice(-1000)};if(result.error||result.status!==0){console.error("[FFMPEG_RENDERER_COMMAND_FAILED] "+JSON.stringify(summary));}else console.log("[FFMPEG_RENDERER_COMMAND_FINISHED] "+JSON.stringify(summary));return result;}
 function probeStage(file,label){if(!STAGE_DIAGNOSTICS||!file||!fs.existsSync(file))return;const p=spawnSync(process.env.FFPROBE_PATH||"ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=codec_name,width,height,pix_fmt,color_range,color_space,color_primaries,color_transfer,bits_per_raw_sample","-of","json",file],{encoding:"utf8",timeout:5000,maxBuffer:1024*1024});let stream=null;try{stream=JSON.parse(p.stdout||"{}").streams?.[0]||null;}catch{}console.log("[FFMPEG-STAGE] "+JSON.stringify({stage:label,file:path.basename(file),probeOk:p.status===0,stream,error:p.error?.message||p.stderr?.trim()||null}));}
-const BG_VERSION="ffmpeg-neon-aurora-v14-fede-layout";
+const BG_VERSION="ffmpeg-neon-aurora-v15-progress-label";
 const STATIC_CHART_DECORATION=! ["0","false","off"].includes(String(process.env.FFMPEG_NATIVE_STATIC_CHARTS??"1").toLowerCase());
 const TEMPLATE_FILE=path.join(ROOT,"template","generated","dashboard-template.png");
 const BG_FILE=TEMPLATE_FILE;
@@ -45,7 +45,7 @@ const ODOMETER_LAYOUT=[
  {key:"daily",x:890,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
  
  {key:"remaining",x:500,y:374,size:42,color:"#ffffff",width:600,align:"center"},
- {key:"progressPercent",x:1140,y:426,size:17,color:"#f5f7ff",width:80,align:"center"},
+ {key:"progressPercent",x:1110,y:397,size:26,color:"#ffffff",width:135,align:"center"},
  {key:"sourceEstSubscribers",x:188,y:570,size:17,color:"#25e5c0",width:245,align:"left"},
  {key:"sourceApiSubscribers",x:458,y:570,size:17,color:"#e9eaff",width:245,align:"left"},
  {key:"freeEstSubscribers",x:728,y:570,size:17,color:"#25e5c0",width:245,align:"left"},
