@@ -37,21 +37,9 @@ jobs:
         run: node .github/scripts/test-odometer-transition-scheduling.js
       - name: Verify rendered production odometers roll in video
         run: node .github/scripts/test-production-odometer-rendered.js
-      - name: Validate production Supabase history storage
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          set -euo pipefail
-          test -n "$SUPABASE_URL"
-          test -n "$SUPABASE_SERVICE_ROLE_KEY"
-          code="$(curl --silent --output /dev/null --write-out '%{http_code}' "$SUPABASE_URL/rest/v1/dashboard_history?select=id&limit=1" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")"
-          test "$code" = "200" || { echo "::error::dashboard_history is unavailable. Apply the committed Supabase migration first."; exit 1; }
       - name: Publish for 330 minutes and stop cleanly
         env:
           YOUTUBE_STREAM_KEY: ${{ secrets.YOUTUBE_STREAM_KEY }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           HANDOFF_RUNNER: production-${{ github.run_id }}
           HANDOFF_FEED_SECONDS: "19800"
         run: bash .github/scripts/run-production-stream.sh
