@@ -9,7 +9,7 @@ const STAGE_DIAGNOSTICS=process.env.FFMPEG_NATIVE_STAGE_LOG==="1";
 function stageMemory(){}
 function runFfmpegSync(stage,args,options){const started=performance.now(),filterIndex=args.indexOf("-filter_complex"),filter=filterIndex>=0?String(args[filterIndex+1]||""):"",inputs=[];for(let i=0;i<args.length-1;i++)if(args[i]==="-i")inputs.push(path.basename(String(args[i+1])));const outputIndex=args.lastIndexOf("-y"),output=outputIndex>=0?path.basename(String(args[outputIndex+1])):null,details={stage,timeoutMs:options?.timeout??null,inputs,output,filterGraphChars:filter.length,filterNodes:filter?filter.split(";").length:0,filterGraphSha1:filter?crypto.createHash("sha1").update(filter).digest("hex").slice(0,12):null};console.log("[FFMPEG_RENDERER_COMMAND_STARTED] "+JSON.stringify(details));const result=spawnSync(FFMPEG,args,options),durationMs=Number((performance.now()-started).toFixed(1)),summary={...details,durationMs,status:result.status,signal:result.signal,error:result.error?{message:result.error.message,code:result.error.code,errno:result.error.errno,syscall:result.error.syscall,path:result.error.path}:null,stderrTail:String(result.stderr||"").slice(-3000),stdoutTail:String(result.stdout||"").slice(-1000)};if(result.error||result.status!==0){console.error("[FFMPEG_RENDERER_COMMAND_FAILED] "+JSON.stringify(summary));}else console.log("[FFMPEG_RENDERER_COMMAND_FINISHED] "+JSON.stringify(summary));return result;}
 function probeStage(file,label){if(!STAGE_DIAGNOSTICS||!file||!fs.existsSync(file))return;const p=spawnSync(process.env.FFPROBE_PATH||"ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=codec_name,width,height,pix_fmt,color_range,color_space,color_primaries,color_transfer,bits_per_raw_sample","-of","json",file],{encoding:"utf8",timeout:5000,maxBuffer:1024*1024});let stream=null;try{stream=JSON.parse(p.stdout||"{}").streams?.[0]||null;}catch{}console.log("[FFMPEG-STAGE] "+JSON.stringify({stage:label,file:path.basename(file),probeOk:p.status===0,stream,error:p.error?.message||p.stderr?.trim()||null}));}
-const BG_VERSION="ffmpeg-neon-aurora-v12";
+const BG_VERSION="ffmpeg-neon-aurora-v13-fede-hero";
 const STATIC_CHART_DECORATION=! ["0","false","off"].includes(String(process.env.FFMPEG_NATIVE_STATIC_CHARTS??"1").toLowerCase());
 const TEMPLATE_FILE=path.join(ROOT,"template","generated","dashboard-template.png");
 const BG_FILE=TEMPLATE_FILE;
@@ -21,38 +21,31 @@ const ODOMETER_FONT_ALIGNMENT=supportsDrawtextFontAlignment();
 const symbolCandidates=["/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf","/usr/share/fonts/truetype/noto/NotoSansSymbols-Regular.ttf","/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",process.env.FFMPEG_SYMBOL_FONT,font].filter(Boolean);
 const symbolFont=symbolCandidates.find(usableFont)||font,badgeFont=["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",font].find(usableFont)||symbolFont;
 const sample={
- heading:"LUCAN PEVIDOR  |  ROAD TO 60M",headingName:"LUCAN PEVIDOR",headingDivider:"|",headingGoal:"ROAD TO 60M",live:"LIVE",mainLabel:"LUCAN · LIVE SUBSCRIBERS",mainSubLabel:"(LINEAR ESTIMATE)",gainLabel:"SUBS GAINED PER SEC",remainingLabel:"SUBSCRIBERS REMAINING",remainingSubLabel:"TO 60,000,000",sourceTitle:"DATA SOURCES",connected:"CONNECTED",providerStatus:"LIVE · BOTH PROVIDERS",
- profileName:"Lucan\nPevidor",profileHandle:"@LucanPevidor",descriptionLine1:"Jesus te ama!",descriptionLine2:"Espero te alegrar",descriptionLine3:"com cada video!",descriptionLine4:"",descriptionLine5:"",roadBadge:"ROAD TO 60M",channelTitle:"MY CHANNEL",mineName:"VYStats",mineHandle:"@vystatsyt",
+ heading:"FEDE VIGEVANI  |  ROAD TO 90M",headingName:"FEDE VIGEVANI",headingDivider:"|",headingGoal:"ROAD TO 90M",live:"LIVE",mainLabel:"FEDE VIGEVANI · LIVE SUBSCRIBERS",mainSubLabel:"(LIVE ESTIMATE)",gainLabel:"SUBSCRIBERS GAINED PER SECOND",remainingLabel:"SUBSCRIBERS REMAINING",remainingSubLabel:"TO 90,000,000",sourceTitle:"DATA SOURCES",connected:"CONNECTED",providerStatus:"LIVE · BOTH PROVIDERS",
+ profileName:"Fede Vigevani",profileHandle:"@fedevigevani",descriptionLine1:"hola soy fede :)",descriptionLine2:"",descriptionLine3:"",descriptionLine4:"",descriptionLine5:"",descriptionLine6:"",descriptionLine7:"",descriptionLine8:"",roadBadge:"ROAD TO 90M",channelTitle:"CHANNEL DATA",mineName:"VYStats",mineHandle:"@vystatsyt",
  channelSubscribersLabel:"SUBSCRIBERS",channelViewsLabel:"VIEWS",channelVideosLabel:"VIDEOS",channelEstLabel:"EST.",channelApiLabel:"API",mineSubscribers:"219",mineViews:"69",mineVideos:"0",mineApiSubscribers:"219",mineApiViews:"0",mineApiVideos:"3",
- lucanSubscribers:"50,548,463",estimateLabel:"LINEAR\nESTIMATE",hourlyLabel:"HOURLY\nGAIN",dailyLabel:"DAILY\nGAIN",estimate:"50,548,463",hourly:"2,990",daily:"90,880",gainPerSecond:"+1.25",liveAverageLabel:"LIVE AVERAGE",
- remaining:"9,451,537",progressPercent:"85.1%",progressLabel:"SUBSCRIBERS LEFT",
+ lucanSubscribers:"83,900,000",estimateLabel:"SUBSCRIBER ESTIMATE",hourlyLabel:"HOURLY GAIN",dailyLabel:"DAILY GAIN",estimate:"83,900,000",hourly:"0",daily:"0",gainPerSecond:"+0.00",liveAverageLabel:"LIVE AVERAGE",
+ remaining:"6,100,000",progressPercent:"93.2%",progressLabel:"PROGRESS TO 90M",
  sourceEstHeader:"SCTools Est.",sourceApiHeader:"SCTools API",freeEstHeader:"FreeWebTools Est.",freeApiHeader:"FreeWebTools API",
  rowSubscribers:"SUBSCRIBERS",rowViews:"TOTAL VIEWS",rowVideos:"VIDEOS",
- sourceEstSubscribers:"50,548,463",sourceApiSubscribers:"50,500,000",freeEstSubscribers:"50,510,069",freeApiSubscribers:"50,500,000",
- sourceEstViews:"18,558,039,970",sourceApiViews:"0",freeEstViews:"0",freeApiViews:"18,558,039,970",
- sourceEstVideos:"0",sourceApiVideos:"2,545",freeEstVideos:"0",freeApiVideos:"2,546",
- updated:"3:58 PM",updatedLabel:"UPDATED",growth:"0.172 / sec",growthLabel:"GROWTH RATE",perMinute:"10",perMinuteLabel:"Per minute",perHour:"619",perHourLabel:"Per hour",perDay:"14,861",perDayLabel:"Per day",
+ sourceEstSubscribers:"83,900,000",sourceApiSubscribers:"83,900,000",freeEstSubscribers:"83,900,000",freeApiSubscribers:"83,900,000",
+ sourceEstViews:"33,079,127,667",sourceApiViews:"0",freeEstViews:"0",freeApiViews:"33,079,127,667",
+ sourceEstVideos:"1,789",sourceApiVideos:"1,789",freeEstVideos:"1,789",freeApiVideos:"1,789",
+ updated:"WAITING FOR DATA",updatedLabel:"UPDATED",growth:"0.000 / sec",growthLabel:"GROWTH RATE",perMinute:"0",perMinuteLabel:"Per minute",perHour:"0",perHourLabel:"Per hour",perDay:"0",perDayLabel:"Per day",
  youtubeMark:"▶",roadIcon:"▶",verifiedLucan:"✓",verifiedMine:"✓",crown:"♛",trendIcon:"↗",bolt:"ϟ",pulseIcon:"∿",flagIcon:"⚑",targetIcon:"◎",databaseIcon:"▤",youtubeIcon:"▶",eyeIcon:"◉",videoIcon:"▶",updatedIcon:"↻",liveDot:"●",connectedDot:"●",musicNote:"♫",musicLabel:"NOW PLAYING",musicTrack:"MUSIC WILL APPEAR WHEN STREAMING"
-};
-const fields=Object.keys(sample),lastValues=new Map();
+};const fields=Object.keys(sample),lastValues=new Map();
 const DEFAULT_TEXT_RELOAD_FRAMES=5;
 let filterCache=null,filterLayerCache=null,filterLayerForegroundCache=null,filterLayerForegroundCounts=null,filterLayerCounts=null,filterSublayerCounts=null,filterPartitionCounts=null,backgroundReady=false,lastProgressValue=null,textReloadFrames=DEFAULT_TEXT_RELOAD_FRAMES,filterRibbonCache="",filterForegroundCache="",filterForegroundWithoutFastLayersCache="",filterStaticFilterCache="",filterStaticValuesCache=[],filterStaticOverlayFile=null;
 function setTextReloadFrames(frames){const next=Math.max(1,Math.min(1000,Math.floor(Number(frames)||1)));if(next!==textReloadFrames){textReloadFrames=next;filterCache=null;}return textReloadFrames;}
 const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/g,"\\'").replace(/,/g,"\\,").replace(/%/g,"\\%");
 function ensureTextFile(key){fs.mkdirSync(DATA_DIR,{recursive:true});const file=path.join(DATA_DIR,key+".txt");if(!fs.existsSync(file))fs.writeFileSync(file,String(sample[key]??" "),"utf8");return file;}
 const ODOMETER_LAYOUT=[
- {key:"estimate",x:367,y:429,size:18,color:"#25e5c0",width:94,align:"center"},
- {key:"hourly",x:467,y:429,size:18,color:"#25e5c0",width:90,align:"center"},
- {key:"daily",x:563,y:429,size:18,color:"#25e5c0",width:90,align:"center"},
- {key:"gainPerSecond",x:682,y:174,size:72,color:"#ffffff",width:300,align:"center"},
- {key:"remaining",x:990,y:185,size:50,color:"#ffffff",width:270,align:"center"},
- {key:"progressPercent",x:1207,y:286,size:17,color:"#f5f7ff",width:54,align:"center"},
- {key:"mineSubscribers",x:53,y:441,size:15,color:"#ffffff",width:66,align:"center"},
- {key:"mineViews",x:158,y:441,size:15,color:"#ffffff",width:66,align:"center"},
- {key:"mineVideos",x:262,y:441,size:15,color:"#ffffff",width:66,align:"center"},
- {key:"mineApiSubscribers",x:53,y:466,size:15,color:"#ffffff",width:66,align:"center"},
- {key:"mineApiViews",x:158,y:466,size:15,color:"#ffffff",width:66,align:"center"},
- {key:"mineApiVideos",x:262,y:466,size:15,color:"#ffffff",width:66,align:"center"},
+ {key:"estimate",x:440,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
+ {key:"hourly",x:665,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
+ {key:"daily",x:890,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
+ {key:"gainPerSecond",x:825,y:383,size:36,color:"#ffffff",width:300,align:"center"},
+ {key:"remaining",x:430,y:383,size:36,color:"#ffffff",width:310,align:"center"},
+ {key:"progressPercent",x:1140,y:426,size:17,color:"#f5f7ff",width:80,align:"center"},
  {key:"sourceEstSubscribers",x:188,y:570,size:17,color:"#25e5c0",width:245,align:"left"},
  {key:"sourceApiSubscribers",x:458,y:570,size:17,color:"#e9eaff",width:245,align:"left"},
  {key:"freeEstSubscribers",x:728,y:570,size:17,color:"#25e5c0",width:245,align:"left"},
@@ -66,15 +59,14 @@ const ODOMETER_LAYOUT=[
  {key:"freeEstVideos",x:728,y:626,size:17,color:"#25e5c0",width:245,align:"left"},
  {key:"freeApiVideos",x:998,y:626,size:17,color:"#e9eaff",width:245,align:"left"},
  {key:"updated",x:30,y:671,size:25,color:"#f5f7ff",width:195,align:"center"},
-  {key:"growth",x:255,y:671,size:27,color:"#e8a0ff",width:260,align:"center"},
-  {key:"perMinute",x:555,y:671,size:22,color:"#ffffff",width:130,align:"center"},
-  {key:"perHour",x:710,y:671,size:22,color:"#ffffff",width:145,align:"center"},
-  {key:"perDay",x:875,y:671,size:22,color:"#ffffff",width:165,align:"center"}
+ {key:"growth",x:255,y:671,size:27,color:"#e8a0ff",width:260,align:"center"},
+ {key:"perMinute",x:555,y:671,size:22,color:"#ffffff",width:130,align:"center"},
+ {key:"perHour",x:710,y:671,size:22,color:"#ffffff",width:145,align:"center"},
+ {key:"perDay",x:875,y:671,size:22,color:"#ffffff",width:165,align:"center"}
 ];
-const LIVE_ODOMETER_LAYOUT=[{key:"lucanSubscribers",x:345,y:171,size:54,color:"#ffffff",width:338,align:"center"},...ODOMETER_LAYOUT.map(item=>({...item}))];
+const LIVE_ODOMETER_LAYOUT=[{key:"lucanSubscribers",x:400,y:215,size:76,color:"#ffffff",width:850,align:"center"},...ODOMETER_LAYOUT.map(item=>({...item}))];
 const ODOMETER_KEYS=new Set(LIVE_ODOMETER_LAYOUT.map(item=>item.key));
-const LIVE_TEXT_KEYS=new Set(["live","connected","youtubeMark","headingDivider","headingName","headingGoal","profileName","profileHandle","descriptionLine1","descriptionLine2","descriptionLine3","descriptionLine4","roadBadge","mineName","mineHandle","lucanSubscribers","estimate","hourly","daily","gainPerSecond","remaining","progressPercent","musicTrack","updated","growth","perMinute","perHour","perDay","mineSubscribers","mineViews","mineVideos","mineApiSubscribers","mineApiViews","mineApiVideos","sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]);
-function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){if(ODOMETER_KEYS.has(key))return "null";const file=ensureTextFile(key),ff=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x),reload=LIVE_TEXT_KEYS.has(key)?":reload="+textReloadFrames:"",instance=key==="lucanSubscribers"||ODOMETER_LAYOUT.some(item=>item.key===key)?"drawtext@odometer_field_"+key+"=":"drawtext=",base=instance+"fontfile='"+esc(ff)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=0:shadowcolor=black@0.36:shadowx=0:shadowy=1:line_spacing=2:fix_bounds=1";if(key!=="live"&&key!=="connected")return base;const glow=key==="live"?"#ff174d":"#168cff";return instance+"fontfile='"+esc(ff)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=2:bordercolor="+glow+"@0.38:shadowcolor="+glow+"@0.48:shadowx=0:shadowy=0:fix_bounds=1,"+base.replace("shadowcolor=black@0.36","shadowcolor="+glow+"@0.48");}
+const LIVE_TEXT_KEYS=new Set(["live","connected","youtubeMark","headingDivider","headingName","headingGoal","profileName","profileHandle","descriptionLine1","descriptionLine2","descriptionLine3","descriptionLine4","roadBadge","lucanSubscribers","estimate","hourly","daily","gainPerSecond","remaining","progressPercent","musicTrack","updated","growth","perMinute","perHour","perDay","sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]);function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){if(ODOMETER_KEYS.has(key))return "null";const file=ensureTextFile(key),ff=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x),reload=LIVE_TEXT_KEYS.has(key)?":reload="+textReloadFrames:"",instance=key==="lucanSubscribers"||ODOMETER_LAYOUT.some(item=>item.key===key)?"drawtext@odometer_field_"+key+"=":"drawtext=",base=instance+"fontfile='"+esc(ff)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=0:shadowcolor=black@0.36:shadowx=0:shadowy=1:line_spacing=2:fix_bounds=1";if(key!=="live"&&key!=="connected")return base;const glow=key==="live"?"#ff174d":"#168cff";return instance+"fontfile='"+esc(ff)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=2:bordercolor="+glow+"@0.38:shadowcolor="+glow+"@0.48:shadowx=0:shadowy=0:fix_bounds=1,"+base.replace("shadowcolor=black@0.36","shadowcolor="+glow+"@0.48");}
 function glyph(key,x,y,size,color,width=40,align="left"){if(key==="verifiedLucan"||key==="verifiedMine"){const bx=x,by=y+1;return "drawtext=fontfile='"+esc(badgeFont)+"':text='●':x="+bx+":y="+by+":fontsize="+Math.round(size*1.18)+":fontcolor=#168cff:borderw=2:bordercolor=#168cff@0.55:shadowcolor=#168cff@0.95:shadowx=0:shadowy=0:fix_bounds=1,drawtext=fontfile='"+esc(badgeFont)+"':text='✓':x="+(bx+6)+":y="+(by+5)+":fontsize="+Math.round(size*.66)+":fontcolor=#ffffff:borderw=0:shadowcolor=#ffffff@0.35:shadowx=0:shadowy=0:fix_bounds=1";}const file=ensureTextFile(key),px=align==="center"?x+"+("+width+"-text_w)/2":String(x),fs=Math.round(size*1.30),reload=LIVE_TEXT_KEYS.has(key)?":reload="+textReloadFrames:"";if(key==="liveDot"||key==="connectedDot"){const c=key==="liveDot"?"#ff315c":"#43a5ff",g=key==="liveDot"?"#ff174d":"#168cff";return "drawtext=fontfile='"+esc(symbolFont)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+fs+":fontcolor="+c+":borderw=2:bordercolor="+g+"@0.42:shadowcolor="+g+"@0.55:shadowx=0:shadowy=0:fix_bounds=1";}const core="drawtext=fontfile='"+esc(symbolFont)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+fs+":fontcolor="+color+":borderw=0:shadowcolor="+color+"@0.95:shadowx=0:shadowy=0:fix_bounds=1";return core;}
 function buildFilter(){
  writeData(lastValues.size?Object.fromEntries(lastValues):sample);
@@ -88,50 +80,24 @@ function buildFilter(){
  f.push("drawbox=x=14:y=14:w=55:h=40:color=0x762cff@0.28:t=fill","drawbox=x=16:y=16:w=51:h=36:color=0x6d16ff@0.98:t=fill","drawbox=x=18:y=18:w=47:h=32:color=0x862cff@0.98:t=fill");ico("youtubeMark",31,18,22,"#ffffff",30);
  add("headingName",82,18,36,"#f0f3ff",320,true);add("headingDivider",397,18,36,"#8000ff",20,true);add("headingGoal",420,18,32,"#b000ff",360,true);
  ico("liveDot",1132,19,21,"#ff315c",30);add("live",1165,15,32,"#ff315c",105,true);
- activeLayer="lucanProfile";
- // LUCAN PROFILE CARD
- setSubLayer("identityIcons");ico("crown",191,87,24,"#36baff",34);ico("verifiedLucan",282,140,21,"#168cff",24);
- setSubLayer("identityText");add("profileName",192,115,19,"#ffffff",115,true);add("profileHandle",192,171,14,"#d8e5ff",140,true);add("descriptionLine1",192,192,12,"#f5efff",140,true);add("descriptionLine2",192,206,12,"#f5efff",140,true);add("descriptionLine3",192,220,12,"#f5efff",140,true);add("descriptionLine4",192,234,12,"#f5efff",140,true);
- setSubLayer("roadBadgeDecor");f.push("drawbox=x=187:y=243:w=132:h=35:color=0x7d2cff@0.28:t=fill","drawbox=x=190:y=245:w=126:h=31:color=0xb45cff@0.98:t=2","drawbox=x=193:y=248:w=120:h=25:color=0x160b27@0.99:t=fill","drawbox=x=196:y=249:w=114:h=2:color=0xe0a0ff@0.95:t=fill","drawbox=x=196:y=270:w=114:h=2:color=0x7d35ff@0.98:t=fill");setSubLayer("roadBadgeText");ico("roadIcon",198,250,17,"#a000ff",22);add("roadBadge",222,253,9,"#ffffff",91,true,"center");
- activeLayer="myChannel";
- // MY CHANNEL HEADER + CARD
- f.push("drawbox=x=8:y=272:w=15:h=26:color=0xff174d@0.52:t=fill","drawbox=x=12:y=260:w=12:h=35:color=0xff315c@0.92:t=fill","drawbox=x=14:y=267:w=9:h=27:color=0xff6a1b@0.99:t=fill","drawbox=x=16:y=274:w=6:h=19:color=0xffb52b@0.99:t=fill","drawbox=x=18:y=281:w=4:h=11:color=0xffffc2@0.99:t=fill","drawbox=x=24:y=256:w=17:h=40:color=0xff174d@0.58:t=fill","drawbox=x=28:y=250:w=13:h=44:color=0xff315c@0.94:t=fill","drawbox=x=30:y=258:w=10:h=36:color=0xff6a1b@0.99:t=fill","drawbox=x=32:y=267:w=7:h=26:color=0xffb52b@0.99:t=fill","drawbox=x=34:y=277:w=4:h=15:color=0xffffc2@0.99:t=fill","drawbox=x=41:y=266:w=15:h=30:color=0xff174d@0.52:t=fill","drawbox=x=44:y=260:w=11:h=35:color=0xff315c@0.92:t=fill","drawbox=x=46:y=268:w=8:h=26:color=0xff6a1b@0.99:t=fill","drawbox=x=48:y=277:w=5:h=15:color=0xffffc2@0.99:t=fill");ico("crown",18,297,28,"#ffce38",39);add("channelTitle",53,301,21,"#f5f7ff",150,true);
- add("mineName",128,350,22,"#ffffff",150,true);ico("verifiedMine",282,350,24,"#168cff",30);add("mineHandle",128,380,15,"#d8e5ff",150,true);
- const channelCols=[{x:23,w:98,label:"channelSubscribersLabel",est:"mineSubscribers",api:"mineApiSubscribers"},{x:128,w:98,label:"channelViewsLabel",est:"mineViews",api:"mineApiViews"},{x:232,w:98,label:"channelVideosLabel",est:"mineVideos",api:"mineApiVideos"}];
- for(const c of channelCols){add(c.label,c.x,418,12,"#dce7ff",c.w,true,"center");}
- add("channelEstLabel",22,444,11,"#aabce8",35,true);add("channelApiLabel",22,469,11,"#aabce8",35,true);
- for(const c of channelCols){add(c.est,c.x+30,441,15,"#ffffff",66,true,"center");add(c.api,c.x+30,466,15,"#ffffff",66,true,"center");}
- f.push("drawbox=x=122:y=400:w=1:h=75:color=0x29416e@0.9:t=1","drawbox=x=226:y=400:w=1:h=75:color=0x29416e@0.9:t=1");
+ activeLayer="fedeProfile";
+ setSubLayer("identityIcons");ico("verifiedLucan",314,438,22,"#168cff",25);
+ setSubLayer("identityText");add("profileName",45,435,26,"#ffffff",310,true,"center");add("profileHandle",45,469,16,"#d8e5ff",310,true,"center");
  activeLayer="mainSubscriberPanel";
- // MAIN SUBSCRIBER PANEL
- setSubLayer("headingAndIcon");ico("trendIcon",365,91,35,"#18dfff",42);add("mainLabel",408,96,16,"#eaf3ff",264,true);add("mainSubLabel",408,117,14,"#eaf3ff",264,true);
- // Subscriber values are live textfile inputs reloaded by the persistent FFmpeg filter graph.
- setSubLayer("subscriberValue");add("lucanSubscribers",345,171,54,"#ffffff",338,true,"center");
- const pts=[[370,370],[405,358],[440,345],[475,330],[510,319],[545,305],[580,289],[615,275],[651,265]];
- setSubLayer("chartGrid");for(let gy=300;gy<=375;gy+=25)f.push("drawbox=x=365:y="+gy+":w=294:h=1:color=0x167c9b@0.18:t=fill");
- setSubLayer("animatedLineAndGlow");for(let i=0;i<pts.length-1;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],steps=xx-x;for(let j=0;j<steps;j+=5){const py=STATIC_CHART_DECORATION?String(y+(yy-y)*j/steps):"("+y+(yy-y)*j/steps+"+2.2*sin(t*1.7+"+(i*.73+j*.055).toFixed(3)+"))";f.push("drawbox=x="+(x+j)+":y="+py+":w=5:h=(376-"+py+"):color=0x11d9df@0.12:t=fill","drawbox=x="+(x+j-3)+":y=("+py+"-4):w=11:h=11:color=0x00dfff@0.22:t=fill","drawbox=x="+(x+j)+":y=("+py+"-1):w=5:h=3:color=0x54ffff@0.98:t=fill");}}
- setSubLayer("chartMarkers");for(let i=0;i<pts.length;i++){const [x,y]=pts[i],py=STATIC_CHART_DECORATION?String(y):"("+y+"+2.2*sin(t*1.7+"+(i*.73).toFixed(3)+"))";f.push("drawbox=x="+(x-7)+":y=("+py+"-7):w=14:h=14:color=0x00e6c3@0.22:t=fill","drawbox=x="+(x-3)+":y=("+py+"-3):w=7:h=7:color=0xd5ffff@0.99:t=fill");}
- setSubLayer("metricDividers");f.push("drawbox=x=365:y=376:w=294:h=1:color=0x34517f@0.9:t=1","drawbox=x=464:y=393:w=1:h=61:color=0x29416e@0.9:t=1","drawbox=x=560:y=393:w=1:h=61:color=0x29416e@0.9:t=1");
- setSubLayer("metricLabels");add("estimateLabel",367,391,10,"#dce7ff",94,true,"center");add("hourlyLabel",467,391,10,"#dce7ff",90,true,"center");add("dailyLabel",563,391,10,"#dce7ff",90,true,"center");
- setSubLayer("metricValues");add("estimate",367,429,18,"#25e5c0",94,true,"center");add("hourly",467,429,18,"#25e5c0",90,true,"center");add("daily",563,429,18,"#25e5c0",90,true,"center");
- activeLayer="gainChart";
- // GAIN PER SECOND PANEL: chart is confined to y=275..380.
- setSubLayer("headingAndIcon");ico("bolt",713,90,39,"#16dfff",44);add("gainLabel",757,103,17,"#eaf3ff",207,true);
- setSubLayer("gainValue");add("gainPerSecond",700,174,66,"#ffffff",264,true,"center");
- const bars=[34,46,38,58,72,54,78,91,68,94,100,84,96,100,78,92];
- setSubLayer("animatedBarsAndGlow");for(let i=0;i<bars.length;i++){const x=700+i*15,phase=(i*.61).toFixed(3),height=STATIC_CHART_DECORATION?String(bars[i]):"("+bars[i]+"+4*sin(t*2.1+"+phase+"))",top="(380-"+height+")";f.push("drawbox=x="+(x-4)+":y=("+top+"-5):w=19:h=("+height+"+10):color=0xc020ff@0.24:t=fill","drawbox=x="+(x-1)+":y=("+top+"-2):w=15:h=("+height+"+4):color=0xff25d4@0.18:t=fill","drawbox=x="+x+":y="+top+":w=11:h=("+height+"*0.34):color=0xff3bdc@0.99:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.34)):w=11:h=("+height+"*0.33):color=0xc72cff@0.99:t=fill","drawbox=x="+x+":y=("+top+"+("+height+"*0.67)):w=11:h=("+height+"*0.33):color=0x783bff@0.99:t=fill");}
- setSubLayer("averageCardDecor");f.push("drawbox=x=700:y=383:w=264:h=1:color=0x3c3975@0.9:t=1","drawbox=x=708:y=399:w=248:h=62:color=0x9b20ff@0.20:t=fill","drawbox=x=712:y=403:w=240:h=52:color=0x9b20ff@0.26:t=fill","drawbox=x=715:y=405:w=234:h=48:color=0x260b58@0.98:t=fill","drawbox=x=715:y=405:w=234:h=48:color=0x8b22ff@0.98:t=3","drawbox=x=718:y=408:w=228:h=2:color=0xe45cff@0.85:t=fill");
- setSubLayer("averageCardContent");ico("pulseIcon",738,412,31,"#d27cff",42);add("liveAverageLabel",786,420,17,"#f5d8ff",155,true);
+ setSubLayer("headingAndIcon");ico("trendIcon",432,143,34,"#18dfff",42);add("mainLabel",477,150,19,"#eaf3ff",510,true);add("mainSubLabel",477,176,13,"#aab8df",510,true);
+ setSubLayer("subscriberValue");add("lucanSubscribers",400,215,76,"#ffffff",850,true,"center");
  activeLayer="remainingPanel";
- // REMAINING PANEL
- ico("flagIcon",1003,91,36,"#eaf3ff",42);add("remainingLabel",1047,96,15,"#f5f7ff",215,true,"center");add("remainingSubLabel",1047,119,16,"#f5f7ff",215,true,"center");
- add("remaining",990,185,50,"#ffffff",270,true,"center");
- const pct=Math.max(0,Math.min(100,Number(String(lastValues.get("progressPercent")||sample.progressPercent).replace("%",""))||0)),width=Math.max(0,Math.round(2.25*pct));
- f.push("drawbox=x=1007:y=304:w=239:h=18:color=0x07152f@1.0:t=fill","drawbox=x=1007:y=304:w=239:h=2:color=0x27a9ff@1.0:t=fill","drawbox=x=1007:y=320:w=239:h=2:color=0x8b36ff@1.0:t=fill","drawbox=x=1007:y=304:w="+width+":h=18:color=0x9b22ff@1.0:t=fill");
- const steps=Math.ceil(width/4);for(let i=0;i<steps;i++){const x=1007+i*4,w=Math.min(4,width-i*4),t=i/Math.max(1,steps-1),r=Math.round(139*(1-t)),g=Math.round(34+156*t),b=255;f.push("drawbox=x="+x+":y=304:w="+w+":h=18:color=0x"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("")+"@1.0:t=fill");}
- add("progressPercent",1207,286,17,"#f5f7ff",54,true,"center");
- f.push("drawbox=x=1004:y=369:w=248:h=1:color=0x3c3975@0.9:t=1","drawbox=x=999:y=397:w=256:h=62:color=0x9b20ff@0.20:t=fill","drawbox=x=1002:y=400:w=250:h=56:color=0x9b20ff@0.28:t=fill","drawbox=x=1005:y=403:w=244:h=50:color=0x270a5a@0.98:t=fill","drawbox=x=1005:y=403:w=244:h=50:color=0xb12cff@0.98:t=3","drawbox=x=1008:y=406:w=238:h=2:color=0xe45cff@0.85:t=fill");
- ico("targetIcon",1017,411,32,"#e3aaff",42);add("progressLabel",1064,418,16,"#f7e5ff",173,true);
+ ico("flagIcon",438,345,25,"#eaf3ff",32);add("remainingLabel",474,350,14,"#d7e3ff",270,true);add("remainingSubLabel",474,370,11,"#aab8df",270,true);
+ add("remaining",430,383,36,"#ffffff",310,true,"center");
+ ico("bolt",831,345,26,"#16dfff",32);add("gainLabel",868,350,14,"#d7e3ff",270,true);
+ add("gainPerSecond",825,383,36,"#ffffff",300,true,"center");
+ f.push("drawbox=x=430:y=430:w=760:h=10:color=0x07152f@1.0:t=fill","drawbox=x=430:y=430:w=760:h=2:color=0x27a9ff@1.0:t=fill","drawbox=x=430:y=438:w=760:h=2:color=0x8b36ff@1.0:t=fill");
+ const pct=Math.max(0,Math.min(100,Number(String(lastValues.get("progressPercent")||sample.progressPercent).replace("%",""))||0)),progressWidth=Math.max(0,Math.round(7.6*pct));
+ f.push("drawbox=x=430:y=430:w="+progressWidth+":h=10:color=0x9b22ff@1.0:t=fill");
+ const pctSteps=Math.ceil(progressWidth/4);for(let i=0;i<pctSteps;i++){const x=430+i*4,w=Math.min(4,progressWidth-i*4),t=i/Math.max(1,pctSteps-1),r=Math.round(139*(1-t)),g=Math.round(34+156*t),b=255;f.push("drawbox=x="+x+":y=430:w="+w+":h=10:color=0x"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("")+"@1.0:t=fill");}
+ add("progressPercent",1140,426,17,"#f5f7ff",80,true,"center");
+ setSubLayer("metricLabels");add("estimateLabel",440,452,11,"#dce7ff",190,true,"center");add("hourlyLabel",665,452,11,"#dce7ff",190,true,"center");add("dailyLabel",890,452,11,"#dce7ff",190,true,"center");
+ setSubLayer("metricValues");add("estimate",440,477,21,"#25e5c0",190,true,"center");add("hourly",665,477,21,"#25e5c0",190,true,"center");add("daily",890,477,21,"#25e5c0",190,true,"center");
  activeLayer="musicTicker";
  // MUSIC TICKER — moved into the unused header gap so it has a dedicated row without changing dashboard panels.
  f.push("drawbox=x=658:y=12:w=460:h=42:color=0x7d35ff@0.30:t=fill","drawbox=x=660:y=14:w=456:h=38:color=0x081329@0.96:t=fill","drawbox=x=660:y=14:w=456:h=1:color=0x27a9ff@0.82:t=fill","drawbox=x=660:y=51:w=456:h=1:color=0x8b36ff@0.82:t=fill","drawtext=fontfile='"+esc(boldFont)+"':textfile='"+esc(ensureTextFile("musicTrack"))+"':reload="+textReloadFrames+":expansion=none:x='1100-text_w-mod(t*45\\,text_w+290)':y=25:fontsize=13:fontcolor=#f5f7ff:borderw=0:shadowcolor=#27a9ff@0.35:shadowx=0:shadowy=1:fix_bounds=1","drawbox=x='0+0*sin(t*0.01)':y=15:w=810:h=36:color=0x081329@0.98:t=fill","drawbox=x='1100+0*sin(t*0.01)':y=15:w=180:h=36:color=0x081329@0.98:t=fill");
@@ -195,10 +161,10 @@ function ensureBackground(){
  if(!fs.existsSync(BG_FILE)||report?.version!==BG_VERSION)throw Error("FFmpeg background version verification failed; expected "+BG_VERSION+".");
  backgroundReady=true;stageMemory("ensure-background-ready",{fileBytes:fs.statSync(BG_FILE).size});return BG_FILE;
 }
-const PANEL_BACKGROUND_FILTER="drawbox=x=9:y=69:w=329:h=220:color=0x9b4bff@0.72:t=1,drawbox=x=10:y=70:w=327:h=218:color=0x050a1c@0.74:t=fill,drawbox=x=347:y=69:w=334:h=416:color=0x39c5ff@0.72:t=1,drawbox=x=348:y=70:w=332:h=414:color=0x050a1c@0.74:t=fill,drawbox=x=689:y=69:w=286:h=416:color=0x9b4bff@0.72:t=1,drawbox=x=690:y=70:w=284:h=414:color=0x050a1c@0.74:t=fill,drawbox=x=984:y=69:w=287:h=416:color=0x9b4bff@0.72:t=1,drawbox=x=985:y=70:w=285:h=414:color=0x050a1c@0.74:t=fill,drawbox=x=9:y=328:w=329:h=159:color=0x39c5ff@0.72:t=1,drawbox=x=10:y=329:w=327:h=157:color=0x050a1c@0.74:t=fill,drawbox=x=9:y=498:w=1262:h=164:color=0x9b4bff@0.72:t=1,drawbox=x=10:y=499:w=1260:h=162:color=0x050a1c@0.74:t=fill";
+const PANEL_BACKGROUND_FILTER="drawbox=x=15:y=82:w=350:h=410:color=0x9b4bff@0.72:t=1,drawbox=x=16:y=83:w=348:h=408:color=0x050a1c@0.82:t=fill,drawbox=x=380:y=82:w=875:h=410:color=0x39c5ff@0.72:t=1,drawbox=x=381:y=83:w=873:h=408:color=0x050a1c@0.82:t=fill,drawbox=x=9:y=498:w=1262:h=164:color=0x9b4bff@0.72:t=1,drawbox=x=10:y=499:w=1260:h=162:color=0x050a1c@0.82:t=fill";
 function ensurePanelBackground(base){
  stageMemory("panel-background-enter");
- const signature=crypto.createHash("sha1").update(BG_VERSION+"|panel-backgrounds-before-avatars-v2-stronger-contrast").digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-panels-"+signature+".png");
+ const signature=crypto.createHash("sha1").update(BG_VERSION+"|panel-backgrounds-before-avatars-v3-fede-hero").digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-panels-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0)return out;
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const result=runFfmpegSync("panel-background-ffmpeg",["-hide_banner","-loglevel","error","-i",base,"-vf",PANEL_BACKGROUND_FILTER,"-frames:v","1","-y",out],{encoding:"utf8",timeout:20000,maxBuffer:1024*1024});
@@ -207,16 +173,16 @@ function ensurePanelBackground(base){
 }
 function ensureOdometerAtlas(){
  stageMemory("odometer-atlas-enter");
- const fontStat=fs.statSync(boldFont),signature=crypto.createHash("sha1").update(boldFont+"|"+fontStat.size+"|"+fontStat.mtimeMs+"|inter-odometer-atlas-v6-cell96-sign-comma-period-glyphs").digest("hex").slice(0,16),out=path.join(DATA_DIR,"odometer-digits-"+signature+".png");
+ const fontStat=fs.statSync(boldFont),signature=crypto.createHash("sha1").update(boldFont+"|"+fontStat.size+"|"+fontStat.mtimeMs+"|inter-odometer-atlas-v7-cell136-large-glyphs").digest("hex").slice(0,16),out=path.join(DATA_DIR,"odometer-digits-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>100)return out;
  fs.mkdirSync(DATA_DIR,{recursive:true});
- const filters=[],cellH=96;
- for(let i=0;i<22;i++)filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='"+(i%10)+"':x=(w-text_w)/2:y="+(i*cellH+3)+":fontsize=51:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
- filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='\\,':x=(w-text_w)/2:y="+(22*cellH+3)+":fontsize=51:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
- filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='+':x=(w-text_w)/2:y="+(23*cellH+3)+":fontsize=51:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
- filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='-':x=(w-text_w)/2:y="+(24*cellH+3)+":fontsize=51:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
- filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='.':x=(w-text_w)/2:y="+(25*cellH+3)+":fontsize=51:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
- const source="nullsrc=s=44x2496,format=rgba,geq=r=0:g=0:b=0:a=0";
+ const filters=[],cellH=136;
+ for(let i=0;i<22;i++)filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='"+(i%10)+"':x=(w-text_w)/2:y="+(i*cellH+3)+":fontsize=76:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
+ filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='\\,':x=(w-text_w)/2:y="+(22*cellH+3)+":fontsize=76:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
+ filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='+':x=(w-text_w)/2:y="+(23*cellH+3)+":fontsize=76:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
+ filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='-':x=(w-text_w)/2:y="+(24*cellH+3)+":fontsize=76:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
+ filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='.':x=(w-text_w)/2:y="+(25*cellH+52)+":fontsize=76:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
+ const source="nullsrc=s=64x3536,format=rgba,geq=r=0:g=0:b=0:a=0";
  const result=runFfmpegSync("odometer-atlas-ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i",source,"-vf",filters.join(","),"-frames:v","1","-threads","1","-y",out],{encoding:"utf8",timeout:20000,maxBuffer:1024*1024});
  if(result.error||result.status!==0||!fs.existsSync(out)||fs.statSync(out).size<100)throw Error("FFmpeg odometer digit atlas generation failed: "+(result.stderr||result.error?.message||"empty atlas").slice(-1200));
  stageMemory("odometer-atlas-ready",{fileBytes:fs.statSync(out).size,cellHeight:cellH,digitCropHeight:87});return out;
@@ -227,11 +193,11 @@ function composeOdometers(base,largeValue){
  stageMemory("odometer-composition-enter");
  const atlas=ensureOdometerAtlas(),items=[];
  prepareOdometerMotion("lucanSubscribers",largeValue??sample.lucanSubscribers);
- const large=String(largeValue??sample.lucanSubscribers).replace(/[^0-9,]/g,""),largeChars=[...large],largeDigitW=34,largeCommaW=22,largeWidth=largeChars.reduce((sum,c)=>sum+(c===","?largeCommaW:largeDigitW),0);
- let largeX=365+Math.round((298-largeWidth)/2),largeIndex=0;
+ const large=String(largeValue??sample.lucanSubscribers).replace(/[^0-9,]/g,""),largeChars=[...large],largeDigitW=50,largeCommaW=28,largeWidth=largeChars.reduce((sum,c)=>sum+(c===","?largeCommaW:largeDigitW),0);
+ let largeX=400+Math.round((850-largeWidth)/2),largeIndex=0;
  for(const char of largeChars){
-  const comma=char===",",cropW=comma?22:largeDigitW;
-  if(/[0-9]/.test(char))items.push({kind:"main",char,x:largeX,y:162,spriteW:cropW,spriteH:87,cropSourceW:34,cropX:5,cropY:(10+Number(char))*96,viewportX:largeX,viewportY:162,cellW:cropW,cellH:87,motion:getOdometerMotion("lucanSubscribers",largeIndex)});
+  const comma=char===",",cropW=comma?28:largeDigitW;
+  if(/[0-9]/.test(char))items.push({kind:"main",char,x:largeX,y:215,spriteW:cropW,spriteH:128,cropSourceW:64,cropHeight:128,cropX:0,cropY:(10+Number(char))*136,viewportX:largeX,viewportY:215,cellW:cropW,cellH:128,motion:getOdometerMotion("lucanSubscribers",largeIndex)});
   largeX+=cropW;largeIndex++;
  }
  const charWidth=(c,size,key)=>/[0-9]/.test(c)?size*.62:c===","||c===":"?size*.28:c==="."?size*.20:c===" "?size*.32:c==="%"?size*.78:c==="/"?size*.34:c==="+"?size*(key==="gainPerSecond"?0.95:.56):/[A-Za-z]/.test(c)?size*.53:size*.38;
@@ -244,8 +210,8 @@ function composeOdometers(base,largeValue){
   for(const char of value){
    const advance=charWidth(char,field.size,field.key);
    if(/[0-9]/.test(char)||(field.key==="gainPerSecond"&&(char==="+"||char==="-"||char==="."))){
-    const scale=field.size/51,isSign=char==="+"||char==="-",isComma=char===",",isPeriod=char==".",plusBoost=isSign&&char==="+"?1.05:1,spriteW=Math.max(isPeriod?3:6,Math.round(isPeriod?field.size*.28:isComma?field.size*.34:isPeriod?field.size*.20:(isSign?44:34)*scale*plusBoost)),spriteH=Math.max(isPeriod?3:12,Math.round((isPeriod?18:87)*scale*(isSign&&char==="+"?1.35:1))),commaOffset=isComma?Math.round(22*scale):0,periodOffset=isPeriod?Math.round(25*scale):0,cellW=Math.max(spriteW,Math.round(field.size*(isSign?0.56:isComma?0.34:isPeriod?0.20:0.62))),cellH=isSign?Math.max(104,Math.round(spriteH+18)):isComma?Math.max(14,Math.round(spriteH+commaOffset+3)):isPeriod?Math.max(14,Math.round(periodOffset+spriteH+3)):Math.max(14,Math.round(spriteH+3)),boxX=Math.round(x+(advance-cellW)/2),boxY=Math.round(field.y-2),cropY=isSign?(char==="+"?23:24)*96:isComma?22*96:isPeriod?25*96+38:(10+Number(char))*96;
-    items.push({kind:"small",field,char,x:Math.round(x+(advance-spriteW)/2),y:Math.round(field.y-21*scale+(isSign?8:0)),spriteW,spriteH,cropSourceW:isSign||isComma||isPeriod?44:34,cropHeight:isPeriod?18:87,cropX:isSign||isComma||isPeriod?0:5,cropY,viewportX:boxX,viewportY:boxY,cellW,cellH,boxX,boxY,color:isSign&&char==="+"?"#25e5c0":field.color,signOffset:isSign?8:0,commaOffset,relativeY:periodOffset,motion:isSign||isComma||isPeriod?null:getOdometerMotion(field.key,digitIndex)});
+    const scale=field.size/76,isSign=char==="+"||char==="-",isComma=char===",",isPeriod=char==".",plusBoost=isSign&&char==="+"?1.05:1,spriteW=Math.max(isPeriod?3:6,Math.round(isPeriod?field.size*.28:isComma?field.size*.34:isPeriod?field.size*.20:64*scale*plusBoost)),spriteH=Math.max(isPeriod?3:12,Math.round((isPeriod?28:128)*scale*(isSign&&char==="+"?1.35:1))),commaOffset=isComma?Math.round(22*scale):0,periodOffset=isPeriod?Math.round(25*scale):0,cellW=Math.max(spriteW,Math.round(field.size*(isSign?0.56:isComma?0.34:isPeriod?0.20:0.62))),cellH=isSign?Math.max(104,Math.round(spriteH+18)):isComma?Math.max(14,Math.round(spriteH+commaOffset+3)):isPeriod?Math.max(14,Math.round(periodOffset+spriteH+3)):Math.max(14,Math.round(spriteH+3)),boxX=Math.round(x+(advance-cellW)/2),boxY=Math.round(field.y-2),cropY=isSign?(char==="+"?23:24)*136:isComma?22*136:isPeriod?25*136+52:(10+Number(char))*136;
+    items.push({kind:"small",field,char,x:Math.round(x+(advance-spriteW)/2),y:Math.round(field.y-21*scale+(isSign?8:0)),spriteW,spriteH,cropSourceW:isSign||isComma||isPeriod?44:34,cropHeight:128,cropX:0,cropY,viewportX:boxX,viewportY:boxY,cellW,cellH,boxX,boxY,color:isSign&&char==="+"?"#25e5c0":field.color,signOffset:isSign?8:0,commaOffset,relativeY:periodOffset,motion:isSign||isComma||isPeriod?null:getOdometerMotion(field.key,digitIndex)});
    }
    x+=advance;digitIndex++;
   }
@@ -259,7 +225,7 @@ function composeOdometers(base,largeValue){
   const left=Math.min(...group.map(v=>v.viewportX)),top=Math.min(...group.map(v=>v.viewportY)),right=Math.max(...group.map(v=>v.viewportX+v.cellW)),bottom=Math.max(...group.map(v=>v.viewportY+v.cellH));
   regions.push({key,items:group,x:left,y:top,width:right-left,height:bottom-top});
  }
- const stat=fs.statSync(base),signature=crypto.createHash("sha1").update("ffmpeg-native-regional-odometer-compositor-v11-native-font-commas|"+base+"|"+stat.size+"|"+stat.mtimeMs+"|"+JSON.stringify(items.map(v=>[v.kind,v.field?.key||"",v.char,v.x,v.y,v.spriteW,v.spriteH,v.color||"white",v.boxX??null,v.boxY??null,v.motion||null]))).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-odometers-"+signature+".png");
+ const stat=fs.statSync(base),signature=crypto.createHash("sha1").update("ffmpeg-native-regional-odometer-compositor-v12-fede-large-digits|"+base+"|"+stat.size+"|"+stat.mtimeMs+"|"+JSON.stringify(items.map(v=>[v.kind,v.field?.key||"",v.char,v.x,v.y,v.spriteW,v.spriteH,v.color||"white",v.boxX??null,v.boxY??null,v.motion||null]))).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-odometers-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>100)return out;
  const graph=[],spriteOffsetByItem=new Map();let spriteCount=0;for(const item of items){spriteOffsetByItem.set(item,spriteCount);spriteCount+=item.motion?2:(item.kind==="small"&&item.field&&item.field.key==="gainPerSecond"&&item.char==="."?0:1);}const branches=Array.from({length:spriteCount},(_,i)=>"[atlas"+i+"]");
  graph.push("[1:v]split="+spriteCount+branches.join(""));
@@ -274,7 +240,7 @@ function composeOdometers(base,largeValue){
    graph.push("color=c=black@0:s="+item.cellW+"x"+item.cellH+":r=1:d=0.04,format=rgba"+cellCurrent);
    const addDigitLayer=(digit,relativeY)=>{
     if(item.kind==="small"&&item.field&&item.field.key==="gainPerSecond"&&digit==="."){const dot=Math.max(5,Math.round(item.field.size*.10)),next="[odometerCellLayer"+ri+"_"+itemIndex+"_"+(++itemLayer)+"]";graph.push(cellCurrent+"drawbox=x="+Math.round((item.cellW-dot)/2)+":y="+Math.round(relativeY+item.spriteH*.62)+":w="+dot+":h="+dot+":color="+item.field.color+":t=fill"+next);cellCurrent=next;return;}
-    const index=spriteOffsetByItem.get(item)+itemLayer++,label="odometerDigit"+index,sourceY=/^[0-9]$/.test(digit)?(10+Number(digit))*96:item.cropY;
+    const index=spriteOffsetByItem.get(item)+itemLayer++,label="odometerDigit"+index,sourceY=/^[0-9]$/.test(digit)?(10+Number(digit))*136:item.cropY;
     let filters="crop="+(item.cropSourceW||item.spriteW)+":"+(item.cropHeight||87)+":"+item.cropX+":"+sourceY;
     if(item.kind==="small"||item.cropSourceW!==item.spriteW){
      filters+=",scale="+item.spriteW+":"+item.spriteH+":flags=lanczos";
@@ -318,7 +284,7 @@ function composeOdometers(base,largeValue){
 
 function composeBackground(lucanAvatar,mineAvatar,options={}){
  stageMemory("compose-background-enter",{lucanAvatar:!!lucanAvatar,mineAvatar:!!mineAvatar});
- const avatars=[{file:lucanAvatar,x:12,y:78,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:28,y:346,size:68,start:[0,215,255],end:[35,105,255]}].filter(a=>a.file&&fs.existsSync(a.file));
+ const avatars=[{file:lucanAvatar,x:35,y:115,size:300,start:[0,220,255],end:[255,45,220]}].filter(a=>a.file&&fs.existsSync(a.file));
  const template=ensureBackground();stageMemory("compose-background-template-ready");probeStage(template,"00-background-template");const base=ensurePanelBackground(template);stageMemory("compose-background-panels-ready");if(!avatars.length){const result=options.includeOdometers===false?base:composeOdometers(base,lastValues.get("lucanSubscribers")||sample.lucanSubscribers);stageMemory("compose-background-no-avatars-ready");return result;}
  const signature=crypto.createHash("sha1").update("avatar-ring-soft-neon-saturation-v7|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0){probeStage(out,"99-composited-avatar-cache");stageMemory("avatar-composition-cache-hit",{fileBytes:fs.statSync(out).size});if(options.includeOdometers===false){stageMemory("compose-background-cache-hit-ready");return out;}const result=composeOdometers(out,lastValues.get("lucanSubscribers")||sample.lucanSubscribers);stageMemory("compose-background-cache-hit-ready");return result;}
