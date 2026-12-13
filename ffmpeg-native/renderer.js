@@ -115,7 +115,7 @@ function buildFilter(){
  for(let r=0;r<3;r++)for(let c=0;c<4;c++)add(keys[r][c],[188,458,728,998][c],570+r*28,17,c%2===0?"#25e5c0":"#e9eaff",245,true);
  activeLayer="footer";
  // FOOTER — grouped labels and bold values; conversions are subordinate to the growth-rate group.
- add("updatedLabel",20,655,12,"#aabce8",170,true,"center");add("updated",20,680,20,"#f5f7ff",170,true,"center");
+ add("updatedLabel",20,655,12,"#aabce8",170,true,"center");add("updated",20,680,13,"#f5f7ff",170,true,"center");
  add("growthLabel",205,655,12,"#c99bff",200,true,"center");add("growth",205,680,22,"#e8a0ff",200,true,"center");
  add("perMinuteLabel",420,655,12,"#aabce8",150,true,"center");add("perMinute",420,678,22,"#ffffff",150,true,"center");
  add("perHourLabel",590,655,12,"#aabce8",150,true,"center");add("perHour",590,678,22,"#ffffff",150,true,"center");
@@ -197,7 +197,7 @@ function composeOdometers(base,largeValue){
  let largeX=400+Math.round((850-largeWidth)/2),largeIndex=0;
  for(const char of largeChars){
   const comma=char===",",cropW=comma?28:largeDigitW;
-  if(/[0-9]/.test(char))items.push({kind:"main",char,x:largeX,y:215,spriteW:cropW,spriteH:128,cropSourceW:64,cropHeight:128,cropX:0,cropY:(10+Number(char))*136,viewportX:largeX,viewportY:215,cellW:cropW,cellH:128,motion:getOdometerMotion("lucanSubscribers",largeIndex)});
+  if(/[0-9]/.test(char)||comma)items.push({kind:"main",char,x:largeX,y:215,spriteW:cropW,spriteH:128,cropSourceW:64,cropHeight:128,cropX:0,cropY:comma?22*136:(10+Number(char))*136,viewportX:largeX,viewportY:215,cellW:cropW,cellH:128,motion:getOdometerMotion("lucanSubscribers",largeIndex)});
   largeX+=cropW;largeIndex++;
  }
  const charWidth=(c,size,key)=>/[0-9]/.test(c)?size*.62:c===","||c===":"?size*.28:c==="."?size*.20:c===" "?size*.32:c==="%"?size*.78:c==="/"?size*.34:c==="+"?size*(key==="gainPerSecond"?0.95:.56):/[A-Za-z]/.test(c)?size*.53:size*.38;
