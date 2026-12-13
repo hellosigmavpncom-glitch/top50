@@ -9,7 +9,7 @@ const STAGE_DIAGNOSTICS=process.env.FFMPEG_NATIVE_STAGE_LOG==="1";
 function stageMemory(){}
 function runFfmpegSync(stage,args,options){const started=performance.now(),filterIndex=args.indexOf("-filter_complex"),filter=filterIndex>=0?String(args[filterIndex+1]||""):"",inputs=[];for(let i=0;i<args.length-1;i++)if(args[i]==="-i")inputs.push(path.basename(String(args[i+1])));const outputIndex=args.lastIndexOf("-y"),output=outputIndex>=0?path.basename(String(args[outputIndex+1])):null,details={stage,timeoutMs:options?.timeout??null,inputs,output,filterGraphChars:filter.length,filterNodes:filter?filter.split(";").length:0,filterGraphSha1:filter?crypto.createHash("sha1").update(filter).digest("hex").slice(0,12):null};console.log("[FFMPEG_RENDERER_COMMAND_STARTED] "+JSON.stringify(details));const result=spawnSync(FFMPEG,args,options),durationMs=Number((performance.now()-started).toFixed(1)),summary={...details,durationMs,status:result.status,signal:result.signal,error:result.error?{message:result.error.message,code:result.error.code,errno:result.error.errno,syscall:result.error.syscall,path:result.error.path}:null,stderrTail:String(result.stderr||"").slice(-3000),stdoutTail:String(result.stdout||"").slice(-1000)};if(result.error||result.status!==0){console.error("[FFMPEG_RENDERER_COMMAND_FAILED] "+JSON.stringify(summary));}else console.log("[FFMPEG_RENDERER_COMMAND_FINISHED] "+JSON.stringify(summary));return result;}
 function probeStage(file,label){if(!STAGE_DIAGNOSTICS||!file||!fs.existsSync(file))return;const p=spawnSync(process.env.FFPROBE_PATH||"ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=codec_name,width,height,pix_fmt,color_range,color_space,color_primaries,color_transfer,bits_per_raw_sample","-of","json",file],{encoding:"utf8",timeout:5000,maxBuffer:1024*1024});let stream=null;try{stream=JSON.parse(p.stdout||"{}").streams?.[0]||null;}catch{}console.log("[FFMPEG-STAGE] "+JSON.stringify({stage:label,file:path.basename(file),probeOk:p.status===0,stream,error:p.error?.message||p.stderr?.trim()||null}));}
-const BG_VERSION="ffmpeg-neon-aurora-v13-fede-hero";
+const BG_VERSION="ffmpeg-neon-aurora-v14-fede-layout";
 const STATIC_CHART_DECORATION=! ["0","false","off"].includes(String(process.env.FFMPEG_NATIVE_STATIC_CHARTS??"1").toLowerCase());
 const TEMPLATE_FILE=path.join(ROOT,"template","generated","dashboard-template.png");
 const BG_FILE=TEMPLATE_FILE;
@@ -43,8 +43,8 @@ const ODOMETER_LAYOUT=[
  {key:"estimate",x:440,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
  {key:"hourly",x:665,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
  {key:"daily",x:890,y:477,size:21,color:"#25e5c0",width:190,align:"center"},
- {key:"gainPerSecond",x:825,y:383,size:36,color:"#ffffff",width:300,align:"center"},
- {key:"remaining",x:430,y:383,size:36,color:"#ffffff",width:310,align:"center"},
+ 
+ {key:"remaining",x:500,y:374,size:42,color:"#ffffff",width:600,align:"center"},
  {key:"progressPercent",x:1140,y:426,size:17,color:"#f5f7ff",width:80,align:"center"},
  {key:"sourceEstSubscribers",x:188,y:570,size:17,color:"#25e5c0",width:245,align:"left"},
  {key:"sourceApiSubscribers",x:458,y:570,size:17,color:"#e9eaff",width:245,align:"left"},
@@ -58,11 +58,11 @@ const ODOMETER_LAYOUT=[
  {key:"sourceApiVideos",x:458,y:626,size:17,color:"#e9eaff",width:245,align:"left"},
  {key:"freeEstVideos",x:728,y:626,size:17,color:"#25e5c0",width:245,align:"left"},
  {key:"freeApiVideos",x:998,y:626,size:17,color:"#e9eaff",width:245,align:"left"},
- {key:"updated",x:30,y:671,size:25,color:"#f5f7ff",width:195,align:"center"},
- {key:"growth",x:255,y:671,size:27,color:"#e8a0ff",width:260,align:"center"},
- {key:"perMinute",x:555,y:671,size:22,color:"#ffffff",width:130,align:"center"},
- {key:"perHour",x:710,y:671,size:22,color:"#ffffff",width:145,align:"center"},
- {key:"perDay",x:875,y:671,size:22,color:"#ffffff",width:165,align:"center"}
+ 
+ 
+ {key:"perMinute",x:420,y:678,size:22,color:"#ffffff",width:150,align:"center"},
+ {key:"perHour",x:590,y:678,size:22,color:"#ffffff",width:150,align:"center"},
+ {key:"perDay",x:760,y:678,size:22,color:"#ffffff",width:150,align:"center"}
 ];
 const LIVE_ODOMETER_LAYOUT=[{key:"lucanSubscribers",x:400,y:215,size:76,color:"#ffffff",width:850,align:"center"},...ODOMETER_LAYOUT.map(item=>({...item}))];
 const ODOMETER_KEYS=new Set(LIVE_ODOMETER_LAYOUT.map(item=>item.key));
@@ -87,17 +87,16 @@ function buildFilter(){
  setSubLayer("headingAndIcon");ico("trendIcon",432,143,34,"#18dfff",42);add("mainLabel",477,150,19,"#eaf3ff",510,true);add("mainSubLabel",477,176,13,"#aab8df",510,true);
  setSubLayer("subscriberValue");add("lucanSubscribers",400,215,76,"#ffffff",850,true,"center");
  activeLayer="remainingPanel";
- ico("flagIcon",438,345,25,"#eaf3ff",32);add("remainingLabel",474,350,14,"#d7e3ff",270,true);add("remainingSubLabel",474,370,11,"#aab8df",270,true);
- add("remaining",430,383,36,"#ffffff",310,true,"center");
- ico("bolt",831,345,26,"#16dfff",32);add("gainLabel",868,350,14,"#d7e3ff",270,true);
- add("gainPerSecond",825,383,36,"#ffffff",300,true,"center");
+ ico("flagIcon",520,312,25,"#eaf3ff",32);add("remainingLabel",560,319,15,"#eaf3ff",500,true,"center");add("remainingSubLabel",560,341,12,"#aab8df",500,true,"center");
+ add("remaining",500,374,42,"#ffffff",600,true,"center");
+ 
  f.push("drawbox=x=430:y=430:w=760:h=10:color=0x07152f@1.0:t=fill","drawbox=x=430:y=430:w=760:h=2:color=0x27a9ff@1.0:t=fill","drawbox=x=430:y=438:w=760:h=2:color=0x8b36ff@1.0:t=fill");
  const pct=Math.max(0,Math.min(100,Number(String(lastValues.get("progressPercent")||sample.progressPercent).replace("%",""))||0)),progressWidth=Math.max(0,Math.round(7.6*pct));
  f.push("drawbox=x=430:y=430:w="+progressWidth+":h=10:color=0x9b22ff@1.0:t=fill");
  const pctSteps=Math.ceil(progressWidth/4);for(let i=0;i<pctSteps;i++){const x=430+i*4,w=Math.min(4,progressWidth-i*4),t=i/Math.max(1,pctSteps-1),r=Math.round(139*(1-t)),g=Math.round(34+156*t),b=255;f.push("drawbox=x="+x+":y=430:w="+w+":h=10:color=0x"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("")+"@1.0:t=fill");}
  add("progressPercent",1140,426,17,"#f5f7ff",80,true,"center");
- setSubLayer("metricLabels");add("estimateLabel",440,452,11,"#dce7ff",190,true,"center");add("hourlyLabel",665,452,11,"#dce7ff",190,true,"center");add("dailyLabel",890,452,11,"#dce7ff",190,true,"center");
- setSubLayer("metricValues");add("estimate",440,477,21,"#25e5c0",190,true,"center");add("hourly",665,477,21,"#25e5c0",190,true,"center");add("daily",890,477,21,"#25e5c0",190,true,"center");
+ setSubLayer("metricLabels");add("estimateLabel",420,452,12,"#eaf3ff",220,true,"center");add("hourlyLabel",690,452,12,"#eaf3ff",220,true,"center");add("dailyLabel",960,452,12,"#eaf3ff",220,true,"center");
+ setSubLayer("metricValues");add("estimate",420,477,23,"#25e5c0",220,true,"center");add("hourly",690,477,23,"#25e5c0",220,true,"center");add("daily",960,477,23,"#25e5c0",220,true,"center");
  activeLayer="musicTicker";
  // MUSIC TICKER — moved into the unused header gap so it has a dedicated row without changing dashboard panels.
  f.push("drawbox=x=658:y=12:w=460:h=42:color=0x7d35ff@0.30:t=fill","drawbox=x=660:y=14:w=456:h=38:color=0x081329@0.96:t=fill","drawbox=x=660:y=14:w=456:h=1:color=0x27a9ff@0.82:t=fill","drawbox=x=660:y=51:w=456:h=1:color=0x8b36ff@0.82:t=fill","drawtext=fontfile='"+esc(boldFont)+"':textfile='"+esc(ensureTextFile("musicTrack"))+"':reload="+textReloadFrames+":expansion=none:x='1100-text_w-mod(t*45\\,text_w+290)':y=25:fontsize=13:fontcolor=#f5f7ff:borderw=0:shadowcolor=#27a9ff@0.35:shadowx=0:shadowy=1:fix_bounds=1","drawbox=x='0+0*sin(t*0.01)':y=15:w=810:h=36:color=0x081329@0.98:t=fill","drawbox=x='1100+0*sin(t*0.01)':y=15:w=180:h=36:color=0x081329@0.98:t=fill");
@@ -106,7 +105,7 @@ function buildFilter(){
  activeLayer="sourceTable";
  // SOURCE TABLE
  ico("databaseIcon",21,506,28,"#c9e7ff",38);add("sourceTitle",57,512,21,"#f5f7ff",220,true);
- ico("liveDot",1084,508,21,"#25e5c0",23);add("providerStatus",1107,512,15,"#25e5c0",150,true);
+ ico("liveDot",1060,509,18,"#25e5c0",22);add("providerStatus",1085,513,12,"#25e5c0",180,true);
  const headers=[["sourceEstHeader",181],["sourceApiHeader",451],["freeEstHeader",721],["freeApiHeader",991]];
  for(const [k,x] of headers)add(k,x,536,15,"#f5f7ff",266,true,"center");
  const rowLabels=[["youtubeIcon","rowSubscribers",24,568,"#ff4166"],["eyeIcon","rowViews",24,597,"#9c83ff"],["videoIcon","rowVideos",24,626,"#4b9cff"]];
@@ -115,12 +114,12 @@ function buildFilter(){
  for(let r=0;r<3;r++)for(let c=0;c<4;c++)add(keys[r][c],[188,458,728,998][c],570+r*28,17,c%2===0?"#25e5c0":"#e9eaff",245,true);
  activeLayer="footer";
  // FOOTER — grouped labels and bold values; conversions are subordinate to the growth-rate group.
- add("updatedLabel",30,640,14,"#aabce8",195,true,"center");add("updated",30,680,25,"#f5f7ff",195,true,"center");
- add("growthLabel",255,640,15,"#c99bff",260,true,"center");add("growth",255,680,27,"#e8a0ff",260,true,"center");
- add("perMinute",555,671,22,"#ffffff",130,true,"center");add("perMinuteLabel",555,700,13,"#aabce8",130,true,"center");
- add("perHour",710,671,22,"#ffffff",145,true,"center");add("perHourLabel",710,700,13,"#aabce8",145,true,"center");
- add("perDay",875,671,22,"#ffffff",165,true,"center");add("perDayLabel",875,700,13,"#aabce8",165,true,"center");
- ico("connectedDot",1082,669,25,"#55b7ff",28);add("connected",1115,675,18,"#69baff",140,true);
+ add("updatedLabel",20,655,12,"#aabce8",170,true,"center");add("updated",20,680,20,"#f5f7ff",170,true,"center");
+ add("growthLabel",205,655,12,"#c99bff",200,true,"center");add("growth",205,680,22,"#e8a0ff",200,true,"center");
+ add("perMinuteLabel",420,655,12,"#aabce8",150,true,"center");add("perMinute",420,678,22,"#ffffff",150,true,"center");
+ add("perHourLabel",590,655,12,"#aabce8",150,true,"center");add("perHour",590,678,22,"#ffffff",150,true,"center");
+ add("perDayLabel",760,655,12,"#aabce8",150,true,"center");add("perDay",760,678,22,"#ffffff",150,true,"center");
+ ico("connectedDot",1035,668,23,"#55b7ff",27);add("connected",1067,674,17,"#69baff",175,true);
  const items=Array.from(f),ribbons=items.slice(0,12),remaining=items.slice(12),animated=item=>/(?:sin\(t|mod\(t|:reload=|musicNote\.txt|musicLabel\.txt)/.test(item),staticItems=remaining.filter(item=>!animated(item)),foregroundItems=remaining.filter(animated),excludedCounts=new Map();for(const layerName of ["mainSubscriberPanel","gainChart"])for(const item of (layerFilters[layerName]||[]).filter(animated))excludedCounts.set(item,(excludedCounts.get(item)||0)+1);const foregroundWithoutFastLayers=foregroundItems.filter(item=>{const count=excludedCounts.get(item)||0;if(count>0){excludedCounts.set(item,count-1);return false;}return true;});filterRibbonCache=ribbons.join(",");filterForegroundCache=foregroundItems.join(",");filterForegroundWithoutFastLayersCache=foregroundWithoutFastLayers.join(",");filterLayerForegroundCache=Object.fromEntries(Object.entries(layerFilters).map(([key,layerItems])=>[key,layerItems.filter(animated).join(",")]));filterLayerForegroundCounts=Object.fromEntries(Object.entries(layerFilters).map(([key,layerItems])=>[key,layerItems.filter(animated).length]));filterStaticFilterCache=staticItems.join(",");filterStaticValuesCache=[...lastValues.entries()].filter(([key])=>!LIVE_TEXT_KEYS.has(key));filterCache=items.join(",");filterPartitionCounts={ribbons:ribbons.length,static:staticItems.length,foreground:foregroundItems.length,total:items.length};filterLayerCounts=Object.fromEntries(Object.entries(layerFilters).map(([key,items])=>[key,items.length]));filterSublayerCounts=Object.fromEntries(Object.entries(layerSublayers).map(([layer,groups])=>[layer,Object.fromEntries(Object.entries(groups).map(([name,items])=>[name,items.length]))]));filterLayerCache=Object.fromEntries(Object.entries(layerFilters).map(([key,items])=>[key,items.join(",")]));filterSublayerCache=Object.fromEntries(Object.entries(layerSublayers).map(([layer,groups])=>[layer,Object.fromEntries(Object.entries(groups).map(([name,items])=>[name,items.join(",")]))]));return filterCache;
 }
 let filterSublayerCache=null;
@@ -161,10 +160,10 @@ function ensureBackground(){
  if(!fs.existsSync(BG_FILE)||report?.version!==BG_VERSION)throw Error("FFmpeg background version verification failed; expected "+BG_VERSION+".");
  backgroundReady=true;stageMemory("ensure-background-ready",{fileBytes:fs.statSync(BG_FILE).size});return BG_FILE;
 }
-const PANEL_BACKGROUND_FILTER="drawbox=x=15:y=82:w=350:h=410:color=0x9b4bff@0.72:t=1,drawbox=x=16:y=83:w=348:h=408:color=0x050a1c@0.82:t=fill,drawbox=x=380:y=82:w=875:h=410:color=0x39c5ff@0.72:t=1,drawbox=x=381:y=83:w=873:h=408:color=0x050a1c@0.82:t=fill,drawbox=x=9:y=498:w=1262:h=164:color=0x9b4bff@0.72:t=1,drawbox=x=10:y=499:w=1260:h=162:color=0x050a1c@0.82:t=fill";
+const PANEL_BACKGROUND_FILTER="drawbox=x=15:y=82:w=350:h=410:color=0x9b4bff@0.72:t=1,drawbox=x=16:y=83:w=348:h=408:color=0x050a1c@0.82:t=fill,drawbox=x=380:y=82:w=875:h=410:color=0x39c5ff@0.72:t=1,drawbox=x=381:y=83:w=873:h=408:color=0x050a1c@0.82:t=fill,drawbox=x=9:y=498:w=1262:h=152:color=0x9b4bff@0.72:t=1,drawbox=x=10:y=499:w=1260:h=150:color=0x050a1c@0.82:t=fill";
 function ensurePanelBackground(base){
  stageMemory("panel-background-enter");
- const signature=crypto.createHash("sha1").update(BG_VERSION+"|panel-backgrounds-before-avatars-v3-fede-hero").digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-panels-"+signature+".png");
+ const signature=crypto.createHash("sha1").update(BG_VERSION+"|panel-backgrounds-before-avatars-v4-fede-footer").digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-panels-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0)return out;
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const result=runFfmpegSync("panel-background-ffmpeg",["-hide_banner","-loglevel","error","-i",base,"-vf",PANEL_BACKGROUND_FILTER,"-frames:v","1","-y",out],{encoding:"utf8",timeout:20000,maxBuffer:1024*1024});
