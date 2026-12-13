@@ -6,7 +6,6 @@ require("dotenv").config();
 const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
 const express=require("express"),app=express();
 const loadModule=(name,load)=>{const started=process.hrtime.bigint();bootLog("module-load-start",{module:name});try{const value=load();bootLog("module-load-finished",{module:name,durationMs:Number((Number(process.hrtime.bigint()-started)/1e6).toFixed(1))});return value;}catch(error){bootLog("module-load-failed",{module:name,error:error?.stack||String(error)});throw error;}};
-loadModule("./image-host",()=>require("./image-host")).attach(app);
 const liveStream=loadModule("./stream",()=>require("./stream"));
 
 const ffmpegNative=loadModule("./ffmpeg-native/routes",()=>require("./ffmpeg-native/routes"));
