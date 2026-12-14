@@ -75,6 +75,7 @@ const ODOMETER_LAYOUT=[
  {key:"mineApiSubscribers",x:55,y:447,size:13,color:"#ffffff",width:85,align:"center"},
  {key:"mineApiViews",x:155,y:447,size:13,color:"#ffffff",width:85,align:"center"},
  {key:"mineApiVideos",x:255,y:447,size:13,color:"#ffffff",width:85,align:"center"},
+ {key:"updated",x:15,y:680,size:16,color:"#f5f7ff",width:220,align:"center"},
  {key:"perMinute",x:420,y:678,size:22,color:"#ffffff",width:150,align:"center"},
  {key:"perHour",x:590,y:678,size:22,color:"#ffffff",width:150,align:"center"},
  {key:"perDay",x:760,y:678,size:22,color:"#ffffff",width:150,align:"center"}
