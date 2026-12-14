@@ -69,12 +69,12 @@ const ODOMETER_LAYOUT=[
  {key:"sourceApiVideos",x:458,y:632,size:14,color:"#e9eaff",width:245,align:"left"},
  {key:"freeEstVideos",x:728,y:632,size:14,color:"#25e5c0",width:245,align:"left"},
  {key:"freeApiVideos",x:998,y:632,size:14,color:"#e9eaff",width:245,align:"left"},
- {key:"mineSubscribers",x:55,y:405,size:13,color:"#ffffff",width:85,align:"center"},
- {key:"mineViews",x:155,y:405,size:13,color:"#ffffff",width:85,align:"center"},
- {key:"mineVideos",x:255,y:405,size:13,color:"#ffffff",width:85,align:"center"},
- {key:"mineApiSubscribers",x:55,y:447,size:13,color:"#ffffff",width:85,align:"center"},
- {key:"mineApiViews",x:155,y:447,size:13,color:"#ffffff",width:85,align:"center"},
- {key:"mineApiVideos",x:255,y:447,size:13,color:"#ffffff",width:85,align:"center"},
+ {key:"mineSubscribers",x:126,y:436,size:13,color:"#ffffff",width:45,align:"center"},
+ {key:"mineViews",x:203,y:436,size:13,color:"#ffffff",width:45,align:"center"},
+ {key:"mineVideos",x:280,y:436,size:13,color:"#ffffff",width:45,align:"center"},
+ {key:"mineApiSubscribers",x:126,y:465,size:13,color:"#ffffff",width:45,align:"center"},
+ {key:"mineApiViews",x:203,y:465,size:13,color:"#ffffff",width:45,align:"center"},
+ {key:"mineApiVideos",x:280,y:465,size:13,color:"#ffffff",width:45,align:"center"},
  {key:"updated",x:15,y:680,size:16,color:"#f5f7ff",width:220,align:"center"},
  {key:"perMinute",x:420,y:678,size:22,color:"#ffffff",width:150,align:"center"},
  {key:"perHour",x:590,y:678,size:22,color:"#ffffff",width:150,align:"center"},
@@ -100,9 +100,9 @@ function buildFilter(){
  setSubLayer("identityIcons");ico("verifiedLucan",347,119,17,"#168cff",22);
  setSubLayer("identityText");add("profileName",215,121,18,"#ffffff",130,true);add("profileHandle",215,150,13,"#d8e5ff",140,true);add("descriptionLine1",215,180,10,"#f5efff",140,true);add("descriptionLine2",215,194,10,"#f5efff",140,true);add("descriptionLine3",215,208,10,"#f5efff",140,true);add("descriptionLine4",215,222,10,"#f5efff",140,true);
  activeLayer="myChannel";
- setSubLayer("identityText");add("channelTitle",35,329,16,"#f5f7ff",150,true);add("mineName",120,354,18,"#ffffff",70,true);ico("verifiedMine",193,352,18,"#168cff",22);add("mineHandle",218,358,12,"#d8e5ff",125,true);
- setSubLayer("metricLabels");add("channelSubscribersLabel",120,418,8,"#dce7ff",65,true,"center");add("channelViewsLabel",195,418,8,"#dce7ff",65,true,"center");add("channelVideosLabel",270,418,8,"#dce7ff",65,true,"center");add("channelEstLabel",91,443,9,"#aabce8",28,true);add("channelApiLabel",91,472,9,"#aabce8",28,true);
- setSubLayer("metricValues");add("mineSubscribers",120,439,12,"#ffffff",65,true,"center");add("mineViews",195,439,12,"#ffffff",65,true,"center");add("mineVideos",270,439,12,"#ffffff",65,true,"center");add("mineApiSubscribers",120,468,12,"#ffffff",65,true,"center");add("mineApiViews",195,468,12,"#ffffff",65,true,"center");add("mineApiVideos",270,468,12,"#ffffff",65,true,"center");
+ setSubLayer("identityText");add("channelTitle",35,329,16,"#f5f7ff",150,true);add("mineName",110,354,17,"#ffffff",82,true);ico("verifiedMine",195,352,17,"#168cff",21);add("mineHandle",220,358,11,"#d8e5ff",125,true);
+ setSubLayer("metricLabels");add("channelSubscribersLabel",126,416,8,"#dce7ff",45,true,"center");add("channelViewsLabel",203,416,8,"#dce7ff",45,true,"center");add("channelVideosLabel",280,416,8,"#dce7ff",45,true,"center");add("channelEstLabel",105,436,9,"#aabce8",25,true);add("channelApiLabel",105,465,9,"#aabce8",25,true);
+ setSubLayer("metricValues");add("mineSubscribers",126,436,13,"#ffffff",45,true,"center");add("mineViews",203,436,13,"#ffffff",45,true,"center");add("mineVideos",280,436,13,"#ffffff",45,true,"center");add("mineApiSubscribers",126,465,13,"#ffffff",45,true,"center");add("mineApiViews",203,465,13,"#ffffff",45,true,"center");add("mineApiVideos",280,465,13,"#ffffff",45,true,"center");
  activeLayer="mainSubscriberPanel";
  setSubLayer("headingAndIcon");ico("trendIcon",432,143,34,"#18dfff",42);add("mainLabel",477,150,19,"#eaf3ff",510,true);add("mainSubLabel",477,176,13,"#aab8df",510,true);
  setSubLayer("subscriberValue");add("lucanSubscribers",400,215,76,"#ffffff",850,true,"center");
@@ -304,9 +304,9 @@ function composeOdometers(base,largeValue){
 
 function composeBackground(lucanAvatar,mineAvatar,options={}){
  stageMemory("compose-background-enter",{lucanAvatar:!!lucanAvatar,mineAvatar:!!mineAvatar});
- const avatars=[{file:lucanAvatar,x:25,y:100,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:25,y:350,size:76,start:[0,220,255],end:[255,45,220]}].filter(a=>a.file&&fs.existsSync(a.file));
+ const avatars=[{file:lucanAvatar,x:25,y:100,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:25,y:354,size:70,start:[0,220,255],end:[255,45,220]}].filter(a=>a.file&&fs.existsSync(a.file));
  const template=ensureBackground();stageMemory("compose-background-template-ready");probeStage(template,"00-background-template");const base=ensurePanelBackground(template);stageMemory("compose-background-panels-ready");if(!avatars.length){const result=options.includeOdometers===false?base:composeOdometers(base,lastValues.get("lucanSubscribers")||sample.lucanSubscribers);stageMemory("compose-background-no-avatars-ready");return result;}
- const signature=crypto.createHash("sha1").update("avatar-ring-soft-neon-saturation-v8|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
+ const signature=crypto.createHash("sha1").update("avatar-ring-soft-neon-saturation-v9|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0){probeStage(out,"99-composited-avatar-cache");stageMemory("avatar-composition-cache-hit",{fileBytes:fs.statSync(out).size});if(options.includeOdometers===false){stageMemory("compose-background-cache-hit-ready");return out;}const result=composeOdometers(out,lastValues.get("lucanSubscribers")||sample.lucanSubscribers);stageMemory("compose-background-cache-hit-ready");return result;}
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const args=["-hide_banner","-loglevel",STAGE_DIAGNOSTICS?"info":"error","-i",base],parts=[];let current="[0:v]";
