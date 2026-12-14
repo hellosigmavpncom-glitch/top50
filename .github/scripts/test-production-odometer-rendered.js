@@ -16,7 +16,7 @@ const FPS=10,W=1280,H=720,FRAME_BYTES=W*H*4,FONT="/usr/share/fonts/truetype/deja
 const before=Object.fromEntries(LIVE_ODOMETER_LAYOUT.map(field=>[field.key,"1000"])),after=Object.fromEntries(LIVE_ODOMETER_LAYOUT.map(field=>[field.key,"1001"]));
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function main(){
- assert.equal(LIVE_ODOMETER_LAYOUT.length,36,"The test must cover every production odometer field.");
+ assert.equal(LIVE_ODOMETER_LAYOUT.length,37,"The test must cover every production odometer field.");
  const plans=createFieldPlans(LIVE_ODOMETER_LAYOUT,before,FONT,false),updatePlans=createAbsoluteUpdatePlans(plans),port=await reservePort(),tempDir=fs.mkdtempSync(path.join(os.tmpdir(),"production-odometer-rendered-")),graphFile=path.join(tempDir,"production-odometer.ffgraph"),graph=[];
  const finalLabel=appendFieldGraphsDirect(graph,"0:v",plans);graph.push("["+finalLabel+"]zmq=bind_address=tcp\\\\://127.0.0.1\\\\:"+port+"[v]");fs.writeFileSync(graphFile,graph.join(";"));
  let child=null,client=null,stderr="",buffer=Buffer.alloc(0),frameCount=0;const frameData=new Map(),waiters=[];
