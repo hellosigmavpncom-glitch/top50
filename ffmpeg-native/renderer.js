@@ -69,13 +69,13 @@ const ODOMETER_LAYOUT=[
  {key:"sourceApiVideos",x:458,y:632,size:14,color:"#e9eaff",width:245,align:"left"},
  {key:"freeEstVideos",x:728,y:632,size:14,color:"#25e5c0",width:245,align:"left"},
  {key:"freeApiVideos",x:998,y:632,size:14,color:"#e9eaff",width:245,align:"left"},
- {key:"mineSubscribers",x:126,y:436,size:13,color:"#ffffff",width:45,align:"center"},
- {key:"mineViews",x:203,y:436,size:13,color:"#ffffff",width:45,align:"center"},
- {key:"mineVideos",x:280,y:436,size:13,color:"#ffffff",width:45,align:"center"},
- {key:"mineApiSubscribers",x:126,y:465,size:13,color:"#ffffff",width:45,align:"center"},
- {key:"mineApiViews",x:203,y:465,size:13,color:"#ffffff",width:45,align:"center"},
- {key:"mineApiVideos",x:280,y:465,size:13,color:"#ffffff",width:45,align:"center"},
- {key:"updated",x:15,y:680,size:16,color:"#f5f7ff",width:220,align:"center"},
+ {key:"mineSubscribers",x:160,y:438,size:16,color:"#ffffff",width:65,align:"center"},
+ {key:"mineViews",x:240,y:438,size:16,color:"#ffffff",width:65,align:"center"},
+ {key:"mineVideos",x:320,y:438,size:16,color:"#ffffff",width:65,align:"center"},
+ {key:"mineApiSubscribers",x:160,y:468,size:16,color:"#ffffff",width:65,align:"center"},
+ {key:"mineApiViews",x:240,y:468,size:16,color:"#ffffff",width:65,align:"center"},
+ {key:"mineApiVideos",x:320,y:468,size:16,color:"#ffffff",width:65,align:"center"},
+ {key:"updated",x:0,y:682,size:16,color:"#f5f7ff",width:260,align:"center"},
  {key:"perMinute",x:420,y:678,size:22,color:"#ffffff",width:150,align:"center"},
  {key:"perHour",x:590,y:678,size:22,color:"#ffffff",width:150,align:"center"},
  {key:"perDay",x:760,y:678,size:22,color:"#ffffff",width:150,align:"center"}
@@ -100,9 +100,9 @@ function buildFilter(){
  setSubLayer("identityIcons");ico("verifiedLucan",347,119,17,"#168cff",22);
  setSubLayer("identityText");add("profileName",215,121,18,"#ffffff",130,true);add("profileHandle",215,150,13,"#d8e5ff",140,true);add("descriptionLine1",215,180,10,"#f5efff",140,true);add("descriptionLine2",215,194,10,"#f5efff",140,true);add("descriptionLine3",215,208,10,"#f5efff",140,true);add("descriptionLine4",215,222,10,"#f5efff",140,true);
  activeLayer="myChannel";
- setSubLayer("identityText");add("channelTitle",35,329,16,"#f5f7ff",150,true);add("mineName",110,354,17,"#ffffff",82,true);ico("verifiedMine",195,352,17,"#168cff",21);add("mineHandle",220,358,11,"#d8e5ff",125,true);
- setSubLayer("metricLabels");add("channelSubscribersLabel",126,416,8,"#dce7ff",45,true,"center");add("channelViewsLabel",203,416,8,"#dce7ff",45,true,"center");add("channelVideosLabel",280,416,8,"#dce7ff",45,true,"center");add("channelEstLabel",105,436,9,"#aabce8",25,true);add("channelApiLabel",105,465,9,"#aabce8",25,true);
- setSubLayer("metricValues");add("mineSubscribers",126,436,13,"#ffffff",45,true,"center");add("mineViews",203,436,13,"#ffffff",45,true,"center");add("mineVideos",280,436,13,"#ffffff",45,true,"center");add("mineApiSubscribers",126,465,13,"#ffffff",45,true,"center");add("mineApiViews",203,465,13,"#ffffff",45,true,"center");add("mineApiVideos",280,465,13,"#ffffff",45,true,"center");
+ setSubLayer("identityText");add("channelTitle",35,329,16,"#f5f7ff",150,true);add("mineName",120,354,17,"#ffffff",82,true);ico("verifiedMine",205,352,17,"#168cff",21);add("mineHandle",230,358,11,"#d8e5ff",120,true);
+ setSubLayer("metricLabels");add("channelSubscribersLabel",160,414,10,"#dce7ff",65,true,"center");add("channelViewsLabel",240,414,10,"#dce7ff",65,true,"center");add("channelVideosLabel",320,414,10,"#dce7ff",65,true,"center");add("channelEstLabel",117,439,10,"#aabce8",30,true);add("channelApiLabel",117,469,10,"#aabce8",30,true);
+ setSubLayer("metricValues");add("mineSubscribers",160,438,16,"#ffffff",65,true,"center");add("mineViews",240,438,16,"#ffffff",65,true,"center");add("mineVideos",320,438,16,"#ffffff",65,true,"center");add("mineApiSubscribers",160,468,16,"#ffffff",65,true,"center");add("mineApiViews",240,468,16,"#ffffff",65,true,"center");add("mineApiVideos",320,468,16,"#ffffff",65,true,"center");
  activeLayer="mainSubscriberPanel";
  setSubLayer("headingAndIcon");ico("trendIcon",432,143,34,"#18dfff",42);add("mainLabel",477,150,19,"#eaf3ff",510,true);add("mainSubLabel",477,176,13,"#aab8df",510,true);
  setSubLayer("subscriberValue");add("lucanSubscribers",400,215,76,"#ffffff",850,true,"center");
@@ -130,7 +130,7 @@ function buildFilter(){
  for(let r=0;r<5;r++)for(let c=0;c<4;c++)add(keys[r][c],[188,458,728,998][c],556+r*19,14,c%2===0?"#25e5c0":"#e9eaff",245,true);
  activeLayer="footer";
  // FOOTER — grouped labels and bold values; conversions are subordinate to the growth-rate group.
- add("updatedLabel",15,655,14,"#aabce8",220,true,"center");add("updated",15,680,16,"#f5f7ff",220,true,"center");
+ add("updatedLabel",15,650,13,"#aabce8",220,true,"center");add("updated",15,680,16,"#f5f7ff",220,true,"center");
  add("growthLabel",205,655,12,"#c99bff",200,true,"center");add("growth",205,680,22,"#e8a0ff",200,true,"center");
  add("perMinuteLabel",420,655,12,"#aabce8",150,true,"center");add("perMinute",420,678,22,"#ffffff",150,true,"center");
  add("perHourLabel",590,655,12,"#aabce8",150,true,"center");add("perHour",590,678,22,"#ffffff",150,true,"center");
@@ -304,9 +304,9 @@ function composeOdometers(base,largeValue){
 
 function composeBackground(lucanAvatar,mineAvatar,options={}){
  stageMemory("compose-background-enter",{lucanAvatar:!!lucanAvatar,mineAvatar:!!mineAvatar});
- const avatars=[{file:lucanAvatar,x:25,y:100,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:25,y:354,size:70,start:[0,220,255],end:[255,45,220]}].filter(a=>a.file&&fs.existsSync(a.file));
+ const avatars=[{file:lucanAvatar,x:25,y:100,size:180,start:[0,220,255],end:[255,45,220]},{file:mineAvatar,x:25,y:350,size:86,start:[0,220,255],end:[255,45,220]}].filter(a=>a.file&&fs.existsSync(a.file));
  const template=ensureBackground();stageMemory("compose-background-template-ready");probeStage(template,"00-background-template");const base=ensurePanelBackground(template);stageMemory("compose-background-panels-ready");if(!avatars.length){const result=options.includeOdometers===false?base:composeOdometers(base,lastValues.get("lucanSubscribers")||sample.lucanSubscribers);stageMemory("compose-background-no-avatars-ready");return result;}
- const signature=crypto.createHash("sha1").update("avatar-ring-soft-neon-saturation-v9|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
+ const signature=crypto.createHash("sha1").update("avatar-ring-soft-neon-saturation-v10|"+avatars.map(a=>a.file+":"+fs.statSync(a.file).size+":"+fs.statSync(a.file).mtimeMs).join("|")).digest("hex").slice(0,16),out=path.join(DATA_DIR,"dashboard-live-avatars-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>0){probeStage(out,"99-composited-avatar-cache");stageMemory("avatar-composition-cache-hit",{fileBytes:fs.statSync(out).size});if(options.includeOdometers===false){stageMemory("compose-background-cache-hit-ready");return out;}const result=composeOdometers(out,lastValues.get("lucanSubscribers")||sample.lucanSubscribers);stageMemory("compose-background-cache-hit-ready");return result;}
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const args=["-hide_banner","-loglevel",STAGE_DIAGNOSTICS?"info":"error","-i",base],parts=[];let current="[0:v]";
