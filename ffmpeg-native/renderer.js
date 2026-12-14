@@ -123,11 +123,11 @@ function buildFilter(){
  ico("databaseIcon",21,506,28,"#c9e7ff",38);add("sourceTitle",57,512,21,"#f5f7ff",220,true);
  ico("liveDot",1060,509,18,"#25e5c0",22);add("providerStatus",1085,513,12,"#25e5c0",180,true);
  const headers=[["sourceEstHeader",181],["sourceApiHeader",451],["freeEstHeader",721],["freeApiHeader",991]];
- for(const [k,x] of headers)add(k,x,536,15,"#f5f7ff",266,true,"center");
+ for(const [k,x] of headers)add(k,x,536,16,"#f5f7ff",266,true,"center");
  const rowLabels=[["youtubeIcon","rowSubscribers",24,556,"#ff4166"],["eyeIcon","rowViews",24,575,"#9c83ff"],["heartIcon","rowLikes",24,594,"#ff78b7"],["commentsIcon","rowComments",24,613,"#8f9fff"],["videoIcon","rowVideos",24,632,"#4b9cff"]];
- for(const [ic,k,x,y,c] of rowLabels){ico(ic,x,y-2,18,c,25);add(k,x+29,y,13,"#a9bcff",125,true);}
+ for(const [ic,k,x,y,c] of rowLabels){ico(ic,x,y-2,18,c,25);add(k,x+29,y,14,"#a9bcff",125,true);}
  const keys=[["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers"],["sourceEstViews","sourceApiViews","freeEstViews","freeApiViews"],["sourceEstLikes","sourceApiLikes","freeEstLikes","freeApiLikes"],["sourceEstComments","sourceApiComments","freeEstComments","freeApiComments"],["sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]];
- for(let r=0;r<5;r++)for(let c=0;c<4;c++)add(keys[r][c],[188,458,728,998][c],556+r*19,14,c%2===0?"#25e5c0":"#e9eaff",245,true);
+ for(let r=0;r<5;r++)for(let c=0;c<4;c++)add(keys[r][c],[188,458,728,998][c],556+r*19,15,c%2===0?"#25e5c0":"#e9eaff",245,true);
  activeLayer="footer";
  // FOOTER — grouped labels and bold values; conversions are subordinate to the growth-rate group.
  add("updatedLabel",15,650,13,"#aabce8",180,true,"center");add("updated",0,680,14,"#f5f7ff",195,true,"center");
