@@ -43,9 +43,6 @@ function ensureTextFile(key){fs.mkdirSync(DATA_DIR,{recursive:true});const file=
 const ODOMETER_LAYOUT=[
  {key:"growth",x:205,y:680,size:22,color:"#e8a0ff",width:200,align:"center"},
  {key:"progressPercent",x:1080,y:394,size:25,color:"#ffffff",width:150,align:"center"},
- {key:"estimate",x:440,y:466,size:15,color:"#25e5c0",width:190,align:"center"},
- {key:"hourly",x:665,y:466,size:15,color:"#25e5c0",width:190,align:"center"},
- {key:"daily",x:890,y:466,size:15,color:"#25e5c0",width:190,align:"center"},
  
  {key:"remaining",x:500,y:354,size:48,color:"#ffffff",width:600,align:"center"},
 
@@ -69,12 +66,12 @@ const ODOMETER_LAYOUT=[
  {key:"sourceApiVideos",x:458,y:632,size:14,color:"#e9eaff",width:245,align:"left"},
  {key:"freeEstVideos",x:728,y:632,size:14,color:"#25e5c0",width:245,align:"left"},
  {key:"freeApiVideos",x:998,y:632,size:14,color:"#e9eaff",width:245,align:"left"},
- {key:"mineSubscribers",x:160,y:438,size:16,color:"#ffffff",width:65,align:"center"},
- {key:"mineViews",x:240,y:438,size:16,color:"#ffffff",width:65,align:"center"},
- {key:"mineVideos",x:320,y:438,size:16,color:"#ffffff",width:65,align:"center"},
- {key:"mineApiSubscribers",x:160,y:468,size:16,color:"#ffffff",width:65,align:"center"},
- {key:"mineApiViews",x:240,y:468,size:16,color:"#ffffff",width:65,align:"center"},
- {key:"mineApiVideos",x:320,y:468,size:16,color:"#ffffff",width:65,align:"center"},
+ {key:"mineSubscribers",x:115,y:438,size:18,color:"#ffffff",width:72,align:"center"},
+ {key:"mineViews",x:190,y:438,size:18,color:"#ffffff",width:72,align:"center"},
+ {key:"mineVideos",x:265,y:438,size:18,color:"#ffffff",width:72,align:"center"},
+ {key:"mineApiSubscribers",x:115,y:468,size:18,color:"#ffffff",width:72,align:"center"},
+ {key:"mineApiViews",x:190,y:468,size:18,color:"#ffffff",width:72,align:"center"},
+ {key:"mineApiVideos",x:265,y:468,size:18,color:"#ffffff",width:72,align:"center"},
  {key:"updated",x:0,y:682,size:14,color:"#f5f7ff",width:195,align:"center"},
  {key:"perMinute",x:420,y:678,size:22,color:"#ffffff",width:150,align:"center"},
  {key:"perHour",x:590,y:678,size:22,color:"#ffffff",width:150,align:"center"},
@@ -101,8 +98,8 @@ function buildFilter(){
  setSubLayer("identityText");add("profileName",205,125,19,"#ffffff",150,true);add("profileHandle",205,162,17,"#d8e5ff",150,true);add("descriptionLine1",205,204,15,"#f5efff",150,true);add("descriptionLine2",205,224,15,"#f5efff",150,true);add("descriptionLine3",205,244,15,"#f5efff",150,true);add("descriptionLine4",205,264,15,"#f5efff",150,true);
  activeLayer="myChannel";
  setSubLayer("identityText");add("channelTitle",35,329,16,"#f5f7ff",150,true);add("mineName",120,354,17,"#ffffff",82,true);ico("verifiedMine",205,352,17,"#168cff",21);add("mineHandle",230,358,11,"#d8e5ff",120,true);
- setSubLayer("metricLabels");add("channelSubscribersLabel",154,414,11,"#dce7ff",76,true,"center");add("channelViewsLabel",235,414,11,"#dce7ff",76,true,"center");add("channelVideosLabel",316,414,11,"#dce7ff",76,true,"center");add("channelEstLabel",111,439,11,"#aabce8",34,true);add("channelApiLabel",111,469,11,"#aabce8",34,true);
- setSubLayer("metricValues");add("mineSubscribers",154,438,18,"#ffffff",76,true,"center");add("mineViews",235,438,18,"#ffffff",76,true,"center");add("mineVideos",316,438,18,"#ffffff",76,true,"center");add("mineApiSubscribers",154,468,18,"#ffffff",76,true,"center");add("mineApiViews",235,468,18,"#ffffff",76,true,"center");add("mineApiVideos",316,468,18,"#ffffff",76,true,"center");
+ setSubLayer("metricLabels");add("channelSubscribersLabel",115,414,11,"#dce7ff",72,true,"center");add("channelViewsLabel",190,414,11,"#dce7ff",72,true,"center");add("channelVideosLabel",265,414,11,"#dce7ff",72,true,"center");add("channelEstLabel",111,439,11,"#aabce8",34,true);add("channelApiLabel",111,469,11,"#aabce8",34,true);
+ setSubLayer("metricValues");add("mineSubscribers",115,438,18,"#ffffff",72,true,"center");add("mineViews",190,438,18,"#ffffff",72,true,"center");add("mineVideos",265,438,18,"#ffffff",72,true,"center");add("mineApiSubscribers",115,468,18,"#ffffff",72,true,"center");add("mineApiViews",190,468,18,"#ffffff",72,true,"center");add("mineApiVideos",265,468,18,"#ffffff",72,true,"center");
  activeLayer="mainSubscriberPanel";
  setSubLayer("headingAndIcon");ico("trendIcon",432,130,34,"#18dfff",42);add("mainLabel",477,137,19,"#eaf3ff",510,true);add("mainSubLabel",477,163,13,"#aab8df",510,true);
  setSubLayer("subscriberValue");add("lucanSubscribers",400,198,84,"#ffffff",850,true,"center");
