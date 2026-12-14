@@ -101,8 +101,8 @@ function buildFilter(){
  setSubLayer("identityText");add("profileName",205,125,19,"#ffffff",150,true);add("profileHandle",205,162,17,"#d8e5ff",150,true);add("descriptionLine1",205,204,15,"#f5efff",150,true);add("descriptionLine2",205,224,15,"#f5efff",150,true);add("descriptionLine3",205,244,15,"#f5efff",150,true);add("descriptionLine4",205,264,15,"#f5efff",150,true);
  activeLayer="myChannel";
  setSubLayer("identityText");add("channelTitle",35,329,16,"#f5f7ff",150,true);add("mineName",120,354,17,"#ffffff",82,true);ico("verifiedMine",205,352,17,"#168cff",21);add("mineHandle",230,358,11,"#d8e5ff",120,true);
- setSubLayer("metricLabels");add("channelSubscribersLabel",160,414,10,"#dce7ff",65,true,"center");add("channelViewsLabel",240,414,10,"#dce7ff",65,true,"center");add("channelVideosLabel",320,414,10,"#dce7ff",65,true,"center");add("channelEstLabel",117,439,10,"#aabce8",30,true);add("channelApiLabel",117,469,10,"#aabce8",30,true);
- setSubLayer("metricValues");add("mineSubscribers",160,438,16,"#ffffff",65,true,"center");add("mineViews",240,438,16,"#ffffff",65,true,"center");add("mineVideos",320,438,16,"#ffffff",65,true,"center");add("mineApiSubscribers",160,468,16,"#ffffff",65,true,"center");add("mineApiViews",240,468,16,"#ffffff",65,true,"center");add("mineApiVideos",320,468,16,"#ffffff",65,true,"center");
+ setSubLayer("metricLabels");add("channelSubscribersLabel",154,414,11,"#dce7ff",76,true,"center");add("channelViewsLabel",235,414,11,"#dce7ff",76,true,"center");add("channelVideosLabel",316,414,11,"#dce7ff",76,true,"center");add("channelEstLabel",111,439,11,"#aabce8",34,true);add("channelApiLabel",111,469,11,"#aabce8",34,true);
+ setSubLayer("metricValues");add("mineSubscribers",154,438,18,"#ffffff",76,true,"center");add("mineViews",235,438,18,"#ffffff",76,true,"center");add("mineVideos",316,438,18,"#ffffff",76,true,"center");add("mineApiSubscribers",154,468,18,"#ffffff",76,true,"center");add("mineApiViews",235,468,18,"#ffffff",76,true,"center");add("mineApiVideos",316,468,18,"#ffffff",76,true,"center");
  activeLayer="mainSubscriberPanel";
  setSubLayer("headingAndIcon");ico("trendIcon",432,130,34,"#18dfff",42);add("mainLabel",477,137,19,"#eaf3ff",510,true);add("mainSubLabel",477,163,13,"#aab8df",510,true);
  setSubLayer("subscriberValue");add("lucanSubscribers",400,198,84,"#ffffff",850,true,"center");
@@ -111,8 +111,7 @@ function buildFilter(){
  add("remaining",500,354,48,"#ffffff",600,true,"center");
  
  add("progressPercent",1080,394,25,"#ffffff",150,true,"center");
- setSubLayer("metricLabels");add("estimateLabel",420,443,12,"#eaf3ff",220,true,"center");add("hourlyLabel",690,443,12,"#eaf3ff",220,true,"center");add("dailyLabel",960,443,12,"#eaf3ff",220,true,"center");
- setSubLayer("metricValues");add("estimate",420,468,21,"#25e5c0",220,true,"center");add("hourly",690,468,21,"#25e5c0",220,true,"center");add("daily",960,468,21,"#25e5c0",220,true,"center");
+  // The lower footer is the single source for growth-rate and gain metrics; omit duplicate mid-panel metrics.
  activeLayer="musicTicker";
  // MUSIC TICKER — moved into the unused header gap so it has a dedicated row without changing dashboard panels.
  f.push("drawbox=x=658:y=12:w=460:h=42:color=0x7d35ff@0.30:t=fill","drawbox=x=660:y=14:w=456:h=38:color=0x081329@0.96:t=fill","drawbox=x=660:y=14:w=456:h=1:color=0x27a9ff@0.82:t=fill","drawbox=x=660:y=51:w=456:h=1:color=0x8b36ff@0.82:t=fill","drawtext=fontfile='"+esc(boldFont)+"':textfile='"+esc(ensureTextFile("musicTrack"))+"':reload="+textReloadFrames+":expansion=none:x='1100-text_w-mod(t*45\\,text_w+290)':y=25:fontsize=13:fontcolor=#f5f7ff:borderw=0:shadowcolor=#27a9ff@0.35:shadowx=0:shadowy=1:fix_bounds=1","drawbox=x='0+0*sin(t*0.01)':y=15:w=810:h=36:color=0x081329@0.98:t=fill","drawbox=x='1100+0*sin(t*0.01)':y=15:w=180:h=36:color=0x081329@0.98:t=fill");
