@@ -9,7 +9,7 @@ const {reservePort}=require("../../ffmpeg-native/zmq");
 const {connectPersistent}=require("../../ffmpeg-native/zmq");
 const {createFieldPlans,createAbsoluteUpdatePlans,appendFieldGraphsDirect,applyUpdates}=require("../../ffmpeg-native/zmq");
 const rendererSource=fs.readFileSync(path.join(__dirname,"../../ffmpeg-native/renderer.js"),"utf8");
-const layoutStart=rendererSource.indexOf("const ODOMETER_LAYOUT=["),layoutEnd=rendererSource.indexOf("const ODOMETER_KEYS",layoutStart);
+const layoutStart=rendererSource.indexOf("const ODOMETER_LAYOUT=["),layoutEnd=rendererSource.indexOf("const LIVE_ODOMETER_LAYOUT=",layoutStart);
 assert.ok(layoutStart>=0&&layoutEnd>layoutStart,"Could not locate the production odometer layout in renderer.js.");
 const ODOMETER_FIELDS=[...rendererSource.slice(layoutStart,layoutEnd).matchAll(/\{key:"([^"]+)",x:(\d+),y:(\d+),size:(\d+),color:"([^"]+)",width:(\d+),align:"(left|center)"\}/g)].map(match=>({key:match[1],x:Number(match[2]),y:Number(match[3]),size:Number(match[4]),color:match[5],width:Number(match[6]),align:match[7]}));
 const MAIN_ODOMETER_MATCH=rendererSource.match(/const LIVE_ODOMETER_LAYOUT=\[\{key:"lucanSubscribers",x:(\d+),y:(\d+),size:(\d+),color:"([^"]+)",width:(\d+),align:"(left|center)"\}/);
