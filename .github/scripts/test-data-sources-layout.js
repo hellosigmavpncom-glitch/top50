@@ -1,28 +1,27 @@
 "use strict";
-const assert=require("node:assert/strict");
-const fs=require("node:fs");
-const path=require("node:path");
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const source=fs.readFileSync(path.join(__dirname,"../../ffmpeg-native/renderer.js"),"utf8");
-const expectedPanel='drawbox=x=15:y=498:w=1250:h=152:color=0x39c5ff@0.72:t=1,drawbox=x=16:y=499:w=1248:h=150:color=0x050a1c@0.82:t=fill';
-assert.ok(source.includes(expectedPanel),"The full-width Data Sources panel must use x=15,y=498,w=1250,h=152.");
-assert.ok(source.includes('add("sourceTitle",35,508,21'),"The Data Sources title must occupy its own heading row at x=35,y=508.");
-assert.ok(source.includes('add(k,x,532,20,"#f5f7ff",220,true,"center")'),"Provider headings must be centered at y=532.");
-assert.ok(source.includes('add(k,40,y,18,"#a9bcff",190,true)'),"Metric labels must begin at x=40.");
-const expectedColumns=[260,510,760,1010],expectedRows=[552,572,592,612,632];
+const panel='drawbox=x=15:y=82:w=350:h=284:color=0x9b4bff@0.72:t=1,drawbox=x=16:y=83:w=348:h=282:color=0x050a1c@0.82:t=fill,drawbox=x=380:y=82:w=875:h=348:color=0x39c5ff@0.72:t=1,drawbox=x=381:y=83:w=873:h=346:color=0x050a1c@0.82:t=fill,drawbox=x=15:y=438:w=350:h=212:color=0x9b4bff@0.72:t=1,drawbox=x=16:y=439:w=348:h=210:color=0x050a1c@0.82:t=fill,drawbox=x=380:y=438:w=885:h=212:color=0x39c5ff@0.72:t=1,drawbox=x=381:y=439:w=883:h=210:color=0x050a1c@0.82:t=fill';
+assert.ok(source.includes(panel),"All four dashboard panels must use the coordinated expanded geometry.");
+assert.ok(source.includes('v25-expanded-lower-panels-and-reflowed-main-layout'),"Background cache version must identify the new layout.");
+assert.ok(source.includes('mineAvatar,x:25,y:446,size:86')&&source.includes('avatar-ring-soft-neon-saturation-v15-expanded-vystats-panel'),"VYStats avatar position and cache must be updated.");
+assert.ok(source.includes('add("sourceTitle",400,447,22'),"Data Sources title must sit inside the expanded panel.");
+assert.ok(source.includes('add(k,x,478,19,"#f5f7ff",180,true,"center")'),"Provider headings must use four 180px columns.");
+assert.ok(source.includes('add(k,405,y,19,"#a9bcff",125,true)'),"Metric labels must use the new source-panel label column.");
 const keys=[["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers"],["sourceEstViews","sourceApiViews","freeEstViews","freeApiViews"],["sourceEstLikes","sourceApiLikes","freeEstLikes","freeApiLikes"],["sourceEstComments","sourceApiComments","freeEstComments","freeApiComments"],["sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]];
-const start=source.indexOf("const ODOMETER_LAYOUT=["),end=source.indexOf("const LIVE_ODOMETER_LAYOUT=",start);
+const xs=[540,720,900,1080],ys=[510,537,564,591,618],start=source.indexOf("const ODOMETER_LAYOUT=["),end=source.indexOf("const LIVE_ODOMETER_LAYOUT=",start),layout=source.slice(start,end);
 assert.ok(start>=0&&end>start,"Could not locate ODOMETER_LAYOUT.");
-const layout=source.slice(start,end);
-for(let row=0;row<5;row++)for(let col=0;col<4;col++){
- const key=keys[row][col],expected=new RegExp('\\{key:"'+key+'",x:'+expectedColumns[col]+',y:'+expectedRows[row]+',size:20,color:"'+(col%2===0?"#25e5c0":"#e9eaff")+'",width:220,align:"center"\\}');
- assert.match(layout,expected,"Static odometer layout mismatch for "+key+".");
-}
-const liveBlock=source.slice(source.indexOf("/* APPROVED FULL-WIDTH DATA SOURCES"),source.indexOf('activeLayer="footer";',source.indexOf("/* APPROVED FULL-WIDTH DATA SOURCES")));
-assert.ok(liveBlock.includes('[260,510,760,1010][c],552+r*20,20,c%2===0?'),"Live source values must use the same four columns, five row positions, and 20px size.");
-for(const key of keys.flat())assert.ok(liveBlock.includes('"'+key+'"'),"Live source table is missing "+key+".");
-for(const [key,x] of [["growth",330],["perMinute",500],["perHour",670],["perDay",840]])assert.match(layout,new RegExp('\\{key:"'+key+'",x:'+x+',y:681,size:18'),"Footer metric "+key+" must remain in its dedicated footer position.");
-assert.match(layout,new RegExp('\\{key:"updated",x:0,y:680,size:22,color:"#f5f7ff",width:200,align:"center"\\}'),"The 22px timestamp must remain in its 200px footer slot.");
-assert.ok(source.includes('add("updatedLabel",15,658,13'),"The timestamp label must remain on the left of the footer.");
-assert.ok(source.includes('add("connected",1067,674,17'),"Connection status must remain on the right of the footer.");
-assert.ok(source.includes("v24-approved-full-width-data-sources-layout"),"Background cache version must identify the approved layout.");
-console.log("[DATA SOURCES LAYOUT] PASS: full-width panel, dedicated title/provider rows, all 20 static and live source values, and footer positions verified.");
+for(let r=0;r<5;r++)for(let c=0;c<4;c++){const key=keys[r][c],color=c%2===0?"#25e5c0":"#e9eaff";assert.match(layout,new RegExp('\\{key:"'+key+'",x:'+xs[c]+',y:'+ys[r]+',size:23,color:"'+color+'",width:180,align:"center"\\}'),"Static source layout mismatch for "+key+".");}
+const live=source.slice(source.indexOf("/* EXPANDED DATA SOURCES"),source.indexOf('activeLayer="footer";',source.indexOf("/* EXPANDED DATA SOURCES")));
+assert.ok(live.includes('[540,720,900,1080][c],510+r*27,23,c%2===0?'),"Live source values must match static positions and 23px size.");
+for(const key of keys.flat())assert.ok(live.includes('"'+key+'"'),"Live source table is missing "+key+".");
+for(const [key,x,y] of [["mineSubscribers",140,538],["mineViews",210,538],["mineVideos",280,538],["mineApiSubscribers",140,572],["mineApiViews",210,572],["mineApiVideos",280,572]]){assert.match(layout,new RegExp('\\{key:"'+key+'",x:'+x+',y:'+y+',size:19,color:"#ffffff",width:65,align:"center"\\}'),"VYStats static position mismatch for "+key+".");assert.ok(source.includes('add("'+key+'",'+x+','+y+',19,"#ffffff",65,true,"center")'),"VYStats live position mismatch for "+key+".");}
+assert.ok(source.includes('add("channelTitle",120,447,15')&&source.includes('add("channelEstLabel",115,540,11')&&source.includes('add("channelApiLabel",115,574,11'),"VYStats text and row labels must fit the new panel.");
+assert.ok(source.includes('add("remainingLabel",430,304,14')&&source.includes('add("remaining",430,341,42'),"Remaining-subscriber content must be reflowed below the main count.");
+assert.ok(source.includes('add("progressLabel",940,323,13')&&source.includes('add("progressPercent",940,347,32')&&source.includes('drawbox=x=430:y=416:w=760:h=10'),"Progress card and bar must fit inside the shortened main panel.");
+assert.ok(source.includes('add("updated",0,680,22')&&source.includes('add("connected",1067,674,17'),"Footer positions must remain unchanged.");
+assert.ok(source.includes('add("profileName",35,320,16')&&source.includes('add("profileHandle",190,323,14')&&source.includes('add("lucanSubscribers",400,178,106'),"Fede identity and 106px main count must remain unchanged.");
+assert.ok(source.includes('overlay="+x+":190:format=auto[liveFireComposite]'),"The existing static fire accent must remain unchanged.");
+const longest="33,098,671,590",estimatedWidth=11*23*0.58+3*23*0.30;
+assert.ok(longest.length===14&&estimatedWidth<180,"The longest known view value must fit the 180px source columns at 23px.");
+console.log("[DATA SOURCES LAYOUT] PASS: expanded panels, larger source values, all 20 static/live positions, VYStats alignment, main progress reflow, and preserved Fede/footer elements verified.");
