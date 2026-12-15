@@ -1,6 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict");
-const {createFieldPlans,createAbsoluteUpdatePlans,appendFieldGraphsDirect,inspectFieldMask,applyUpdates}=require("../../ffmpeg-native/zmq");
+const {createFieldPlans,createAbsoluteUpdatePlans,appendFieldGraphsDirect,inspectFieldMask,applyUpdates}=require("../../ffmpeg-native/renderer");
 (async()=>{
  const layouts=Array.from({length:30},(_,i)=>({key:"field"+String(i).padStart(2,"0"),x:31+(i%6)*190,y:42+Math.floor(i/6)*125,size:24,color:"#ffffff",width:100,align:"left"}));
  const before=Object.fromEntries(layouts.map(field=>[field.key,"1000"]));
