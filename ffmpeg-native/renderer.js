@@ -178,7 +178,7 @@ const esc=s=>String(s??"").replace(/\\/g,"\\\\").replace(/:/g,"\\:").replace(/'/
 function ensureTextFile(key){fs.mkdirSync(DATA_DIR,{recursive:true});const file=path.join(DATA_DIR,key+".txt");if(!fs.existsSync(file))fs.writeFileSync(file,String(sample[key]??" "),"utf8");return file;}
 const ODOMETER_LAYOUT=[
 {key:"growth",x:205,y:680,size:22,color:"#e8a0ff",width:200,align:"center"},
-{key:"progressPercent",x:1080,y:394,size:25,color:"#ffffff",width:150,align:"center"},
+{key:"progressPercent",x:956,y:369,size:34,color:"#ffffff",width:280,align:"center"},
 {key:"remaining",x:500,y:354,size:48,color:"#ffffff",width:600,align:"center"},
 {key:"sourceEstSubscribers",x:188,y:556,size:17,color:"#25e5c0",width:245,align:"left"},
 {key:"sourceApiSubscribers",x:458,y:556,size:17,color:"#e9eaff",width:245,align:"left"},
@@ -240,7 +240,7 @@ setSubLayer("subscriberValue");add("lucanSubscribers",400,178,106,"#ffffff",850,
 activeLayer="remainingPanel";
 add("remainingLabel",560,319,15,"#eaf3ff",500,true,"center");add("remainingSubLabel",560,341,12,"#aab8df",500,true,"center");
 add("remaining",500,354,48,"#ffffff",600,true,"center");
-add("progressPercent",1080,394,25,"#ffffff",150,true,"center");
+f.push("drawbox=x=944:y=337:w=300:h=76:color=0x27a9ff@0.24:t=fill","drawbox=x=947:y=340:w=294:h=70:color=0x081329@0.98:t=fill","drawbox=x=947:y=340:w=294:h=2:color=0x27a9ff@0.95:t=fill","drawbox=x=947:y=408:w=294:h=2:color=0x8b36ff@0.95:t=fill");add("progressLabel",956,345,13,"#aab8df",280,true,"center");add("progressPercent",956,369,34,"#ffffff",280,true,"center");
 // The lower footer is the single source for growth-rate and gain metrics; omit duplicate mid-panel metrics.
 activeLayer="musicTicker";
 // MUSIC TICKER — moved into the unused header gap so it has a dedicated row without changing dashboard panels.
