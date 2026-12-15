@@ -19,7 +19,7 @@ const FPS=10,W=1280,H=720,FRAME_BYTES=W*H*4,FONT="/usr/share/fonts/truetype/deja
 const before=Object.fromEntries(LIVE_ODOMETER_LAYOUT.map(field=>[field.key,"1000"])),after=Object.fromEntries(LIVE_ODOMETER_LAYOUT.map(field=>[field.key,"1001"]));
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function main(){
- assert.equal(LIVE_ODOMETER_LAYOUT.length,35,"The test must cover every production odometer field, including the main subscriber count.");
+ assert.equal(LIVE_ODOMETER_LAYOUT.length,34,"The test must cover every production odometer field, including the main subscriber count.");
  assert.equal(LIVE_ODOMETER_LAYOUT[0].key,"lucanSubscribers","The main subscriber count must be included in rendered odometer coverage.");
  assert.equal(LIVE_ODOMETER_LAYOUT[0].size,90,"The main subscriber count must use the production 90px size.");
  assert.ok(rendererSource.includes("largeDigitW=60,largeCommaW=32"),"The initial main-count atlas must use the enlarged digit geometry.");
