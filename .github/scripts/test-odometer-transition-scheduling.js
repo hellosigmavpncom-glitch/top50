@@ -1,6 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict");
-const {createFieldPlans,createAbsoluteUpdatePlans,applyUpdates}=require("../../ffmpeg-native/zmq");
+const {createFieldPlans,createAbsoluteUpdatePlans,applyUpdates}=require("../../ffmpeg-native/renderer");
 function startsFrom(groups){return groups.map(group=>{const match=String(group[0]||"").match(/clip\(\(t-([0-9.]+)\)/);assert(match,"Changed digit must use a time-based rolling transition.");return Number(match[1]);});}
 async function main(){
  const layouts=[{key:"lucanSubscribers",x:345,y:171,size:54,color:"#ffffff",width:338,align:"center"},{key:"gainPerSecond",x:682,y:174,size:72,color:"#ffffff",width:300,align:"center"},{key:"remaining",x:990,y:185,size:50,color:"#ffffff",width:270,align:"center"}],firstBefore={lucanSubscribers:"50,548,463",gainPerSecond:"+1.25",remaining:"9,451,537"},firstAfter={lucanSubscribers:"50,548,464",gainPerSecond:"+1.26",remaining:"9,451,538"},plans=createAbsoluteUpdatePlans(createFieldPlans(layouts,firstBefore,"test-font.ttf"));
