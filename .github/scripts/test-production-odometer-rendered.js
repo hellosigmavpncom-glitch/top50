@@ -21,8 +21,8 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function main(){
  assert.equal(LIVE_ODOMETER_LAYOUT.length,34,"The test must cover every production odometer field, including the main subscriber count.");
  assert.equal(LIVE_ODOMETER_LAYOUT[0].key,"lucanSubscribers","The main subscriber count must be included in rendered odometer coverage.");
- assert.equal(LIVE_ODOMETER_LAYOUT[0].size,96,"The main subscriber count must use the production 96px size.");
- assert.ok(rendererSource.includes("largeDigitW=64,largeCommaW=34"),"The initial main-count atlas must use the 96px font and enlarged digit geometry.");
+ assert.equal(LIVE_ODOMETER_LAYOUT[0].size,106,"The main subscriber count must use the production 106px size.");
+ assert.ok(rendererSource.includes("largeDigitW=72,largeCommaW=38"),"The initial main-count atlas must use the 106px font and enlarged digit geometry.");
  assert.ok(LIVE_ODOMETER_LAYOUT.some(field=>field.key==="updated"&&field.size===22&&field.width===200),"The timestamp must match the 22px footer values and fit its 200px slot.");
  const plans=createFieldPlans(LIVE_ODOMETER_LAYOUT,before,FONT,false),updatePlans=createAbsoluteUpdatePlans(plans),port=await reservePort(),tempDir=fs.mkdtempSync(path.join(os.tmpdir(),"production-odometer-rendered-")),graphFile=path.join(tempDir,"production-odometer.ffgraph"),graph=[];
  const finalLabel=appendFieldGraphsDirect(graph,"0:v",plans);graph.push("["+finalLabel+"]zmq=bind_address=tcp\\\\://127.0.0.1\\\\:"+port+"[v]");fs.writeFileSync(graphFile,graph.join(";"));
