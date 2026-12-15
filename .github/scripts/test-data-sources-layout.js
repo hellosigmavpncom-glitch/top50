@@ -21,7 +21,7 @@ const liveBlock=source.slice(source.indexOf("/* APPROVED FULL-WIDTH DATA SOURCES
 assert.ok(liveBlock.includes('[260,510,760,1010][c],552+r*20,18'),"Live source values must use the same four columns, five row positions, and 18px size.");
 for(const key of keys.flat())assert.ok(liveBlock.includes('"'+key+'"'),"Live source table is missing "+key+".");
 for(const [key,x] of [["growth",330],["perMinute",500],["perHour",670],["perDay",840]])assert.match(layout,new RegExp('\\{key:"'+key+'",x:'+x+',y:681,size:18'),"Footer metric "+key+" must remain in its dedicated footer position.");
-assert.match(layout,new RegExp('\\\\{key:"updated",x:0,y:680,size:22,color:"#f5f7ff",width:200,align:"center"\\\\}'),"The 22px timestamp must remain in its 200px footer slot.");
+assert.match(layout,new RegExp('\\{key:"updated",x:0,y:680,size:22,color:"#f5f7ff",width:200,align:"center"\\}'),"The 22px timestamp must remain in its 200px footer slot.");
 assert.ok(source.includes('add("updatedLabel",15,658,13'),"The timestamp label must remain on the left of the footer.");
 assert.ok(source.includes('add("connected",1067,674,17'),"Connection status must remain on the right of the footer.");
 assert.ok(source.includes("v24-approved-full-width-data-sources-layout"),"Background cache version must identify the approved layout.");
