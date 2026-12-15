@@ -77,7 +77,7 @@ const ODOMETER_LAYOUT=[
  {key:"perHour",x:590,y:678,size:22,color:"#ffffff",width:150,align:"center"},
  {key:"perDay",x:760,y:678,size:22,color:"#ffffff",width:150,align:"center"}
 ];
-const LIVE_ODOMETER_LAYOUT=[{key:"lucanSubscribers",x:400,y:198,size:90,color:"#ffffff",width:850,align:"center"},...ODOMETER_LAYOUT.map(item=>({...item}))];
+const LIVE_ODOMETER_LAYOUT=[{key:"lucanSubscribers",x:400,y:198,size:96,color:"#ffffff",width:850,align:"center"},...ODOMETER_LAYOUT.map(item=>({...item}))];
 const ODOMETER_KEYS=new Set(LIVE_ODOMETER_LAYOUT.map(item=>item.key));
 const LIVE_TEXT_KEYS=new Set(["live","connected","youtubeMark","headingDivider","headingName","headingGoal","profileName","profileHandle","mineName","mineHandle","descriptionLine1","descriptionLine2","descriptionLine3","descriptionLine4","roadBadge","lucanSubscribers","estimate","hourly","daily","gainPerSecond","remaining","progressPercent","musicTrack","updated","growth","perMinute","perHour","perDay","mineSubscribers","mineViews","mineVideos","mineApiSubscribers","mineApiViews","mineApiVideos","sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers","sourceEstViews","sourceApiViews","freeEstViews","freeApiViews","sourceEstLikes","sourceApiLikes","freeEstLikes","freeApiLikes","sourceEstComments","sourceApiComments","freeEstComments","freeApiComments","sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]);function text(key,x,y,size,color="#f5f7ff",width=280,bold=true,align="left"){if(ODOMETER_KEYS.has(key))return "null";const file=ensureTextFile(key),ff=bold?boldFont:font,px=align==="center"?x+"+("+width+"-text_w)/2":String(x),reload=LIVE_TEXT_KEYS.has(key)?":reload="+textReloadFrames:"",instance=key==="lucanSubscribers"||ODOMETER_LAYOUT.some(item=>item.key===key)?"drawtext@odometer_field_"+key+"=":"drawtext=",base=instance+"fontfile='"+esc(ff)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=0:shadowcolor=black@0.36:shadowx=0:shadowy=1:line_spacing=2:fix_bounds=1";if(key!=="live"&&key!=="connected")return base;const glow=key==="live"?"#ff174d":"#168cff";return instance+"fontfile='"+esc(ff)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+size+":fontcolor="+color+":borderw=2:bordercolor="+glow+"@0.38:shadowcolor="+glow+"@0.48:shadowx=0:shadowy=0:fix_bounds=1,"+base.replace("shadowcolor=black@0.36","shadowcolor="+glow+"@0.48");}
 function glyph(key,x,y,size,color,width=40,align="left"){if(key==="verifiedLucan"||key==="verifiedMine"){const bx=x,by=y+1;return "drawtext=fontfile='"+esc(badgeFont)+"':text='●':x="+bx+":y="+by+":fontsize="+Math.round(size*1.18)+":fontcolor=#168cff:borderw=2:bordercolor=#168cff@0.55:shadowcolor=#168cff@0.95:shadowx=0:shadowy=0:fix_bounds=1,drawtext=fontfile='"+esc(badgeFont)+"':text='✓':x="+(bx+6)+":y="+(by+5)+":fontsize="+Math.round(size*.66)+":fontcolor=#ffffff:borderw=0:shadowcolor=#ffffff@0.35:shadowx=0:shadowy=0:fix_bounds=1";}const file=ensureTextFile(key),px=align==="center"?x+"+("+width+"-text_w)/2":String(x),fs=Math.round(size*1.30),reload=LIVE_TEXT_KEYS.has(key)?":reload="+textReloadFrames:"";if(key==="liveDot"||key==="connectedDot"){const c=key==="liveDot"?"#ff315c":"#43a5ff",g=key==="liveDot"?"#ff174d":"#168cff";return "drawtext=fontfile='"+esc(symbolFont)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+fs+":fontcolor="+c+":borderw=2:bordercolor="+g+"@0.42:shadowcolor="+g+"@0.55:shadowx=0:shadowy=0:fix_bounds=1";}const core="drawtext=fontfile='"+esc(symbolFont)+"':textfile='"+esc(file)+"'"+reload+":expansion=none:x="+px+":y="+y+":fontsize="+fs+":fontcolor="+color+":borderw=0:shadowcolor="+color+"@0.95:shadowx=0:shadowy=0:fix_bounds=1";return core;}
@@ -102,7 +102,7 @@ function buildFilter(){
  setSubLayer("metricValues");add("mineSubscribers",115,438,18,"#ffffff",72,true,"center");add("mineViews",190,438,18,"#ffffff",72,true,"center");add("mineVideos",265,438,18,"#ffffff",72,true,"center");add("mineApiSubscribers",115,468,18,"#ffffff",72,true,"center");add("mineApiViews",190,468,18,"#ffffff",72,true,"center");add("mineApiVideos",265,468,18,"#ffffff",72,true,"center");
  activeLayer="mainSubscriberPanel";
  setSubLayer("headingAndIcon");ico("trendIcon",432,130,34,"#18dfff",42);add("mainLabel",477,137,19,"#eaf3ff",510,true);add("mainSubLabel",477,163,13,"#aab8df",510,true);
- setSubLayer("subscriberValue");add("lucanSubscribers",400,198,90,"#ffffff",850,true,"center");
+ setSubLayer("subscriberValue");add("lucanSubscribers",400,198,96,"#ffffff",850,true,"center");
  activeLayer="remainingPanel";
  add("remainingLabel",560,319,15,"#eaf3ff",500,true,"center");add("remainingSubLabel",560,341,12,"#aab8df",500,true,"center");
  add("remaining",500,354,48,"#ffffff",600,true,"center");
@@ -188,11 +188,11 @@ function ensurePanelBackground(base){
 }
 function ensureOdometerAtlas(){
  stageMemory("odometer-atlas-enter");
- const fontStat=fs.statSync(boldFont),signature=crypto.createHash("sha1").update(boldFont+"|"+fontStat.size+"|"+fontStat.mtimeMs+"|inter-odometer-atlas-v10-main-count-90px").digest("hex").slice(0,16),out=path.join(DATA_DIR,"odometer-digits-"+signature+".png");
+ const fontStat=fs.statSync(boldFont),signature=crypto.createHash("sha1").update(boldFont+"|"+fontStat.size+"|"+fontStat.mtimeMs+"|inter-odometer-atlas-v11-main-count-96px").digest("hex").slice(0,16),out=path.join(DATA_DIR,"odometer-digits-"+signature+".png");
  if(fs.existsSync(out)&&fs.statSync(out).size>100)return out;
  fs.mkdirSync(DATA_DIR,{recursive:true});
  const filters=[],cellH=136;
- for(let i=0;i<22;i++)filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='"+(i%10)+"':x=(w-text_w)/2:y="+(i*cellH+3)+":fontsize=90:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
+ for(let i=0;i<22;i++)filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='"+(i%10)+"':x=(w-text_w)/2:y="+(i*cellH+3)+":fontsize=96:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
  filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='\\,':x=(w-text_w)/2:y="+(22*cellH+3)+":fontsize=90:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
  filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='+':x=(w-text_w)/2:y="+(23*cellH+3)+":fontsize=90:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
  filters.push("drawtext=fontfile='"+esc(boldFont)+"':text='-':x=(w-text_w)/2:y="+(24*cellH+3)+":fontsize=90:fontcolor=white:borderw=0:shadowcolor=white@0.12:shadowx=0:shadowy=0:fix_bounds=1");
@@ -209,10 +209,10 @@ function composeOdometers(base,largeValue){
  stageMemory("odometer-composition-enter");
  const atlas=ensureOdometerAtlas(),items=[];
  prepareOdometerMotion("lucanSubscribers",largeValue??sample.lucanSubscribers);
- const large=String(largeValue??sample.lucanSubscribers).replace(/[^0-9,]/g,""),largeChars=[...large],largeDigitW=60,largeCommaW=32,largeWidth=largeChars.reduce((sum,c)=>sum+(c===","?largeCommaW:largeDigitW),0);
+ const large=String(largeValue??sample.lucanSubscribers).replace(/[^0-9,]/g,""),largeChars=[...large],largeDigitW=64,largeCommaW=34,largeWidth=largeChars.reduce((sum,c)=>sum+(c===","?largeCommaW:largeDigitW),0);
  let largeX=400+Math.round((850-largeWidth)/2),largeIndex=0;
  for(const char of largeChars){
-  const comma=char===",",cropW=comma?28:largeDigitW;
+  const comma=char===",",cropW=comma?30:largeDigitW;
   if(/[0-9]/.test(char)||comma)items.push({kind:"main",char,x:largeX,y:215,spriteW:cropW,spriteH:128,cropSourceW:64,cropHeight:128,cropX:0,cropY:comma?22*136:(10+Number(char))*136,viewportX:largeX,viewportY:comma?241:215,cellW:cropW,cellH:128,motion:getOdometerMotion("lucanSubscribers",largeIndex)});
   largeX+=cropW;largeIndex++;
  }
