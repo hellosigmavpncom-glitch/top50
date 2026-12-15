@@ -72,7 +72,7 @@ const ODOMETER_LAYOUT=[
  {key:"mineApiSubscribers",x:115,y:468,size:18,color:"#ffffff",width:72,align:"center"},
  {key:"mineApiViews",x:190,y:468,size:18,color:"#ffffff",width:72,align:"center"},
  {key:"mineApiVideos",x:265,y:468,size:18,color:"#ffffff",width:72,align:"center"},
- {key:"updated",x:0,y:680,size:18,color:"#f5f7ff",width:200,align:"center"},
+ {key:"updated",x:0,y:680,size:17,color:"#f5f7ff",width:200,align:"center"},
  {key:"perMinute",x:420,y:678,size:22,color:"#ffffff",width:150,align:"center"},
  {key:"perHour",x:590,y:678,size:22,color:"#ffffff",width:150,align:"center"},
  {key:"perDay",x:760,y:678,size:22,color:"#ffffff",width:150,align:"center"}
@@ -126,7 +126,7 @@ function buildFilter(){
  for(let r=0;r<5;r++)for(let c=0;c<4;c++)add(keys[r][c],[188,458,728,998][c],550+r*17,15,c%2===0?"#25e5c0":"#e9eaff",245,true);
  activeLayer="footer";
  // FOOTER — grouped labels and bold values; conversions are subordinate to the growth-rate group.
- add("updatedLabel",15,650,15,"#aabce8",180,true,"center");add("updated",0,680,18,"#f5f7ff",200,true,"center");
+ add("updatedLabel",15,650,15,"#aabce8",180,true,"center");add("updated",0,680,17,"#f5f7ff",200,true,"center");
  add("growthLabel",205,655,12,"#c99bff",200,true,"center");add("growth",205,680,22,"#e8a0ff",200,true,"center");
  add("perMinuteLabel",420,655,12,"#aabce8",150,true,"center");add("perMinute",420,678,22,"#ffffff",150,true,"center");
  add("perHourLabel",590,655,12,"#aabce8",150,true,"center");add("perHour",590,678,22,"#ffffff",150,true,"center");
@@ -216,7 +216,7 @@ function composeOdometers(base,largeValue){
   if(/[0-9]/.test(char)||comma)items.push({kind:"main",char,x:largeX,y:215,spriteW:cropW,spriteH:128,cropSourceW:76,cropHeight:128,cropX:0,cropY:comma?22*136:(10+Number(char))*136,viewportX:largeX,viewportY:comma?241:215,cellW:cropW,cellH:128,motion:getOdometerMotion("lucanSubscribers",largeIndex)});
   largeX+=cropW;largeIndex++;
  }
- const charWidth=(c,size,key)=>((/[0-9]/.test(c)?size*(key==="updated"?64/76:0.62):c===","?size*.30:c===":"?size*.36:c==="—"||c==="%"?size*.92:c==="."?size*.30:c===" "?size*.32:c==="/"?size*.44:c==="+"?size*(key==="gainPerSecond"?0.95:.56):/[A-Za-z]/.test(c)?size*.53:size*.38));
+ const charWidth=(c,size,key)=>((/[0-9]/.test(c)?size*(key==="updated"?64/76:0.62):c===","?size*.30:c===":"?size*.36:c==="—"||c==="%"?size*.92:c==="."?size*.30:c===" "?size*.32:c==="/"?size*.44:c==="+"?size*(key==="gainPerSecond"?0.95:.56):/[A-Z]/.test(c)?size*(key==="updated"?0.64:0.53):/[a-z]/.test(c)?size*.53:size*.38));
  for(const field of ODOMETER_LAYOUT){
   const value=String(lastValues.get(field.key)??sample[field.key]??"");
   prepareOdometerMotion(field.key,value);
