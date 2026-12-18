@@ -45,6 +45,14 @@ jobs:
           HANDOFF_RUNNER: production-${{ github.run_id }}
           HANDOFF_FEED_SECONDS: "19800"
         run: bash .github/scripts/run-production-stream.sh
+      - name: Preserve production diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-diagnostics-${{ github.run_id }}
+          path: ${{ runner.temp }}/dashboard-production-${{ github.run_id }}.log
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Queue the next 330-minute rotation
         if: success()
         env:
