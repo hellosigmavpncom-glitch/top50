@@ -48,6 +48,7 @@ jobs:
       - name: Preserve production diagnostics
         if: always()
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: production-diagnostics-${{ github.run_id }}
           path: ${{ runner.temp }}/dashboard-production-production-${{ github.run_id }}.log
