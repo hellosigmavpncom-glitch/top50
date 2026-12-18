@@ -15,8 +15,8 @@ LOG_FILE="$RUNNER_TEMP/dashboard-production-$HANDOFF_RUNNER.log"
 HEARTBEAT_ENDPOINT="repos/${GITHUB_REPOSITORY}/actions/variables/PRODUCTION_HEARTBEAT"
 HEARTBEAT_COLLECTION="repos/${GITHUB_REPOSITORY}/actions/variables"
 write_heartbeat(){
-  local frames="${1:-0}" active="${2:-false}" payload
-  payload="$(jq -cn --arg run_id "$GITHUB_RUN_ID" --argjson updated_at "$(date +%s)" --argjson frames "$frames" --arg active "$active" '{run_id:$run_id,updated_at:$updated_at,frames:$frames,active:($active=="true")}')"
+  local frames="${1:-0}" active="${2:-false}" phase="${3:-publishing}" payload
+  payload="$(jq -cn --arg run_id "$GITHUB_RUN_ID" --argjson updated_at "$(date +%s)" --argjson frames "$frames" --arg active "$active" --arg phase "$phase" '{run_id:$run_id,updated_at:$updated_at,frames:$frames,active:($active=="true"),phase:$phase}')"
   for attempt in 1 2 3; do
     if gh api --method PATCH "$HEARTBEAT_ENDPOINT" -f value="$payload" >/dev/null 2>&1; then return 0; fi
     if gh api --method POST "$HEARTBEAT_COLLECTION" -f name=PRODUCTION_HEARTBEAT -f value="$payload" >/dev/null 2>&1; then return 0; fi
@@ -26,17 +26,21 @@ write_heartbeat(){
   echo "::error::Could not publish the production heartbeat; stopping this runner rather than leaving an unmonitored publisher."
   return 1
 }
-echo "[PRODUCTION $HANDOFF_RUNNER] Starting production dashboard; repository music is preserved."
+echo "[PRODUCTION $HANDOFF_RUNNER] Publishing startup heartbeat before launching the dashboard."
+write_heartbeat 0 true starting
+ echo "[PRODUCTION $HANDOFF_RUNNER] Starting production dashboard; repository music is preserved."
 node server.js >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
-cleanup(){ set +e; if kill -0 "$SERVER_PID" 2>/dev/null; then curl --fail --silent --show-error --max-time 45 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop" >/dev/null 2>&1; fi; write_heartbeat "${previous_frames:-0}" false >/dev/null 2>&1 || true; if kill -0 "$SERVER_PID" 2>/dev/null; then kill -TERM "$SERVER_PID" 2>/dev/null; for _ in $(seq 1 20); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 1; done; kill -KILL "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; fi; }
+cleanup(){ set +e; if kill -0 "$SERVER_PID" 2>/dev/null; then curl --fail --silent --show-error --max-time 45 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop" >/dev/null 2>&1; fi; write_heartbeat "${previous_frames:-0}" false stopped >/dev/null 2>&1 || true; if kill -0 "$SERVER_PID" 2>/dev/null; then kill -TERM "$SERVER_PID" 2>/dev/null; for _ in $(seq 1 20); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 1; done; kill -KILL "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; fi; }
 trap cleanup EXIT
 ready=0
 for _ in $(seq 1 60); do kill -0 "$SERVER_PID" 2>/dev/null || { echo "::error::Dashboard server exited."; tail -n 80 "$LOG_FILE"; exit 1; }; if curl --fail --silent --max-time 5 "$BASE_URL/healthz" >/dev/null 2>&1; then ready=1; break; fi; sleep 2; done
 [[ "$ready" == 1 ]] || { echo "::error::Dashboard did not become healthy."; exit 1; }
+write_heartbeat 0 true initializing
 data_ready=0
 for _ in $(seq 1 45); do diagnostics="$(curl --fail --silent --max-time 10 "$BASE_URL/api/diagnostics" || true)"; if [[ -n "$diagnostics" ]] && jq -e '.lucan.updated != null and .mine.updated != null' >/dev/null <<<"$diagnostics"; then data_ready=1; break; fi; sleep 2; done
 [[ "$data_ready" == 1 ]] || { echo "::error::Channel data did not initialize."; exit 1; }
+write_heartbeat 0 true connecting
 echo "[PRODUCTION $HANDOFF_RUNNER] Channel data ready; GitHub Actions concurrency is the sole publisher coordinator; starting the stream."
 echo "[PRODUCTION $HANDOFF_RUNNER] Starting the existing YouTube live event; repository music is preserved."
 START_RESPONSE_FILE="$RUNNER_TEMP/dashboard-production-$HANDOFF_RUNNER-start-response.json"
@@ -71,6 +75,7 @@ rm -f "$START_RESPONSE_FILE"
 echo "$start_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStage,resolution,targetFPS,encoder,error})}'
 jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"
 previous_frames=0
+write_heartbeat 0 true publishing
 elapsed=0
 POLL_SECONDS="${HANDOFF_POLL_SECONDS:-30}"
 [[ "$POLL_SECONDS" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Invalid HANDOFF_POLL_SECONDS"; exit 1; }
@@ -88,7 +93,7 @@ while (( elapsed < FEED_SECONDS )); do
   [[ "$active" == true ]] || { echo "::error::Production FFmpeg stopped unexpectedly at ${elapsed}s; frames=$frames."; tail -n 120 "$LOG_FILE"; exit 1; }
   if (( frames <= previous_frames )); then echo "::error::Production FFmpeg frame counter stalled at ${elapsed}s; previous=$previous_frames current=$frames."; tail -n 120 "$LOG_FILE"; exit 1; fi
   previous_frames="$frames"
-  write_heartbeat "$frames" true
+  write_heartbeat "$frames" true publishing
   echo "[PRODUCTION $HANDOFF_RUNNER] Healthy at ${elapsed}s; frames=$frames; heartbeat=updated; poll_interval=${POLL_SECONDS}s."
 done
 echo "[PRODUCTION $HANDOFF_RUNNER] Feed duration reached; stopping FFmpeg cleanly."
