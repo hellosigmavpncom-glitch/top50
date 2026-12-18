@@ -3,8 +3,7 @@ on:
   workflow_run:
     workflows:
       - YouTube Production Stream Rotation
-    types:
-      - completed
+    types: [completed]
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
@@ -19,7 +18,7 @@ jobs:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Detect failed or stranded production rotation and dispatch bounded recovery
+      - name: Detect failed, stalled, or abandoned production rotation
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
@@ -30,105 +29,112 @@ jobs:
           set -euo pipefail
           API="repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/runs?branch=main&per_page=50"
           HEARTBEAT_API="repos/${GITHUB_REPOSITORY}/actions/variables/PRODUCTION_HEARTBEAT"
+          now(){ date -u +%s; }
+          run_status(){ gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$1" --jq '.status'; }
+          wait_for_completion(){
+            local id="$1"
+            for check in $(seq 1 18); do
+              [[ "$(run_status "$id")" == "completed" ]] && return 0
+              sleep 10
+            done
+            return 1
+          }
           RUNS="$(gh api "$API")"
-          ACTIVE_ID="$(jq -r '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested")] | sort_by(.created_at) | last | .id // empty' <<<"$RUNS")"
+          IN_PROGRESS_ID="$(jq -r '[.workflow_runs[] | select(.status == "in_progress")] | sort_by(.created_at) | last | .id // empty' <<<"$RUNS")"
           STALE_CONFIRMED=false
           REASON=""
-          if [[ -n "$ACTIVE_ID" ]]; then
-            ACTIVE_STATUS="$(jq -r --argjson id "$ACTIVE_ID" '.workflow_runs[] | select(.id == $id) | .status' <<<"$RUNS")"
-            if [[ "$ACTIVE_STATUS" != "in_progress" ]]; then
-              echo "[RECOVERY] Production run $ACTIVE_ID is $ACTIVE_STATUS; it has no running publisher heartbeat yet. No dispatch."
-              exit 0
-            fi
+          if [[ -n "$IN_PROGRESS_ID" ]]; then
+            RUN_CREATED="$(jq -r --argjson id "$IN_PROGRESS_ID" '.workflow_runs[] | select(.id == $id) | .created_at' <<<"$RUNS")"
+            RUN_AGE="$(( $(now) - $(date -u -d "$RUN_CREATED" +%s) ))"
             HEARTBEAT="$(gh api "$HEARTBEAT_API" 2>/dev/null || true)"
-            HEARTBEAT_RUN_ID="$(jq -r '.value // empty' <<<"$HEARTBEAT" | jq -r '.run_id // empty' 2>/dev/null || true)"
-            HEARTBEAT_UPDATED="$(jq -r '.value // empty' <<<"$HEARTBEAT" | jq -r '.updated_at // empty' 2>/dev/null || true)"
-            HEARTBEAT_ACTIVE="$(jq -r '.value // empty' <<<"$HEARTBEAT" | jq -r '.active // false' 2>/dev/null || true)"
-            if [[ "$HEARTBEAT_RUN_ID" != "$ACTIVE_ID" || ! "$HEARTBEAT_UPDATED" =~ ^[0-9]+$ ]]; then
-              echo "[RECOVERY] Active run $ACTIVE_ID has no matching heartbeat yet; refusing to interrupt startup or launch another publisher."
+            HB_VALUE="$(jq -r '.value // empty' <<<"$HEARTBEAT")"
+            HB_RUN_ID="$(jq -r '.run_id // empty' <<<"$HB_VALUE" 2>/dev/null || true)"
+            HB_UPDATED="$(jq -r '.updated_at // empty' <<<"$HB_VALUE" 2>/dev/null || true)"
+            HB_ACTIVE="$(jq -r '.active // false' <<<"$HB_VALUE" 2>/dev/null || true)"
+            if [[ "$HB_RUN_ID" != "$IN_PROGRESS_ID" || ! "$HB_UPDATED" =~ ^[0-9]+$ ]]; then
+              if (( RUN_AGE < 900 )); then
+                echo "[RECOVERY] Run $IN_PROGRESS_ID is starting (${RUN_AGE}s old); within 15-minute startup grace."
+                exit 0
+              fi
+              echo "[RECOVERY] Run $IN_PROGRESS_ID has no matching startup heartbeat after 15 minutes; verifying."
+              HB_UPDATED=""
+            elif [[ "$HB_ACTIVE" != "true" ]]; then
+              echo "[RECOVERY] Run $IN_PROGRESS_ID reports stopped; waiting for normal completion."
               exit 0
+            else
+              HB_AGE="$(( $(now) - HB_UPDATED ))"
+              if (( HB_AGE < 240 )); then
+                echo "[RECOVERY] Run $IN_PROGRESS_ID healthy; phase=$(jq -r '.phase // "unknown"' <<<"$HB_VALUE"), heartbeat age=${HB_AGE}s."
+                exit 0
+              fi
+              echo "[RECOVERY] Run $IN_PROGRESS_ID heartbeat stale (${HB_AGE}s); confirming for 90 seconds."
             fi
-            if [[ "$HEARTBEAT_ACTIVE" != "true" ]]; then
-              echo "[RECOVERY] Run $ACTIVE_ID has already marked its publisher stopped; waiting for workflow completion instead of cancelling it."
-              exit 0
-            fi
-            HEARTBEAT_AGE="$(($(date -u +%s) - HEARTBEAT_UPDATED))"
-            if (( HEARTBEAT_AGE < 240 )); then
-              echo "[RECOVERY] Run $ACTIVE_ID is progressing; heartbeat age is ${HEARTBEAT_AGE}s."
-              exit 0
-            fi
-            echo "[RECOVERY] Run $ACTIVE_ID heartbeat is stale (${HEARTBEAT_AGE}s). Waiting 90 seconds to confirm it does not advance."
             sleep 90
             HEARTBEAT_AGAIN="$(gh api "$HEARTBEAT_API" 2>/dev/null || true)"
             VALUE_AGAIN="$(jq -r '.value // empty' <<<"$HEARTBEAT_AGAIN")"
             RUN_ID_AGAIN="$(jq -r '.run_id // empty' <<<"$VALUE_AGAIN" 2>/dev/null || true)"
             UPDATED_AGAIN="$(jq -r '.updated_at // empty' <<<"$VALUE_AGAIN" 2>/dev/null || true)"
-            if [[ "$RUN_ID_AGAIN" != "$ACTIVE_ID" || "$UPDATED_AGAIN" != "$HEARTBEAT_UPDATED" ]]; then
-              echo "[RECOVERY] Heartbeat changed or ownership changed during confirmation; no recovery."
-              exit 0
+            if [[ -n "$HB_UPDATED" ]]; then
+              [[ "$RUN_ID_AGAIN" == "$IN_PROGRESS_ID" && "$UPDATED_AGAIN" == "$HB_UPDATED" ]] || { echo "[RECOVERY] Heartbeat advanced or ownership changed; no recovery."; exit 0; }
+            else
+              [[ "$RUN_ID_AGAIN" != "$IN_PROGRESS_ID" || ! "$UPDATED_AGAIN" =~ ^[0-9]+$ ]] || { echo "[RECOVERY] Startup heartbeat appeared; no recovery."; exit 0; }
             fi
-            CURRENT_RUN="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$ACTIVE_ID")"
-            CURRENT_STATUS="$(jq -r '.status' <<<"$CURRENT_RUN")"
-            if [[ "$CURRENT_STATUS" != "in_progress" ]]; then
-              echo "[RECOVERY] Run $ACTIVE_ID is now $CURRENT_STATUS; no stale-run cancellation needed."
-              exit 0
-            fi
-            echo "[RECOVERY] Heartbeat remained unchanged for at least 90 seconds and run $ACTIVE_ID is still in_progress. Cancelling the stale runner before any replacement."
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/$ACTIVE_ID/cancel" >/dev/null
-            CANCEL_CONFIRMED=false
-            for check in $(seq 1 18); do
-              sleep 10
-              CURRENT_RUN="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$ACTIVE_ID")"
-              CURRENT_STATUS="$(jq -r '.status' <<<"$CURRENT_RUN")"
-              if [[ "$CURRENT_STATUS" == "completed" ]]; then CANCEL_CONFIRMED=true; break; fi
-            done
-            if [[ "$CANCEL_CONFIRMED" != true ]]; then
-              echo "::error::Stale run $ACTIVE_ID has not completed cancellation; refusing to start a second publisher."
-              exit 1
-            fi
-            RUNS="$(gh api "$API")"
-            OTHER_ACTIVE="$(jq -r --argjson id "$ACTIVE_ID" '[.workflow_runs[] | select(.id != $id and (.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested"))] | length' <<<"$RUNS")"
-            if (( OTHER_ACTIVE > 0 )); then
-              echo "[RECOVERY] Another production run is queued or active after stale-run cancellation; no dispatch."
-              exit 0
-            fi
+            [[ "$(run_status "$IN_PROGRESS_ID")" == "in_progress" ]] || { echo "[RECOVERY] Run is no longer active."; exit 0; }
+            echo "[RECOVERY] Confirmed stale run $IN_PROGRESS_ID; cancelling before replacement."
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/$IN_PROGRESS_ID/cancel" >/dev/null
+            wait_for_completion "$IN_PROGRESS_ID" || { echo "::error::Old run did not finish cancellation; refusing replacement."; exit 1; }
             STALE_CONFIRMED=true
-            REASON="stale heartbeat from run $ACTIVE_ID; old runner cancellation confirmed"
+            REASON="stale or missing startup heartbeat from run $IN_PROGRESS_ID; cancellation confirmed"
+          else
+            QUEUED_ID="$(jq -r '[.workflow_runs[] | select(.status == "queued" or .status == "waiting" or .status == "requested")] | sort_by(.created_at) | last | .id // empty' <<<"$RUNS")"
+            if [[ -n "$QUEUED_ID" ]]; then
+              QUEUED_CREATED="$(jq -r --argjson id "$QUEUED_ID" '.workflow_runs[] | select(.id == $id) | .created_at' <<<"$RUNS")"
+              QUEUED_AGE="$(( $(now) - $(date -u -d "$QUEUED_CREATED" +%s) ))"
+              if (( QUEUED_AGE < 900 )); then
+                echo "[RECOVERY] Run $QUEUED_ID queued for ${QUEUED_AGE}s; within 15-minute grace."
+                exit 0
+              fi
+              echo "[RECOVERY] Run $QUEUED_ID queued for ${QUEUED_AGE}s with no active publisher; cancelling abandoned queue entry."
+              gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/$QUEUED_ID/cancel" >/dev/null
+              wait_for_completion "$QUEUED_ID" || { echo "::error::Queued run did not cancel; refusing replacement."; exit 1; }
+              STALE_CONFIRMED=true
+              REASON="abandoned queued run $QUEUED_ID; cancellation confirmed"
+            fi
+          fi
+          RUNS="$(gh api "$API")"
+          REMAINING_ACTIVE="$(jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested")] | length' <<<"$RUNS")"
+          if (( REMAINING_ACTIVE > 0 )); then
+            echo "[RECOVERY] Another production run remains queued or active; single-publisher lock preserved; no dispatch."
+            exit 0
           fi
           if [[ "$STALE_CONFIRMED" != true ]]; then
-            RUNS="$(gh api "$API")"
-            ACTIVE_ID="$(jq -r '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested")] | sort_by(.created_at) | last | .id // empty' <<<"$RUNS")"
-            if [[ -n "$ACTIVE_ID" ]]; then
-              echo "[RECOVERY] Production run $ACTIVE_ID is already queued or active; no dispatch."
-              exit 0
-            fi
             LATEST_ID="$(jq -r '[.workflow_runs[]] | sort_by(.created_at) | last | .id // empty' <<<"$RUNS")"
             [[ -n "$LATEST_ID" ]] || { echo "[RECOVERY] No main-branch production runs found."; exit 0; }
             LATEST_CONCLUSION="$(jq -r --argjson id "$LATEST_ID" '.workflow_runs[] | select(.id == $id) | .conclusion // empty' <<<"$RUNS")"
             LATEST_UPDATED="$(jq -r --argjson id "$LATEST_ID" '.workflow_runs[] | select(.id == $id) | .updated_at' <<<"$RUNS")"
-            LATEST_AGE="$(($(date -u +%s) - $(date -u -d "$LATEST_UPDATED" +%s)))"
+            LATEST_AGE="$(( $(now) - $(date -u -d "$LATEST_UPDATED" +%s) ))"
             if [[ "$EVENT_NAME" == "workflow_run" ]]; then
               [[ "$UPSTREAM_BRANCH" == "main" ]] || { echo "[RECOVERY] Ignoring non-main completion."; exit 0; }
-              [[ "$UPSTREAM_CONCLUSION" == "failure" || "$UPSTREAM_CONCLUSION" == "timed_out" ]] || { echo "[RECOVERY] Completion is not recoverable."; exit 0; }
-              [[ "$LATEST_ID" == "$UPSTREAM_RUN_ID" ]] || { echo "[RECOVERY] A newer production run exists; ignoring stale failure event."; exit 0; }
-              (( LATEST_AGE >= 120 )) || { echo "[RECOVERY] Waiting 120 seconds for the failed run to settle."; exit 0; }
+              [[ "$UPSTREAM_CONCLUSION" == "failure" || "$UPSTREAM_CONCLUSION" == "timed_out" ]] || { echo "[RECOVERY] Completion not recoverable."; exit 0; }
+              [[ "$LATEST_ID" == "$UPSTREAM_RUN_ID" ]] || { echo "[RECOVERY] Newer production run exists; ignoring stale event."; exit 0; }
+              (( LATEST_AGE >= 120 )) || { echo "[RECOVERY] Waiting for failed run to settle."; exit 0; }
               REASON="failed run $LATEST_ID ($LATEST_CONCLUSION)"
             else
               case "$LATEST_CONCLUSION" in
                 failure|timed_out)
-                  (( LATEST_AGE >= 120 )) || { echo "[RECOVERY] Failed run is only ${LATEST_AGE}s old; waiting 120 seconds for it to settle."; exit 0; }
+                  (( LATEST_AGE >= 120 )) || { echo "[RECOVERY] Failed run is only ${LATEST_AGE}s old; waiting."; exit 0; }
                   REASON="failed run $LATEST_ID ($LATEST_CONCLUSION)"
                   ;;
                 success)
-                  (( LATEST_AGE >= 600 )) || { echo "[RECOVERY] Latest run succeeded ${LATEST_AGE}s ago; allowing 10 minutes for its successor to appear."; exit 0; }
+                  (( LATEST_AGE >= 600 )) || { echo "[RECOVERY] Latest run succeeded ${LATEST_AGE}s ago; allowing successor time."; exit 0; }
                   REASON="successful run $LATEST_ID has no successor after 10 minutes"
                   ;;
                 cancelled)
-                  echo "[RECOVERY] Latest run $LATEST_ID was cancelled; respecting the cancellation and not restarting."
+                  echo "[RECOVERY] Latest run cancelled; respecting cancellation."
                   exit 0
                   ;;
                 *)
-                  echo "[RECOVERY] Latest run conclusion '$LATEST_CONCLUSION' is not recoverable."
+                  echo "[RECOVERY] Latest conclusion '$LATEST_CONCLUSION' is not recoverable."
                   exit 0
                   ;;
               esac
@@ -136,9 +142,26 @@ jobs:
           fi
           FAILURE_COUNT="$(jq '[.workflow_runs[] | select(.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out") and (.updated_at | fromdateiso8601) > (now - 21600))] | length' <<<"$RUNS")"
           if (( FAILURE_COUNT >= 3 )); then
-            echo "::error::Recovery paused: 3 failed or timed-out production runs occurred in the last 6 hours. Check YouTube event status and ingest diagnostics before restarting."
+            echo "::error::Recovery paused: 3 failures/timeouts in 6 hours. Check YouTube event and ingest status."
             exit 1
           fi
-          echo "[RECOVERY] Dispatching one replacement: $REASON (recent failures: $FAILURE_COUNT)."
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/dispatches" -f ref=main
-          echo "[RECOVERY] GitHub accepted the replacement workflow dispatch."
+          echo "[RECOVERY] Preparing one replacement: $REASON (recent failures: $FAILURE_COUNT)."
+          for attempt in 1 2 3 4; do
+            echo "[RECOVERY] Dispatch attempt $attempt/4."
+            if gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/dispatches" -f ref=main >/dev/null 2>&1; then
+              echo "[RECOVERY] GitHub accepted the replacement workflow dispatch."
+              exit 0
+            fi
+            echo "[RECOVERY] Dispatch failed or was ambiguous; checking for a successor before retry."
+            for check in 1 2 3; do
+              RUNS="$(gh api "$API")"
+              if jq -e --argjson latest "${LATEST_ID:-0}" '[.workflow_runs[] | select(.id > $latest and (.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested"))] | length > 0' >/dev/null <<<"$RUNS"; then
+                echo "[RECOVERY] Successor exists; avoiding duplicate dispatch."
+                exit 0
+              fi
+              [[ "$check" == "3" ]] || sleep 5
+            done
+            if (( attempt < 4 )); then sleep $((attempt * 10)); fi
+          done
+          echo "::error::Recovery dispatch failed after four attempts; no successor detected."
+          exit 1
