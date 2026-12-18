@@ -45,7 +45,7 @@ jobs:
           fi
           FAILURE_COUNT="$(jq '[.workflow_runs[] | select(.status == "completed" and .conclusion != "success" and (.updated_at | fromdateiso8601) > (now - 21600))] | length' <<<"$RUNS")"
           if (( FAILURE_COUNT >= 3 )); then
-            echo "::error::Recovery paused: more than 3 unsuccessful production runs occurred in the last 6 hours. Check YouTube event status and ingest errors."
+            echo "::error::Recovery paused: 3 unsuccessful production runs occurred in the last 6 hours. Check YouTube event status and ingest errors."
             exit 1
           fi
           LATEST_ID="$(jq -r '[.workflow_runs[]] | sort_by(.run_started_at) | last | .id' <<<"$RUNS")"
