@@ -12,10 +12,24 @@ FEED_SECONDS="${HANDOFF_FEED_SECONDS:-19800}"
 [[ "$FEED_SECONDS" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Invalid HANDOFF_FEED_SECONDS"; exit 1; }
 BASE_URL="http://127.0.0.1:$PORT"
 LOG_FILE="$RUNNER_TEMP/dashboard-production-$HANDOFF_RUNNER.log"
+HEARTBEAT_ENDPOINT="repos/${GITHUB_REPOSITORY}/actions/variables/PRODUCTION_HEARTBEAT"
+HEARTBEAT_COLLECTION="repos/${GITHUB_REPOSITORY}/actions/variables"
+write_heartbeat(){
+  local frames="${1:-0}" active="${2:-false}" payload
+  payload="$(jq -cn --arg run_id "$GITHUB_RUN_ID" --argjson updated_at "$(date +%s)" --argjson frames "$frames" --arg active "$active" '{run_id:$run_id,updated_at:$updated_at,frames:$frames,active:($active=="true")}')"
+  for attempt in 1 2 3; do
+    if gh api --method PATCH "$HEARTBEAT_ENDPOINT" -f value="$payload" >/dev/null 2>&1; then return 0; fi
+    if gh api --method POST "$HEARTBEAT_COLLECTION" -f name=PRODUCTION_HEARTBEAT -f value="$payload" >/dev/null 2>&1; then return 0; fi
+    echo "[PRODUCTION $HANDOFF_RUNNER] Heartbeat write attempt $attempt/3 failed."
+    [[ "$attempt" == "3" ]] || sleep 3
+  done
+  echo "::error::Could not publish the production heartbeat; stopping this runner rather than leaving an unmonitored publisher."
+  return 1
+}
 echo "[PRODUCTION $HANDOFF_RUNNER] Starting production dashboard; repository music is preserved."
 node server.js >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
-cleanup(){ set +e; if kill -0 "$SERVER_PID" 2>/dev/null; then curl --fail --silent --show-error --max-time 45 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop" >/dev/null 2>&1; kill -TERM "$SERVER_PID" 2>/dev/null; for _ in $(seq 1 20); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 1; done; kill -KILL "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; fi; }
+cleanup(){ set +e; if kill -0 "$SERVER_PID" 2>/dev/null; then curl --fail --silent --show-error --max-time 45 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop" >/dev/null 2>&1; fi; write_heartbeat "${previous_frames:-0}" false >/dev/null 2>&1 || true; if kill -0 "$SERVER_PID" 2>/dev/null; then kill -TERM "$SERVER_PID" 2>/dev/null; for _ in $(seq 1 20); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 1; done; kill -KILL "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; fi; }
 trap cleanup EXIT
 ready=0
 for _ in $(seq 1 60); do kill -0 "$SERVER_PID" 2>/dev/null || { echo "::error::Dashboard server exited."; tail -n 80 "$LOG_FILE"; exit 1; }; if curl --fail --silent --max-time 5 "$BASE_URL/healthz" >/dev/null 2>&1; then ready=1; break; fi; sleep 2; done
@@ -74,7 +88,8 @@ while (( elapsed < FEED_SECONDS )); do
   [[ "$active" == true ]] || { echo "::error::Production FFmpeg stopped unexpectedly at ${elapsed}s; frames=$frames."; tail -n 120 "$LOG_FILE"; exit 1; }
   if (( frames <= previous_frames )); then echo "::error::Production FFmpeg frame counter stalled at ${elapsed}s; previous=$previous_frames current=$frames."; tail -n 120 "$LOG_FILE"; exit 1; fi
   previous_frames="$frames"
-  echo "[PRODUCTION $HANDOFF_RUNNER] Healthy at ${elapsed}s; frames=$frames; poll_interval=${POLL_SECONDS}s."
+  write_heartbeat "$frames" true
+  echo "[PRODUCTION $HANDOFF_RUNNER] Healthy at ${elapsed}s; frames=$frames; heartbeat=updated; poll_interval=${POLL_SECONDS}s."
 done
 echo "[PRODUCTION $HANDOFF_RUNNER] Feed duration reached; stopping FFmpeg cleanly."
 stop_response="$(curl --fail --silent --show-error --max-time 60 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop")"
