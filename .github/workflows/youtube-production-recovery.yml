@@ -36,6 +36,11 @@ jobs:
           API="repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/runs?branch=main&per_page=50"
           HEARTBEAT_API="repos/${GITHUB_REPOSITORY}/actions/variables/PRODUCTION_HEARTBEAT"
           now(){ date -u +%s; }
+          if HOLD_VALUE="$(gh api "repos/${GITHUB_REPOSITORY}/actions/variables/PRODUCTION_RECOVERY_HOLD" --jq '.value' 2>/dev/null)" && [[ -n "$HOLD_VALUE" ]]; then
+            echo "::warning::Automatic recovery is paused because the configured YouTube broadcast ended or was revoked: $HOLD_VALUE"
+            echo "[RECOVERY] Clear repository variable PRODUCTION_RECOVERY_HOLD only after a new YouTube live event is configured."
+            exit 0
+          fi
           run_status(){ gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$1" --jq '.status'; }
           wait_for_completion(){
             local id="$1"
