@@ -43,8 +43,13 @@ jobs:
             HEARTBEAT="$(gh api "$HEARTBEAT_API" 2>/dev/null || true)"
             HEARTBEAT_RUN_ID="$(jq -r '.value // empty' <<<"$HEARTBEAT" | jq -r '.run_id // empty' 2>/dev/null || true)"
             HEARTBEAT_UPDATED="$(jq -r '.value // empty' <<<"$HEARTBEAT" | jq -r '.updated_at // empty' 2>/dev/null || true)"
+            HEARTBEAT_ACTIVE="$(jq -r '.value // empty' <<<"$HEARTBEAT" | jq -r '.active // false' 2>/dev/null || true)"
             if [[ "$HEARTBEAT_RUN_ID" != "$ACTIVE_ID" || ! "$HEARTBEAT_UPDATED" =~ ^[0-9]+$ ]]; then
               echo "[RECOVERY] Active run $ACTIVE_ID has no matching heartbeat yet; refusing to interrupt startup or launch another publisher."
+              exit 0
+            fi
+            if [[ "$HEARTBEAT_ACTIVE" != "true" ]]; then
+              echo "[RECOVERY] Run $ACTIVE_ID has already marked its publisher stopped; waiting for workflow completion instead of cancelling it."
               exit 0
             fi
             HEARTBEAT_AGE="$(($(date -u +%s) - HEARTBEAT_UPDATED))"
