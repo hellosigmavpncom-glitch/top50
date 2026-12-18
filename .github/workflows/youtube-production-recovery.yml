@@ -46,8 +46,8 @@ jobs:
           if [[ -n "$IN_PROGRESS_ID" ]]; then
             RUN_CREATED="$(jq -r --argjson id "$IN_PROGRESS_ID" '.workflow_runs[] | select(.id == $id) | .created_at' <<<"$RUNS")"
             RUN_AGE="$(( $(now) - $(date -u -d "$RUN_CREATED" +%s) ))"
-            HEARTBEAT="$(gh api "$HEARTBEAT_API" 2>/dev/null || true)"
-            HB_VALUE="$(jq -r '.value // empty' <<<"$HEARTBEAT")"
+            if ! HEARTBEAT="$(gh api "$HEARTBEAT_API" 2>/dev/null)"; then echo "::error::Cannot read the production heartbeat API; refusing to cancel or replace a publisher."; exit 1; fi
+            HB_VALUE="$(jq -r '.value // empty' <<<"$HEARTBEAT" 2>/dev/null || true)"
             HB_RUN_ID="$(jq -r '.run_id // empty' <<<"$HB_VALUE" 2>/dev/null || true)"
             HB_UPDATED="$(jq -r '.updated_at // empty' <<<"$HB_VALUE" 2>/dev/null || true)"
             HB_ACTIVE="$(jq -r '.active // false' <<<"$HB_VALUE" 2>/dev/null || true)"
@@ -70,8 +70,8 @@ jobs:
               echo "[RECOVERY] Run $IN_PROGRESS_ID heartbeat stale (${HB_AGE}s); confirming for 90 seconds."
             fi
             sleep 90
-            HEARTBEAT_AGAIN="$(gh api "$HEARTBEAT_API" 2>/dev/null || true)"
-            VALUE_AGAIN="$(jq -r '.value // empty' <<<"$HEARTBEAT_AGAIN")"
+            if ! HEARTBEAT_AGAIN="$(gh api "$HEARTBEAT_API" 2>/dev/null)"; then echo "::error::Cannot recheck the production heartbeat API; refusing recovery."; exit 1; fi
+            VALUE_AGAIN="$(jq -r '.value // empty' <<<"$HEARTBEAT_AGAIN" 2>/dev/null || true)"
             RUN_ID_AGAIN="$(jq -r '.run_id // empty' <<<"$VALUE_AGAIN" 2>/dev/null || true)"
             UPDATED_AGAIN="$(jq -r '.updated_at // empty' <<<"$VALUE_AGAIN" 2>/dev/null || true)"
             if [[ -n "$HB_UPDATED" ]]; then
