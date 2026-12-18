@@ -10,6 +10,7 @@ assert.equal(cleanupConfirmed(true,false),true);
 assert.equal(cleanupConfirmed(true,true),false,"A surviving FFmpeg child keeps the process group alive; cleanup must not report stopped.");
 assert.equal(cleanupConfirmed(false,false),false);
 assert.equal(queueDisposition({ageSeconds:7200,jobStatuses:["waiting"],activeRuns:0}),"wait","Concurrency-waiting runs must not be cancelled as abandoned.");
+assert.equal(queueDisposition({ageSeconds:14500,jobStatuses:["waiting"],activeRuns:0}),"cancel","A concurrency-waiting run with no active publisher is abandoned only after four hours.");
 assert.equal(queueDisposition({ageSeconds:300,jobStatuses:["queued"],activeRuns:0}),"wait");
 assert.equal(queueDisposition({ageSeconds:6000,jobStatuses:["queued"],activeRuns:0}),"wait","Queued runner delays receive a two-hour grace.");
 assert.equal(queueDisposition({ageSeconds:7300,jobStatuses:["queued"],activeRuns:0}),"cancel");
