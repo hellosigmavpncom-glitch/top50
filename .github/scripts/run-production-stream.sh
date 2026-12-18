@@ -28,7 +28,7 @@ write_heartbeat(){
 }
 echo "[PRODUCTION $HANDOFF_RUNNER] Publishing startup heartbeat before launching the dashboard."
 write_heartbeat 0 true starting
- echo "[PRODUCTION $HANDOFF_RUNNER] Starting production dashboard; repository music is preserved."
+echo "[PRODUCTION $HANDOFF_RUNNER] Starting production dashboard; repository music is preserved."
 node server.js >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
 cleanup(){ set +e; if kill -0 "$SERVER_PID" 2>/dev/null; then curl --fail --silent --show-error --max-time 45 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop" >/dev/null 2>&1; fi; write_heartbeat "${previous_frames:-0}" false stopped >/dev/null 2>&1 || true; if kill -0 "$SERVER_PID" 2>/dev/null; then kill -TERM "$SERVER_PID" 2>/dev/null; for _ in $(seq 1 20); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 1; done; kill -KILL "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; fi; }
