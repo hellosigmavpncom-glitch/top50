@@ -1,0 +1,38 @@
+name: headlessrun
+run-name: headlessrun - ${{ github.actor }}
+on:
+  workflow_dispatch:
+    inputs:
+      run_minutes:
+        description: "How long to monitor playback (1-55 minutes)"
+        required: true
+        default: "10"
+        type: string
+      youtube_video_id:
+        description: "YouTube video or livestream ID"
+        required: true
+        default: "eqRWmO4OjWo"
+        type: string
+permissions:
+  contents: read
+jobs:
+  headlessrun:
+    name: Headless YouTube playback monitor
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out main repository
+        uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Install Puppeteer and browser
+        run: npm install --no-save puppeteer
+      - name: Run headless monitor
+        env:
+          RUN_MINUTES: ${{ inputs.run_minutes }}
+          YOUTUBE_VIDEO_ID: ${{ inputs.youtube_video_id }}
+        run: node headlessrun.js
