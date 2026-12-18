@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+process_group_alive(){ local pgid="$1"; kill -0 -- "-$pgid" 2>/dev/null; }
+stop_process_group(){
+  local pgid="$1" grace="${2:-20}"
+  if ! process_group_alive "$pgid"; then return 0; fi
+  kill -TERM -- "-$pgid" 2>/dev/null || true
+  for _ in $(seq 1 "$grace"); do process_group_alive "$pgid" || return 0; sleep 1; done
+  echo "[PROCESS CONTROL] Process group $pgid did not exit after SIGTERM; sending SIGKILL."
+  kill -KILL -- "-$pgid" 2>/dev/null || true
+  for _ in $(seq 1 10); do process_group_alive "$pgid" || return 0; sleep 1; done
+  echo "::error::Process group $pgid is still present after SIGKILL."
+  return 1
+}
