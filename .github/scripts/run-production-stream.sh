@@ -108,7 +108,13 @@ elapsed=0
 POLL_SECONDS="${HANDOFF_POLL_SECONDS:-30}"
 [[ "$POLL_SECONDS" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Invalid HANDOFF_POLL_SECONDS"; exit 1; }
 YOUTUBE_MONITOR_CONFIGURED=0
-if [[ -n "${YOUTUBE_CLIENT_ID:-}" && -n "${YOUTUBE_CLIENT_SECRET:-}" && -n "${YOUTUBE_REFRESH_TOKEN:-}" ]]; then YOUTUBE_MONITOR_CONFIGURED=1; echo "[PRODUCTION $HANDOFF_RUNNER] Authenticated YouTube ingest monitoring enabled."; else echo "[PRODUCTION $HANDOFF_RUNNER] YouTube API OAuth secrets are not configured; only local publisher health can be verified."; fi
+if [[ -n "${YOUTUBE_CLIENT_ID:-}" && -n "${YOUTUBE_CLIENT_SECRET:-}" && -n "${YOUTUBE_REFRESH_TOKEN:-}" ]]; then
+  [[ -n "${YOUTUBE_BROADCAST_ID:-}" ]] || { echo "::error::YouTube OAuth is configured but YOUTUBE_BROADCAST_ID repository variable is missing."; exit 1; }
+  YOUTUBE_MONITOR_CONFIGURED=1
+  echo "[PRODUCTION $HANDOFF_RUNNER] Authenticated YouTube ingest monitoring enabled for broadcast $YOUTUBE_BROADCAST_ID."
+else
+  echo "[PRODUCTION $HANDOFF_RUNNER] YouTube API OAuth secrets are not configured; only local publisher health can be verified."
+fi
 while (( elapsed < FEED_SECONDS )); do
   interval="$POLL_SECONDS"; remaining=$((FEED_SECONDS-elapsed)); (( remaining < interval )) && interval=$remaining
   sleep "$interval"; elapsed=$((elapsed+interval))
