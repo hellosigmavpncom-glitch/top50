@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-process_group_alive(){ local pgid="$1"; kill -0 -- "-$pgid" 2>/dev/null; }
+process_group_alive(){ local pgid="$1"; ps -eo pgid=,stat= | awk -v pgid="$pgid" '$1==pgid && $2 !~ /^Z/ { found=1 } END { exit !found }'; }
 stop_process_group(){
   local pgid="$1" grace="${2:-20}"
   if ! process_group_alive "$pgid"; then return 0; fi
