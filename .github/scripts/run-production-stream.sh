@@ -41,12 +41,14 @@ cleanup(){
     stop_http_status=$?
     if (( stop_http_status != 0 )); then echo "[PRODUCTION $HANDOFF_RUNNER] Graceful stop endpoint did not confirm; process-group shutdown will enforce termination."; fi
     if ! stop_process_group "$SERVER_PID" 20; then cleanup_failed=1; fi
+  fi
+  group_alive=false
+  process_group_alive "$SERVER_PID" && group_alive=true
+  if [[ "$group_alive" == false ]]; then
     wait "$SERVER_PID" 2>/dev/null
     server_wait_status=$?
     if (( server_wait_status > 128 )); then echo "[PRODUCTION $HANDOFF_RUNNER] Dashboard exited after signal (status $server_wait_status)."; fi
   fi
-  group_alive=false
-  process_group_alive "$SERVER_PID" && group_alive=true
   server_exited=true
   kill -0 "$SERVER_PID" 2>/dev/null && server_exited=false
   confirmed="$(node .github/scripts/production-resilience.js cleanup "$server_exited" "$group_alive" 2>/dev/null)"
