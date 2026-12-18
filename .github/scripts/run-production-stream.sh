@@ -2,6 +2,7 @@
 set -euo pipefail
 : "${YOUTUBE_STREAM_KEY:?Add the production YOUTUBE_STREAM_KEY GitHub Actions secret}"
 : "${HANDOFF_RUNNER:?Set HANDOFF_RUNNER}"
+: "${PRODUCTION_VARIABLES_TOKEN:?Add the PRODUCTION_VARIABLES_TOKEN GitHub Actions secret}"
 echo "::add-mask::${YOUTUBE_STREAM_KEY}"
 export YOUTUBE_PROTOCOL=rtmps FFMPEG_PUBLISHER_MODE=github-actions
 export STREAM_CONTROL_TOKEN="$(openssl rand -hex 32)"
@@ -18,8 +19,8 @@ write_heartbeat(){
   local frames="${1:-0}" active="${2:-false}" phase="${3:-publishing}" payload
   payload="$(jq -cn --arg run_id "$GITHUB_RUN_ID" --argjson updated_at "$(date +%s)" --argjson frames "$frames" --arg active "$active" --arg phase "$phase" '{run_id:$run_id,updated_at:$updated_at,frames:$frames,active:($active=="true"),phase:$phase}')"
   for attempt in 1 2 3; do
-    if gh api --method PATCH "$HEARTBEAT_ENDPOINT" -f value="$payload" >/dev/null 2>&1; then return 0; fi
-    if gh api --method POST "$HEARTBEAT_COLLECTION" -f name=PRODUCTION_HEARTBEAT -f value="$payload" >/dev/null 2>&1; then return 0; fi
+    if GH_TOKEN="$PRODUCTION_VARIABLES_TOKEN" gh api --method PATCH "$HEARTBEAT_ENDPOINT" -f value="$payload" >/dev/null 2>&1; then return 0; fi
+    if GH_TOKEN="$PRODUCTION_VARIABLES_TOKEN" gh api --method POST "$HEARTBEAT_COLLECTION" -f name=PRODUCTION_HEARTBEAT -f value="$payload" >/dev/null 2>&1; then return 0; fi
     echo "[PRODUCTION $HANDOFF_RUNNER] Heartbeat write attempt $attempt/3 failed."
     [[ "$attempt" == "3" ]] || sleep 3
   done
