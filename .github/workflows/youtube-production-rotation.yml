@@ -60,10 +60,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --request POST \
-            --url "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/dispatches" \
-            --header "Accept: application/vnd.github+json" \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "X-GitHub-Api-Version: 2022-11-28" \
-            --data '{"ref":"main"}'
-          echo "[PRODUCTION ROTATION] Next runner queued; the shared concurrency lock prevents overlap."
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/dispatches"
+          RUNS_API="repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/runs?per_page=20"
+          BODY="$(mktemp)"
+          trap 'rm -f "$BODY"' EXIT
+          for attempt in 1 2 3 4; do
+            echo "[PRODUCTION ROTATION] Dispatch attempt $attempt/4."
+            HTTP_CODE="$(curl --silent --show-error --output "$BODY" --write-out '%{http_code}' --connect-timeout 10 --max-time 30 --request POST \
+              --url "$API" \
+              --header "Accept: application/vnd.github+json" \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              --header "X-GitHub-Api-Version: 2022-11-28" \
+              --data '{"ref":"main"}' || true)"
+            if [[ "$HTTP_CODE" == "204" ]]; then
+              echo "[PRODUCTION ROTATION] GitHub accepted the next runner dispatch."
+              exit 0
+            fi
+            echo "[PRODUCTION ROTATION] Dispatch returned HTTP ${HTTP_CODE:-unknown}; checking whether GitHub queued it before retrying."
+            for check in 1 2 3; do
+              if gh api "$RUNS_API" | jq -e --argjson current "$GITHUB_RUN_ID" '[.workflow_runs[] | select(.id > $current and (.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested"))] | length > 0' >/dev/null; then
+                echo "[PRODUCTION ROTATION] A successor run already exists; not sending a duplicate dispatch."
+                exit 0
+              fi
+              [[ "$check" == "3" ]] || sleep 5
+            done
+            if [[ "$attempt" -lt 4 ]]; then
+              delay=$((attempt * 10))
+              echo "[PRODUCTION ROTATION] No successor found; retrying in ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "::error::Unable to queue or verify the next production rotation after 4 attempts."
+          exit 1
