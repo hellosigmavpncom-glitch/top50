@@ -11,7 +11,8 @@ assert.equal(cleanupConfirmed(true,true),false,"A surviving FFmpeg child keeps t
 assert.equal(cleanupConfirmed(false,false),false);
 assert.equal(queueDisposition({ageSeconds:7200,jobStatuses:["waiting"],activeRuns:0}),"wait","Concurrency-waiting runs must not be cancelled as abandoned.");
 assert.equal(queueDisposition({ageSeconds:300,jobStatuses:["queued"],activeRuns:0}),"wait");
-assert.equal(queueDisposition({ageSeconds:6000,jobStatuses:["queued"],activeRuns:0}),"cancel");
+assert.equal(queueDisposition({ageSeconds:6000,jobStatuses:["queued"],activeRuns:0}),"wait","Queued runner delays receive a two-hour grace.");
+assert.equal(queueDisposition({ageSeconds:7300,jobStatuses:["queued"],activeRuns:0}),"cancel");
 assert.equal(queueDisposition({ageSeconds:9000,jobStatuses:["queued"],activeRuns:1}),"wait");
 assert.equal(queueDisposition({ageSeconds:6000,jobStatuses:[],activeRuns:0}),"wait","An empty job listing is not enough evidence to cancel a delayed run.");
 assert.equal(queueDisposition({ageSeconds:7300,jobStatuses:[],activeRuns:0}),"cancel","A jobless requested run is only abandoned after the extended grace.");
