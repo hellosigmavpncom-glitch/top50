@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   restart-production:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success' }}
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' }}
     runs-on: ubuntu-latest
     steps:
       - name: Detect failed production run and dispatch one bounded recovery
@@ -28,30 +28,27 @@ jobs:
           UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
-          API="repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/runs?per_page=30"
+          API="repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/runs?per_page=50"
           RUNS="$(gh api "$API")"
+          ACTIVE_ID="$(jq -r '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested")] | sort_by(.created_at) | last | .id // empty' <<<"$RUNS")"
+          if [[ -n "$ACTIVE_ID" ]]; then echo "[RECOVERY] Production run $ACTIVE_ID is already queued or active; no dispatch."; exit 0; fi
           if [[ "$EVENT_NAME" == "workflow_run" ]]; then
             [[ "$UPSTREAM_BRANCH" == "main" ]] || { echo "[RECOVERY] Ignoring non-main run."; exit 0; }
-            [[ "$UPSTREAM_CONCLUSION" != "success" ]] || { echo "[RECOVERY] Upstream run succeeded."; exit 0; }
+            [[ "$UPSTREAM_CONCLUSION" == "failure" || "$UPSTREAM_CONCLUSION" == "timed_out" ]] || { echo "[RECOVERY] Conclusion is not recoverable."; exit 0; }
             FAILED_ID="$UPSTREAM_RUN_ID"
           else
-            FAILED_ID="$(jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion != "success")] | sort_by(.run_started_at) | last | .id // empty' <<<"$RUNS")"
-            [[ -n "$FAILED_ID" ]] || { echo "[RECOVERY] No failed production run found."; exit 0; }
-            LATEST_ID="$(jq -r '[.workflow_runs[]] | sort_by(.run_started_at) | last | .id' <<<"$RUNS")"
+            FAILED_ID="$(jq -r '[.workflow_runs[] | select(.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out"))] | sort_by(.run_started_at) | last | .id // empty' <<<"$RUNS")"
+            [[ -n "$FAILED_ID" ]] || { echo "[RECOVERY] No recoverable failed production run found."; exit 0; }
+            LATEST_ID="$(jq -r '[.workflow_runs[]] | sort_by(.created_at) | last | .id // empty' <<<"$RUNS")"
             [[ "$LATEST_ID" == "$FAILED_ID" ]] || { echo "[RECOVERY] A newer production run already exists."; exit 0; }
             FAILED_UPDATED="$(jq -r --argjson id "$FAILED_ID" '.workflow_runs[] | select(.id == $id) | .updated_at' <<<"$RUNS")"
             FAILED_AGE="$(($(date -u +%s) - $(date -u -d "$FAILED_UPDATED" +%s)))"
-            (( FAILED_AGE >= 120 )) || { echo "[RECOVERY] Waiting for the failed run to settle."; exit 0; }
+            (( FAILED_AGE >= 120 )) || { echo "[RECOVERY] Waiting 120 seconds for the failed run to settle."; exit 0; }
           fi
-          FAILURE_COUNT="$(jq '[.workflow_runs[] | select(.status == "completed" and .conclusion != "success" and (.updated_at | fromdateiso8601) > (now - 21600))] | length' <<<"$RUNS")"
+          FAILURE_COUNT="$(jq '[.workflow_runs[] | select(.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out") and (.updated_at | fromdateiso8601) > (now - 21600))] | length' <<<"$RUNS")"
           if (( FAILURE_COUNT >= 3 )); then
-            echo "::error::Recovery paused: 3 unsuccessful production runs occurred in the last 6 hours. Check YouTube event status and ingest errors."
+            echo "::error::Recovery paused: 3 failed or timed-out production runs occurred in the last 6 hours. Check YouTube event status and ingest diagnostics before restarting."
             exit 1
-          fi
-          LATEST_ID="$(jq -r '[.workflow_runs[]] | sort_by(.run_started_at) | last | .id' <<<"$RUNS")"
-          if [[ "$EVENT_NAME" == "workflow_run" && "$LATEST_ID" != "$FAILED_ID" ]]; then
-            echo "[RECOVERY] A newer production run already exists; no duplicate dispatch."
-            exit 0
           fi
           echo "[RECOVERY] Dispatching one replacement for failed production run $FAILED_ID (recent failures: $FAILURE_COUNT)."
           gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/dispatches" -f ref=main
