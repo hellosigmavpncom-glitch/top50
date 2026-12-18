@@ -44,7 +44,7 @@ jobs:
             (( FAILED_AGE >= 120 )) || { echo "[RECOVERY] Waiting for the failed run to settle."; exit 0; }
           fi
           FAILURE_COUNT="$(jq '[.workflow_runs[] | select(.status == "completed" and .conclusion != "success" and (.updated_at | fromdateiso8601) > (now - 21600))] | length' <<<"$RUNS")"
-          if (( FAILURE_COUNT > 3 )); then
+          if (( FAILURE_COUNT >= 3 )); then
             echo "::error::Recovery paused: more than 3 unsuccessful production runs occurred in the last 6 hours. Check YouTube event status and ingest errors."
             exit 1
           fi
