@@ -58,15 +58,23 @@ echo "$start_response" | jq -c '{ok,stream:(.stream|{active,starting,currentStag
 jq -e '.ok == true and .stream.active == true' >/dev/null <<<"$start_response"
 previous_frames=0
 elapsed=0
+POLL_SECONDS="${HANDOFF_POLL_SECONDS:-30}"
+[[ "$POLL_SECONDS" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Invalid HANDOFF_POLL_SECONDS"; exit 1; }
 while (( elapsed < FEED_SECONDS )); do
-  interval=300; remaining=$((FEED_SECONDS-elapsed)); (( remaining < interval )) && interval=$remaining
+  interval="$POLL_SECONDS"; remaining=$((FEED_SECONDS-elapsed)); (( remaining < interval )) && interval=$remaining
   sleep "$interval"; elapsed=$((elapsed+interval))
-  status="$(curl --fail --silent --show-error --max-time 20 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/stream/status")"
+  status=""; status_ok=0
+  for attempt in 1 2 3; do
+    if status="$(curl --fail --silent --show-error --max-time 15 --user "actions:$STREAM_CONTROL_TOKEN" "$BASE_URL/api/stream/status" 2>>"$LOG_FILE")" && jq -e '.stream.active != null' >/dev/null 2>&1 <<<"$status"; then status_ok=1; break; fi
+    echo "[PRODUCTION $HANDOFF_RUNNER] Status check attempt $attempt/3 failed at ${elapsed}s; retrying."
+    sleep 3
+  done
+  if (( status_ok == 0 )); then echo "::error::Stream status endpoint failed three consecutive checks at ${elapsed}s."; tail -n 120 "$LOG_FILE"; exit 1; fi
   active="$(jq -r '.stream.active' <<<"$status")"; frames="$(jq -r '.stream.frames // 0' <<<"$status")"
-  [[ "$active" == true ]] || { echo "::error::Production FFmpeg stopped unexpectedly."; tail -n 100 "$LOG_FILE"; exit 1; }
-  (( frames > previous_frames )) || { echo "::error::Production FFmpeg frame counter stalled."; tail -n 100 "$LOG_FILE"; exit 1; }
+  [[ "$active" == true ]] || { echo "::error::Production FFmpeg stopped unexpectedly at ${elapsed}s; frames=$frames."; tail -n 120 "$LOG_FILE"; exit 1; }
+  if (( frames <= previous_frames )); then echo "::error::Production FFmpeg frame counter stalled at ${elapsed}s; previous=$previous_frames current=$frames."; tail -n 120 "$LOG_FILE"; exit 1; fi
   previous_frames="$frames"
-  echo "[PRODUCTION $HANDOFF_RUNNER] Healthy at ${elapsed}s; frames=$frames."
+  echo "[PRODUCTION $HANDOFF_RUNNER] Healthy at ${elapsed}s; frames=$frames; poll_interval=${POLL_SECONDS}s."
 done
 echo "[PRODUCTION $HANDOFF_RUNNER] Feed duration reached; stopping FFmpeg cleanly."
 stop_response="$(curl --fail --silent --show-error --max-time 60 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop")"
