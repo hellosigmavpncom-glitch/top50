@@ -5,8 +5,9 @@ on:
       - YouTube Production Stream Rotation
     types:
       - completed
-    branches:
-      - main
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
 permissions:
   actions: write
   contents: read
@@ -15,30 +16,43 @@ concurrency:
   cancel-in-progress: false
 jobs:
   restart-production:
-    if: ${{ github.event.workflow_run.conclusion != 'success' }}
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Record the failed production run
-        env:
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          RUN_URL: ${{ github.event.workflow_run.html_url }}
-        run: |
-          set -euo pipefail
-          echo "[PRODUCTION RECOVERY] Run $RUN_ID ended with conclusion=$CONCLUSION: $RUN_URL"
-      - name: Wait before reconnecting
-        run: sleep 30
-      - name: Dispatch a fresh production run
+      - name: Detect failed production run and dispatch one bounded recovery
         env:
           GH_TOKEN: ${{ github.token }}
-          FAILED_RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT_NAME: ${{ github.event_name }}
+          UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
+          UPSTREAM_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
-          echo "[PRODUCTION RECOVERY] Dispatching a fresh production run after $FAILED_RUN_ID"
-          curl --fail --silent --show-error --request POST \
-            --url "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/dispatches" \
-            --header "Accept: application/vnd.github+json" \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "X-GitHub-Api-Version: 2022-11-28" \
-            --data '{"ref":"main"}'
-          echo "[PRODUCTION RECOVERY] New production run queued successfully."
+          API="repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/runs?per_page=30"
+          RUNS="$(gh api "$API")"
+          if [[ "$EVENT_NAME" == "workflow_run" ]]; then
+            [[ "$UPSTREAM_BRANCH" == "main" ]] || { echo "[RECOVERY] Ignoring non-main run."; exit 0; }
+            [[ "$UPSTREAM_CONCLUSION" != "success" ]] || { echo "[RECOVERY] Upstream run succeeded."; exit 0; }
+            FAILED_ID="$UPSTREAM_RUN_ID"
+          else
+            FAILED_ID="$(jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion != "success")] | sort_by(.run_started_at) | last | .id // empty' <<<"$RUNS")"
+            [[ -n "$FAILED_ID" ]] || { echo "[RECOVERY] No failed production run found."; exit 0; }
+            LATEST_ID="$(jq -r '[.workflow_runs[]] | sort_by(.run_started_at) | last | .id' <<<"$RUNS")"
+            [[ "$LATEST_ID" == "$FAILED_ID" ]] || { echo "[RECOVERY] A newer production run already exists."; exit 0; }
+            FAILED_UPDATED="$(jq -r --argjson id "$FAILED_ID" '.workflow_runs[] | select(.id == $id) | .updated_at' <<<"$RUNS")"
+            FAILED_AGE="$(($(date -u +%s) - $(date -u -d "$FAILED_UPDATED" +%s)))"
+            (( FAILED_AGE >= 120 )) || { echo "[RECOVERY] Waiting for the failed run to settle."; exit 0; }
+          fi
+          FAILURE_COUNT="$(jq '[.workflow_runs[] | select(.status == "completed" and .conclusion != "success" and (.updated_at | fromdateiso8601) > (now - 21600))] | length' <<<"$RUNS")"
+          if (( FAILURE_COUNT > 3 )); then
+            echo "::error::Recovery paused: more than 3 unsuccessful production runs occurred in the last 6 hours. Check YouTube event status and ingest errors."
+            exit 1
+          fi
+          LATEST_ID="$(jq -r '[.workflow_runs[]] | sort_by(.run_started_at) | last | .id' <<<"$RUNS")"
+          if [[ "$EVENT_NAME" == "workflow_run" && "$LATEST_ID" != "$FAILED_ID" ]]; then
+            echo "[RECOVERY] A newer production run already exists; no duplicate dispatch."
+            exit 0
+          fi
+          echo "[RECOVERY] Dispatching one replacement for failed production run $FAILED_ID (recent failures: $FAILURE_COUNT)."
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/dispatches" -f ref=main
+          echo "[RECOVERY] GitHub accepted the replacement workflow dispatch."
