@@ -50,7 +50,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: production-diagnostics-${{ github.run_id }}
-          path: ${{ runner.temp }}/dashboard-production-${{ github.run_id }}.log
+          path: ${{ runner.temp }}/dashboard-production-production-${{ github.run_id }}.log
           if-no-files-found: ignore
           retention-days: 14
       - name: Queue the next 330-minute rotation
