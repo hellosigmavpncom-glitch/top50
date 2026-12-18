@@ -175,7 +175,7 @@ jobs:
           UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
-          API="repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/runs?branch=main&per_page=50"
+          API="repos/${GITHUB_REPOSITORY}/actions/workflows/youtube-production-rotation.yml/runs?branch=main&event=workflow_dispatch&per_page=50"
           HEARTBEAT_API="repos/${GITHUB_REPOSITORY}/actions/variables/PRODUCTION_HEARTBEAT"
           now(){ date -u +%s; }
           if HOLD_VALUE="$(gh api "repos/${GITHUB_REPOSITORY}/actions/variables/PRODUCTION_RECOVERY_HOLD" --jq '.value' 2>/dev/null)" && [[ -n "$HOLD_VALUE" ]]; then
