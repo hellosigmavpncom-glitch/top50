@@ -42,6 +42,7 @@ jobs:
       - name: Publish for 330 minutes and stop cleanly
         env:
           YOUTUBE_STREAM_KEY: ${{ secrets.YOUTUBE_STREAM_KEY }}
+          GH_TOKEN: ${{ github.token }}
           HANDOFF_RUNNER: production-${{ github.run_id }}
           HANDOFF_FEED_SECONDS: "19800"
         run: bash .github/scripts/run-production-stream.sh
