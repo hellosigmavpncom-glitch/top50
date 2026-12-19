@@ -85,7 +85,25 @@ jobs:
                   playerResponseCount++;
                   try {
                     const body = await res.json();
-                    log('[PLAYER RESULT]', { hostname: u.hostname, pathname: u.pathname, status: res.status(), playabilityStatus: body.playabilityStatus?.status || null, reason: body.playabilityStatus?.reason || null, hasStreamingData: Boolean(body.streamingData) });
+                    const streamingData = body.streamingData || {};
+                    const formats = Array.isArray(streamingData.formats) ? streamingData.formats : [];
+                    const adaptiveFormats = Array.isArray(streamingData.adaptiveFormats) ? streamingData.adaptiveFormats : [];
+                    const responseVideoId = body.videoDetails?.videoId || null;
+                    log('[PLAYER RESULT]', {
+                      hostname: u.hostname,
+                      pathname: u.pathname,
+                      status: res.status(),
+                      requestedVideoId: videoId,
+                      responseVideoId,
+                      responseVideoIdMatchesRequest: responseVideoId === videoId,
+                      playabilityStatus: body.playabilityStatus?.status || null,
+                      reason: body.playabilityStatus?.reason || null,
+                      hasStreamingData: Boolean(body.streamingData),
+                      formatCount: formats.length,
+                      adaptiveFormatCount: adaptiveFormats.length,
+                      hasDashManifest: Boolean(streamingData.dashManifestUrl),
+                      hasHlsManifest: Boolean(streamingData.hlsManifestUrl)
+                    });
                   } catch (e) { log('[PLAYER PARSE ERROR]', { status: res.status(), error: e.message }); }
                 }
               });
@@ -99,7 +117,7 @@ jobs:
               await sleep(20000);
               captureInitYoutubeRequests = false;
               log('[YOUTUBE INIT SUMMARY]', { requestCount: initYoutubeRequestCount, result: initYoutubeRequestCount ? 'YouTube initialization requests observed' : 'No YouTube initialization requests observed' });
-              const playerInitState = await page.evaluate(() => {
+              const playerInitState = await page.evaluate(expectedVideoId => {
                 const response = window.ytInitialPlayerResponse;
                 const video = document.querySelector('video');
                 const player = document.querySelector('#movie_player');
@@ -135,7 +153,7 @@ jobs:
                   playerErrorCode: readPlayerValue('getErrorCode'),
                   visiblePlayerErrors: visibleErrors
                 };
-              });
+              }, videoId);
               log('[PLAYER INIT STATE]', playerInitState);
               const readState = full => page.evaluate(withTitle => {
                 const v = document.querySelector('video');
