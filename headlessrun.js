@@ -4,45 +4,55 @@ const URL=process.env.YOUTUBE_URL||`https://www.youtube.com/live/${VIDEO_ID}`;
 const RUN_MINUTES=Math.max(1,Math.min(55,Number(process.env.RUN_MINUTES)||10));
 const INSTANCE_COUNT=3;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const hostname=value=>{try{return new URL(value).hostname}catch{return 'INVALID_URL'}};
+const requestTarget=value=>{try{const u=new URL(value);return `${u.protocol}//${u.host}${u.pathname}`}catch{return String(value||'').slice(0,180)||'UNPARSEABLE_URL'}};
+async function requestPlayback(page){
+ return page.evaluate(()=>{
+  const video=document.querySelector('video');
+  if(!video)return {requested:false,error:'video element not found'};
+  try{
+   const promise=video.play();
+   window.__headlessPlayResult={status:'pending'};
+   Promise.resolve(promise).then(()=>{window.__headlessPlayResult={status:'resolved'}}).catch(error=>{window.__headlessPlayResult={status:'rejected',error:error.message}});
+   return {requested:true,paused:video.paused,readyState:video.readyState,networkState:video.networkState};
+  }catch(error){return {requested:false,error:error.message}}
+ });
+}
 async function monitor(instance){
  const tag=`[BROWSER ${instance}]`;
  let browser;
  try{
-  browser=await puppeteer.launch({headless:true,args:['--no-sandbox','--disable-setuid-sandbox','--disable-dev-shm-usage','--autoplay-policy=no-user-gesture-required','--mute-audio']});
+  browser=await puppeteer.launch({headless:true,protocolTimeout:30000,args:['--no-sandbox','--disable-setuid-sandbox','--disable-dev-shm-usage','--autoplay-policy=no-user-gesture-required','--mute-audio']});
   const page=await browser.newPage();
-  let lastTime=-1,stalled=0;
+  let lastTime=-1,stalled=0,lastRetry=0;
   page.on('pageerror',error=>console.error(tag,'[PAGE]',error.message));
   page.on('console',message=>{if(message.type()==='error')console.error(tag,'[CONSOLE]',message.text())});
-  page.on('requestfailed',request=>console.error(tag,'[REQFAIL]',hostname(request.url()),request.failure()?.errorText||'failed'));
-  page.on('response',response=>{if(response.status()>=400)console.error(tag,'[HTTP]',response.status(),hostname(response.url()))});
+  page.on('requestfailed',request=>console.error(tag,'[REQFAIL]',requestTarget(request.url()),request.failure()?.errorText||'failed'));
+  page.on('response',response=>{if(response.status()>=400)console.error(tag,'[HTTP]',response.status(),requestTarget(response.url()))});
   console.log(tag,'[OPEN]',URL);
   await page.goto(URL,{waitUntil:'domcontentloaded',timeout:60000});
   await page.waitForSelector('video',{timeout:60000});
   const start=Date.now();
-  console.log(tag,'[READY] Independent headless playback monitor started.');
-  const play=await page.evaluate(async()=>{
-   const video=document.querySelector('video');
-   if(!video)return {ok:false,error:'video element not found'};
-   try{await video.play();return {ok:true}}catch(error){return {ok:false,error:error.message}}
+  console.log(tag,'[READY] Video element found; checking media state.');
+  const initial=await page.evaluate(()=>{
+   const v=document.querySelector('video');
+   return v?{time:v.currentTime,paused:v.paused,readyState:v.readyState,networkState:v.networkState,sourceCount:v.querySelectorAll('source').length,srcPresent:!!(v.currentSrc||v.src)}:null;
   });
-  console.log(tag,'[PLAY REQUEST]',JSON.stringify(play));
+  console.log(tag,'[INITIAL STATE]',JSON.stringify(initial));
+  const play=await requestPlayback(page);
+  console.log(tag,'[PLAY REQUEST SENT]',JSON.stringify(play));
   while(Date.now()-start<RUN_MINUTES*60000&&!page.isClosed()){
    await sleep(3000);
    const state=await page.evaluate(()=>{
-    const video=document.querySelector('video');
-    return video?{time:video.currentTime,duration:Number.isFinite(video.duration)?video.duration:0,paused:video.paused,ended:video.ended,readyState:video.readyState,networkState:video.networkState,error:video.error?`${video.error.code}:${video.error.message||''}`:null}:null;
-   }).catch(error=>{console.error(tag,'[EVAL]',error.message);return null});
+    const v=document.querySelector('video');
+    return v?{time:v.currentTime,duration:Number.isFinite(v.duration)?v.duration:0,paused:v.paused,ended:v.ended,readyState:v.readyState,networkState:v.networkState,error:v.error?`${v.error.code}:${v.error.message||''}`:null,playResult:window.__headlessPlayResult||null}:null;
+   }).catch(error=>{console.error(tag,'[EVAL ERROR]',error.message);return null});
    if(!state)continue;
-   console.log(tag,`[PLAY] ${state.time.toFixed(1)}s/${state.duration.toFixed(1)}s paused=${state.paused} ended=${state.ended} readyState=${state.readyState} networkState=${state.networkState}`);
+   console.log(tag,`[PLAY] ${state.time.toFixed(1)}s/${state.duration.toFixed(1)}s paused=${state.paused} ended=${state.ended} readyState=${state.readyState} networkState=${state.networkState} playResult=${JSON.stringify(state.playResult)}`);
    if(state.error)console.error(tag,'[MEDIA ERROR]',state.error);
-   if(state.paused&&!state.ended){
-    const retry=await page.evaluate(async()=>{
-     const video=document.querySelector('video');
-     if(!video)return {ok:false,error:'video element not found'};
-     try{await video.play();return {ok:true}}catch(error){return {ok:false,error:error.message}}
-    }).catch(error=>({ok:false,error:error.message}));
-    console.log(tag,'[PLAY RETRY]',JSON.stringify(retry));
+   if(state.paused&&!state.ended&&Date.now()-lastRetry>=15000){
+    lastRetry=Date.now();
+    const retry=await requestPlayback(page).catch(error=>({requested:false,error:error.message}));
+    console.log(tag,'[PLAY RETRY SENT]',JSON.stringify(retry));
    }
    if(!state.paused&&!state.ended&&state.time===lastTime)stalled++;else stalled=0;
    if(stalled===3)console.error(tag,'[STALL] Playback time has not advanced for approximately 9 seconds.');
@@ -51,7 +61,7 @@ async function monitor(instance){
   }
   console.log(tag,'[DONE] Monitor duration reached or playback ended.');
  }catch(error){
-  console.error(tag,'[FATAL]',error);
+  console.error(tag,'[FATAL]',error.stack||error.message||String(error));
   throw error;
  }finally{
   if(browser)await browser.close().catch(error=>console.error(tag,'[CLOSE]',error.message));
