@@ -5,6 +5,7 @@ const RUN_MINUTES=Math.max(1,Math.min(55,Number(process.env.RUN_MINUTES)||10));
 const INSTANCE_COUNT=3;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const getRunnerPublicIp=async()=>{try{const response=await fetch('https://api.ipify.org?format=json',{signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error(`IP lookup HTTP ${response.status}`);const data=await response.json();return data.ip||''}catch(error){console.error('[EGRESS IP ERROR]',error.message);return ''}};
+const getChromiumPublicIp=async browser=>{let page;try{page=await browser.newPage();await page.goto('https://api.ipify.org?format=json',{waitUntil:'domcontentloaded',timeout:15000});const data=await page.evaluate(()=>{try{return JSON.parse(document.body?.innerText||'{}')}catch{return {raw:(document.body?.innerText||'').slice(0,200)}}});return data.ip||''}catch(error){console.error('[CHROMIUM EGRESS IP ERROR]',error.message);return ''}finally{if(page)await page.close().catch(()=>{})}};
 const requestTarget=value=>{try{const u=new URL(value);return `${u.protocol}//${u.host}${u.pathname}`}catch{return String(value||'').slice(0,180)||'UNPARSEABLE_URL'}};
 async function requestPlayback(page){
  return page.evaluate(()=>{
@@ -23,6 +24,8 @@ async function monitor(instance,runnerPublicIp){
  let browser;
  try{
   browser=await puppeteer.launch({headless:true,protocolTimeout:30000,args:['--no-sandbox','--disable-setuid-sandbox','--disable-dev-shm-usage','--autoplay-policy=no-user-gesture-required','--mute-audio']});
+  const chromiumPublicIp=await getChromiumPublicIp(browser);
+  console.log(tag,'[CHROMIUM EGRESS IP]',JSON.stringify({address:chromiumPublicIp||'UNAVAILABLE',nodeEgressIp:runnerPublicIp||'UNAVAILABLE',matchesNode:chromiumPublicIp&&runnerPublicIp?chromiumPublicIp===runnerPublicIp:null}));
   const page=await browser.newPage();
   let lastTime=-1,stalled=0,lastRetry=0;
   page.on('pageerror',error=>console.error(tag,'[PAGE]',error.message));
@@ -35,7 +38,7 @@ async function monitor(instance,runnerPublicIp){
    const key=[mediaUrl.hostname,mediaUrl.pathname,signedUrlIp,request.resourceType(),request.method()].join('|');
    if(loggedMediaRequests.has(key))return;
    loggedMediaRequests.add(key);
-   console.log(tag,'[MEDIA REQUEST]',JSON.stringify({host:mediaUrl.hostname,path:mediaUrl.pathname,resourceType:request.resourceType(),method:request.method(),mediaUrlIp:signedUrlIp||'MISSING',runnerEgressIp:runnerPublicIp||'UNAVAILABLE',ipMatches:runnerPublicIp&&signedUrlIp?runnerPublicIp===signedUrlIp:null}));
+   console.log(tag,'[MEDIA REQUEST]',JSON.stringify({host:mediaUrl.hostname,path:mediaUrl.pathname,resourceType:request.resourceType(),method:request.method(),mediaUrlIp:signedUrlIp||'MISSING',runnerEgressIp:runnerPublicIp||'UNAVAILABLE',chromiumEgressIp:chromiumPublicIp||'UNAVAILABLE',ipMatchesNode:runnerPublicIp&&signedUrlIp?runnerPublicIp===signedUrlIp:null,ipMatchesChromium:chromiumPublicIp&&signedUrlIp?chromiumPublicIp===signedUrlIp:null}));
   });
   page.on('requestfailed',request=>{
    const url=request.url(),failure=request.failure()?.errorText||'failed';
@@ -58,7 +61,7 @@ async function monitor(instance,runnerPublicIp){
    const kind=request.resourceType()==='media'||/googlevideo\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
    if(kind!=='VIDEO_MEDIA')return;
    const headers=response.headers(),wanted=['content-type','content-length','server','via','age','x-request-id','request-id','x-goog-request-id','x-guploader-uploadid','x-google-gfe-request-trace','x-cache','cf-ray'];
-   let mediaUrl;try{mediaUrl=new URL(url)}catch{}const signedUrlIp=mediaUrl?.searchParams.get('ip')||url.match(/[?&]ip=([^&]+)/i)?.[1]||'';const detail={status:response.status(),target:requestTarget(url),ipComparison:{runnerEgressIp:runnerPublicIp||'UNAVAILABLE',mediaUrlIp:signedUrlIp||'MISSING',matches:runnerPublicIp&&signedUrlIp?runnerPublicIp===signedUrlIp:null},responseHeaders:Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\s+/g,' ').slice(0,300)]))};
+   let mediaUrl;try{mediaUrl=new URL(url)}catch{}const signedUrlIp=mediaUrl?.searchParams.get('ip')||url.match(/[?&]ip=([^&]+)/i)?.[1]||'';const detail={status:response.status(),target:requestTarget(url),ipComparison:{runnerEgressIp:runnerPublicIp||'UNAVAILABLE',chromiumEgressIp:chromiumPublicIp||'UNAVAILABLE',mediaUrlIp:signedUrlIp||'MISSING',matchesNode:runnerPublicIp&&signedUrlIp?runnerPublicIp===signedUrlIp:null,matchesChromium:chromiumPublicIp&&signedUrlIp?chromiumPublicIp===signedUrlIp:null},responseHeaders:Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\s+/g,' ').slice(0,300)]))};
    response.text().then(body=>{
     detail.bodyExcerpt=String(body||'').replace(/https?:\/\/[^\s"'<>]+/gi,'[URL]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[IP]').replace(/(?:token|signature|sig|key|authorization)(\s*[:=]\s*)[^\s&,;]+/gi,'$1[REDACTED]').replace(/\s+/g,' ').trim().slice(0,500);
     console.error(tag,'[MEDIA 403]',JSON.stringify(detail));
