@@ -64,6 +64,18 @@ async function monitor(instance,runnerPublicIp){
   });
   page.on('response',response=>{
    const request=response.request(),url=response.url(),status=response.status(),type=request.resourceType();
+   if(/\\/youtubei\\/v1\\/player(?:[?#]|$)/i.test(url)){
+    const headers=response.headers(),cacheHeaders=['age','cache-control','via','server','x-cache','x-cache-hits','cf-cache-status','x-webcache-source','x-served-by'];
+    response.text().then(body=>{
+     let data;try{data=JSON.parse(body)}catch(error){console.error(tag,'[PLAYER RESPONSE]',JSON.stringify({status,resourceType:type,parseError:error.message,bodyLength:body.length,cacheHeaders:Object.fromEntries(cacheHeaders.filter(name=>headers[name]).map(name=>[name,String(headers[name]).slice(0,200)]))}));return}
+     const playability=data.playabilityStatus||{},streaming=data.streamingData||{},formats=[...(streaming.formats||[]),...(streaming.adaptiveFormats||[])];
+     const mediaTargets=formats.map(format=>{
+      let parsed;try{if(format.url)parsed=new URL(format.url);else if(format.signatureCipher||format.cipher){const params=new URLSearchParams(format.signatureCipher||format.cipher);const candidate=params.get('url');if(candidate)parsed=new URL(candidate)}}catch{}
+      return parsed?{host:parsed.hostname,path:parsed.pathname,ip:parsed.searchParams.get('ip')||null,itag:format.itag??null,mimeType:format.mimeType||null}:null;
+     }).filter(Boolean);
+     console.log(tag,'[PLAYER RESPONSE]',JSON.stringify({status,resourceType:type,playabilityStatus:playability.status||null,reason:String(playability.reason||'').slice(0,500),messages:(playability.messages||[]).map(value=>String(value).slice(0,300)).slice(0,5),streamingDataPresent:!!data.streamingData,formatCount:(streaming.formats||[]).length,adaptiveFormatCount:(streaming.adaptiveFormats||[]).length,mediaTargets:mediaTargets.slice(0,20),cacheHeaders:Object.fromEntries(cacheHeaders.filter(name=>headers[name]).map(name=>[name,String(headers[name]).slice(0,200)]))}));
+    }).catch(error=>console.error(tag,'[PLAYER RESPONSE READ ERROR]',error.message));
+   }
     if(status>=400&&['document','script','xhr','fetch'].includes(type)&&loggedBadResponseCount<40){loggedBadResponseCount++;console.error(tag,'[PAGE RESOURCE HTTP ERROR]',JSON.stringify({number:loggedBadResponseCount,status,resourceType:type,method:request.method(),target:requestTarget(url)}))}
     if(status!==403)return;
    const kind=request.resourceType()==='media'||/googlevideo\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
