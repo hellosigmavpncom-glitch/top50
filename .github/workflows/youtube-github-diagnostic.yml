@@ -51,8 +51,21 @@ jobs:
             });
 
             try {
-              const page = await browser.newPage();
+              const page = await browser.newPage({
+                viewport: { width: 390, height: 844, isMobile: true },
+                deviceScaleFactor: 2,
+                isMobile: true,
+                hasTouch: true
+              });
               page.setDefaultNavigationTimeout(60000);
+
+              console.log('[MOBILE VIEWPORT]', JSON.stringify({
+                viewport: { width: 390, height: 844 },
+                deviceScaleFactor: 2,
+                isMobile: true,
+                hasTouch: true,
+                userAgentMode: 'unchanged default Chromium user agent'
+              }));
 
               page.on('response', async response => {
                 const responseUrl = response.url();
