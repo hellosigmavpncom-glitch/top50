@@ -56,7 +56,8 @@ jobs:
             };
             const mobilePageOpts = { viewport: { width: 390, height: 844, isMobile: true }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
             const gvHosts = new Set(), failedGvHosts = new Set();
-          let playerRequestCount = 0, playerResponseCount = 0;
+          let playerRequestCount = 0, playerResponseCount = 0, initYoutubeRequestCount = 0;
+          let captureInitYoutubeRequests = true;
             const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
             try {
               const page = await browser.newPage(mobilePageOpts);
@@ -66,6 +67,10 @@ jobs:
               log('[MOBILE PROFILE]', { ...mobilePageOpts, userAgent: androidUa });
               page.on('request', req => {
                 const u = new URL(req.url());
+                if (isYt(u.hostname) && captureInitYoutubeRequests) {
+                  initYoutubeRequestCount++;
+                  log('[YOUTUBE INIT REQUEST]', { hostname: u.hostname, pathname: u.pathname, method: req.method(), resourceType: req.resourceType() });
+                }
                 if (u.pathname.includes('/youtubei/v1/player')) {
                   playerRequestCount++;
                   log('[PLAYER REQUEST]', { hostname: u.hostname, pathname: u.pathname, method: req.method(), resourceType: req.resourceType() });
@@ -92,6 +97,8 @@ jobs:
               log('[TEST]', { url });
               await page.goto(url, { waitUntil: 'domcontentloaded' });
               await sleep(20000);
+              captureInitYoutubeRequests = false;
+              log('[YOUTUBE INIT SUMMARY]', { requestCount: initYoutubeRequestCount, result: initYoutubeRequestCount ? 'YouTube initialization requests observed' : 'No YouTube initialization requests observed' });
               const readState = full => page.evaluate(withTitle => {
                 const v = document.querySelector('video');
                 const base = { url: location.href, paused: v?.paused ?? null, currentTime: v?.currentTime ?? null, readyState: v?.readyState ?? null, errorCode: v?.error?.code ?? null };
