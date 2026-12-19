@@ -95,10 +95,18 @@ async function monitor(instance,runnerPublicIp){
   console.log(tag,'[NAVIGATION RESPONSE]',JSON.stringify({status:navigationResponse?.status()??null,url:navigationResponse?.url()||VIDEO_URL}));
   await page.waitForSelector('video',{timeout:60000});
    const inlinePlayer=await page.evaluate(()=>{
-    const candidates=[window.ytInitialPlayerResponse,window.ytplayer?.config?.args?.player_response];
+    const candidates=[{source:'window.ytInitialPlayerResponse',value:window.ytInitialPlayerResponse},{source:'window.ytplayer.config.args.player_response',value:window.ytplayer?.config?.args?.player_response}];
+    const textOf=value=>{
+     if(typeof value==='string')return value;
+     if(!value||typeof value!=='object')return '';
+     if(typeof value.simpleText==='string')return value.simpleText;
+     if(Array.isArray(value.runs))return value.runs.map(run=>run.text||'').join('');
+     if(typeof value.text==='string')return value.text;
+     return '';
+    };
     for(const candidate of candidates){
      try{
-      const data=typeof candidate==='string'?JSON.parse(candidate):candidate;
+      const data=typeof candidate.value==='string'?JSON.parse(candidate.value):candidate.value;
       if(!data||typeof data!=='object')continue;
       const playability=data.playabilityStatus||{};
       const streaming=data.streamingData||{};
@@ -109,10 +117,16 @@ async function monitor(instance,runnerPublicIp){
         return {host:parsed.hostname,path:parsed.pathname,ip:parsed.searchParams.get('ip')||null,itag:format.itag??null};
        }catch{return null}
       }).filter(Boolean);
-      return {found:true,playabilityStatus:playability.status||null,reason:String(playability.reason||'').slice(0,500),streamingDataPresent:!!data.streamingData,formatCount:(streaming.formats||[]).length,adaptiveFormatCount:(streaming.adaptiveFormats||[]).length,mediaTargets:targets.slice(0,20)};
+      const errorScreen=playability.errorScreen||{};
+      const errorRenderer=errorScreen.playerErrorMessageRenderer||errorScreen.ypc trailerRenderer||errorScreen;
+      const heading=textOf(errorRenderer.reason)||textOf(errorRenderer.title)||String(playability.reason||'');
+      const subheading=textOf(errorRenderer.subreason)||textOf(errorRenderer.message)||'';
+      const buttonLabel=textOf(errorRenderer.proceedButton?.buttonRenderer?.text)||textOf(errorRenderer.proceedButton?.text)||'';
+      const verificationMessages=(playability.messages||[]).map(textOf).filter(Boolean).slice(0,5);
+      return {found:true,source:candidate.source,playabilityStatus:playability.status||null,reason:String(playability.reason||'').slice(0,500),verification:{heading:heading.slice(0,500),subheading:subheading.slice(0,500),messages:verificationMessages},errorScreen:{present:!!playability.errorScreen,rendererKey:Object.keys(errorScreen).find(key=>key.endsWith('Renderer'))||null,heading:heading.slice(0,500),subheading:subheading.slice(0,500),buttonLabel:buttonLabel.slice(0,200)},videoDetailsPresent:!!data.videoDetails,streamingDataPresent:!!data.streamingData,formatCount:(streaming.formats||[]).length,adaptiveFormatCount:(streaming.adaptiveFormats||[]).length,mediaTargets:targets.slice(0,20)};
      }catch{}
     }
-    return {found:false,globalPlayerResponse:typeof window.ytInitialPlayerResponse,ytplayerConfig:!!window.ytplayer?.config};
+    return {found:false,sourcesChecked:candidates.map(candidate=>({source:candidate.source,type:typeof candidate.value,present:!!candidate.value})),globalPlayerResponse:typeof window.ytInitialPlayerResponse,ytplayerConfig:!!window.ytplayer?.config};
    });
   console.log(tag,'[PLAYER INLINE]',JSON.stringify(inlinePlayer));
   const start=Date.now();
