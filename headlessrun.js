@@ -54,9 +54,23 @@ async function main() {
       }
     };
 
-    const isYouTubeDiagnosticRequest = url =>
-      /youtube\\.com\\/(embed\\/|iframe_api|youtubei\\/v1\\/player)/i.test(url) ||
-      /youtube-nocookie\\.com\\/embed\\//i.test(url);
+    const isYouTubeDiagnosticRequest = rawUrl => {
+      try {
+        const parsed = new URL(rawUrl);
+        const host = parsed.hostname.toLowerCase();
+        const pathname = parsed.pathname;
+        return (
+          (host === "www.youtube.com" && (
+            pathname.startsWith("/embed/") ||
+            pathname === "/iframe_api" ||
+            pathname.startsWith("/youtubei/v1/player")
+          )) ||
+          (host === "www.youtube-nocookie.com" && pathname.startsWith("/embed/"))
+        );
+      } catch {
+        return false;
+      }
+    };
 
     page.on("request", request => {
       const details = getDiagnosticUrl(request.url());
