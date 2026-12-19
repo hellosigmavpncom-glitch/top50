@@ -64,6 +64,7 @@ async function monitor(instance,runnerPublicIp){
   });
   page.on('response',response=>{
    const request=response.request(),url=response.url(),status=response.status(),type=request.resourceType();
+   if(url.includes('/youtubei/'))console.log(tag,'[YOUTUBEI RESPONSE]',JSON.stringify({status,method:request.method(),resourceType:type,target:requestTarget(url),contentType:response.headers()['content-type']||null,cacheHeaders:Object.fromEntries(['age','cache-control','via','server','x-cache','cf-cache-status','x-webcache-source'].filter(name=>response.headers()[name]).map(name=>[name,String(response.headers()[name]).slice(0,200)]))}));
    if(url.includes('/youtubei/v1/player')){
     const headers=response.headers(),cacheHeaders=['age','cache-control','via','server','x-cache','x-cache-hits','cf-cache-status','x-webcache-source','x-served-by'];
     response.text().then(body=>{
@@ -94,6 +95,12 @@ async function monitor(instance,runnerPublicIp){
   const navigationResponse=await page.goto(VIDEO_URL,{waitUntil:'domcontentloaded',timeout:60000});
   console.log(tag,'[NAVIGATION RESPONSE]',JSON.stringify({status:navigationResponse?.status()??null,url:navigationResponse?.url()||VIDEO_URL}));
   await page.waitForSelector('video',{timeout:60000});
+  const inlinePlayer=await page.evaluate(()=>{
+   const candidates=[window.ytInitialPlayerResponse,window.ytplayer?.config?.args?.player_response];
+   for(const candidate of candidates){try{const data=typeof candidate==='string'?JSON.parse(candidate):candidate;if(data&&typeof data==='object'){const playability=data.playabilityStatus||{},streaming=data.streamingData||{},formats=[...(streaming.formats||[]),...(streaming.adaptiveFormats||[])];const targets=formats.map(format=>{try{const parsed=new URL(format.url);return {host:parsed.hostname,path:parsed.pathname,ip:parsed.searchParams.get('ip')||null,itag:format.itag??null}}catch{return null}}).filter(Boolean);return {found:true,playabilityStatus:playability.status||null,reason:String(playability.reason||'').slice(0,500),streamingDataPresent:!!data.streamingData,formatCount:(streaming.formats||[]).length,adaptiveFormatCount:(streaming.adaptiveFormats||[]).length,mediaTargets:targets.slice(0,20)}}catch{}}
+   return {found:false,globalPlayerResponse:typeof window.ytInitialPlayerResponse,ytplayerConfig:!!window.ytplayer?.config};
+  });
+  console.log(tag,'[PLAYER INLINE]',JSON.stringify(inlinePlayer));
   const start=Date.now();
   console.log(tag,'[READY] Video element found; checking media state.');
   const diagnostic=await page.evaluate(()=>{
