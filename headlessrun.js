@@ -33,6 +33,15 @@ async function monitor(instance){
   await page.waitForSelector('video',{timeout:60000});
   const start=Date.now();
   console.log(tag,'[READY] Video element found; checking media state.');
+  const diagnostic=await page.evaluate(()=>{
+   const clean=value=>String(value||'').replace(/\\s+/g,' ').trim().slice(0,1000);
+   const selectors=['#error-screen','.ytp-error','.ytp-error-content-wrap','ytd-player-error-message-renderer','yt-playability-error-supported-renderers','#message'];
+   const playerMessages=selectors.map(selector=>({selector,text:clean(document.querySelector(selector)?.innerText)})).filter(item=>item.text);
+   const v=document.querySelector('video');
+   return {url:location.href,title:document.title,bodyText:clean(document.body?.innerText),playerMessages,video:v?{currentSrc:v.currentSrc||'',src:v.src||'',readyState:v.readyState,networkState:v.networkState,error:v.error?{code:v.error.code,message:v.error.message}:null}:null};
+  });
+  if(diagnostic.video){diagnostic.video.currentSrc=requestTarget(diagnostic.video.currentSrc);diagnostic.video.src=requestTarget(diagnostic.video.src)}
+  console.log(tag,'[PAGE DIAGNOSTIC]',JSON.stringify(diagnostic));
   const initial=await page.evaluate(()=>{
    const v=document.querySelector('video');
    return v?{time:v.currentTime,paused:v.paused,readyState:v.readyState,networkState:v.networkState,sourceCount:v.querySelectorAll('source').length,srcPresent:!!(v.currentSrc||v.src)}:null;
