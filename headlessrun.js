@@ -64,7 +64,7 @@ async function monitor(instance,runnerPublicIp){
   });
   page.on('response',response=>{
    const request=response.request(),url=response.url(),status=response.status(),type=request.resourceType();
-   if(/\\/youtubei\\/v1\\/player(?:[?#]|$)/i.test(url)){
+   if(url.includes('/youtubei/v1/player')){
     const headers=response.headers(),cacheHeaders=['age','cache-control','via','server','x-cache','x-cache-hits','cf-cache-status','x-webcache-source','x-served-by'];
     response.text().then(body=>{
      let data;try{data=JSON.parse(body)}catch(error){console.error(tag,'[PLAYER RESPONSE]',JSON.stringify({status,resourceType:type,parseError:error.message,bodyLength:body.length,cacheHeaders:Object.fromEntries(cacheHeaders.filter(name=>headers[name]).map(name=>[name,String(headers[name]).slice(0,200)]))}));return}
