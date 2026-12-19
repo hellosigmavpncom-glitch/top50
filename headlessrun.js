@@ -57,7 +57,7 @@ async function main() {
 
     const safeText = (value, max = 500) => {
       if (typeof value !== "string") return null;
-      return value.replace(/[\\r\\n\\t]+/g, " ").slice(0, max);
+      return value.replace(/[\r\n\t]+/g, " ").slice(0, max);
     };
 
     const summarizePlayerRequest = request => {
