@@ -31,17 +31,6 @@ jobs:
           node-version: "24"
       - name: Install Puppeteer and browser
         run: npm install --no-save puppeteer
-      - name: Diagnose Googlevideo DNS resolution
-        shell: bash
-        run: |
-          HOST="rr3---sn-q4fl6nsy.googlevideo.com"
-          echo "[DNS CHECK] Host: $HOST"
-          echo "[DNS CHECK] Runner default resolver:"
-          getent ahosts "$HOST" || echo "[DNS CHECK] Default resolver lookup failed"
-          for RESOLVER in 1.1.1.1 8.8.8.8 9.9.9.9; do
-            echo "[DNS CHECK] Independent resolver: $RESOLVER"
-            nslookup "$HOST" "$RESOLVER" || echo "[DNS CHECK] Lookup failed via $RESOLVER"
-          done
       - name: Run headless monitor
         env:
           RUN_MINUTES: ${{ inputs.run_minutes }}
