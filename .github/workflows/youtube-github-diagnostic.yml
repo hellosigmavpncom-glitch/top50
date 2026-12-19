@@ -99,6 +99,36 @@ jobs:
               await sleep(20000);
               captureInitYoutubeRequests = false;
               log('[YOUTUBE INIT SUMMARY]', { requestCount: initYoutubeRequestCount, result: initYoutubeRequestCount ? 'YouTube initialization requests observed' : 'No YouTube initialization requests observed' });
+              const playerInitState = await page.evaluate(() => {
+                const player = document.querySelector('#movie_player');
+                const readPlayerValue = name => {
+                  try {
+                    return typeof player?.[name] === 'function' ? player[name]() : null;
+                  } catch { return 'unavailable'; }
+                };
+                const errorSelectors = [
+                  '.ytp-error',
+                  '.ytp-error-content-wrap',
+                  'ytm-player-error-message-renderer',
+                  'ytm-error',
+                  '#error-screen'
+                ];
+                const visibleErrors = errorSelectors.flatMap(selector =>
+                  [...document.querySelectorAll(selector)]
+                    .filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
+                    .map(el => (el.innerText || el.textContent || '').trim().slice(0, 300))
+                    .filter(Boolean)
+                ).slice(0, 5);
+                return {
+                  ytInitialPlayerResponseExists: Boolean(window.ytInitialPlayerResponse),
+                  ytplayerConfigExists: Boolean(window.ytplayer?.config),
+                  playerElementFound: Boolean(player),
+                  playerState: readPlayerValue('getPlayerState'),
+                  playerErrorCode: readPlayerValue('getErrorCode'),
+                  visiblePlayerErrors: visibleErrors
+                };
+              });
+              log('[PLAYER INIT STATE]', playerInitState);
               const readState = full => page.evaluate(withTitle => {
                 const v = document.querySelector('video');
                 const base = { url: location.href, paused: v?.paused ?? null, currentTime: v?.currentTime ?? null, readyState: v?.readyState ?? null, errorCode: v?.error?.code ?? null };
