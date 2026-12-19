@@ -4,14 +4,13 @@ const puppeteer = require("puppeteer");
 
 const VIDEO_ID = process.env.YOUTUBE_VIDEO_ID || "eqRWmO4OjWo";
 const RUN_MINUTES = Math.max(1, Math.min(55, Number(process.env.HEADLESSRUN_MINUTES) || 10));
-const BASE_URL = process.env.RENDER_EXTERNAL_URL || "https://zhong-vs-fede.onrender.com";
-const EMBED_PAGE_URL = BASE_URL.replace(/\/+$/, "") + "/headlessrun-direct-test";
+const WATCH_URL = "https://www.youtube.com/watch?v=" + encodeURIComponent(VIDEO_ID);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function main() {
   let browser;
-  console.log("[START] Launching one Chromium browser with the official YouTube embedded player.");
-  console.log("[CONFIG]", JSON.stringify({ videoId: VIDEO_ID, runMinutes: RUN_MINUTES, embedPage: EMBED_PAGE_URL, embedOrigin: new URL(EMBED_PAGE_URL).origin }));
+  console.log("[START] Launching one Chromium browser on the normal YouTube watch page.");
+  console.log("[CONFIG]", JSON.stringify({ videoId: VIDEO_ID, runMinutes: RUN_MINUTES, watchUrl: WATCH_URL }));
 
   try {
     browser = await puppeteer.launch({
@@ -180,6 +179,7 @@ async function main() {
         const pathname = parsed.pathname;
         return (
           (host === "www.youtube.com" && (
+            pathname === "/watch" ||
             pathname.startsWith("/embed/") ||
             pathname === "/iframe_api" ||
             pathname.startsWith("/youtubei/v1/player")
@@ -195,20 +195,6 @@ async function main() {
       const details = getDiagnosticUrl(request.url());
       if (!isYouTubeDiagnosticRequest(request.url()) && !details.isGoogleVideo) return;
       const headers = request.headers();
-      const parsedRequestUrl = new URL(request.url());
-      if (parsedRequestUrl.hostname.toLowerCase() === "www.youtube.com" && parsedRequestUrl.pathname.startsWith("/embed/")) {
-        let refererOrigin = null;
-        try {
-          refererOrigin = headers.referer ? new URL(headers.referer).origin : null;
-        } catch {}
-        const expectedOrigin = new URL(EMBED_PAGE_URL).origin;
-        console.log("[YT IFRAME REFERER]", JSON.stringify({
-          present: !!headers.referer,
-          origin: refererOrigin,
-          expectedOrigin,
-          matchesExpectedOrigin: refererOrigin === expectedOrigin
-        }));
-      }
       const record = {
         method: request.method(),
         resourceType: request.resourceType(),
@@ -304,57 +290,75 @@ async function main() {
       }
     });
 
-    const token = process.env.STREAM_CONTROL_TOKEN;
-    if (!token) throw new Error("STREAM_CONTROL_TOKEN is missing; cannot open the protected Render page as the embed host.");
-    await page.authenticate({ username: "headlessrun", password: token });
+    const response = await page.goto(WATCH_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
+    console.log("[WATCH PAGE]", JSON.stringify({ status: response?.status() ?? null, url: page.url() }));
+    await page.waitForSelector("#movie_player", { timeout: 30000 }).catch(() => {});
+    await sleep(15000);
 
-    await page.exposeFunction("__headlessLog", data => {
-      console.log("[YOUTUBE EMBED]", JSON.stringify(data));
-    });
-
-    const response = await page.goto(EMBED_PAGE_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
-    console.log("[HOST PAGE]", JSON.stringify({ status: response?.status() ?? null, url: page.url() }));
-    if (!response?.ok()) throw new Error("Could not open the authenticated YouTube embed test page.");
-
-    await page.waitForFunction(
-      () => window.__directIframeLoaded === true || window.__directIframeError !== null,
-      { timeout: 60000 }
-    ).catch(() => {});
-    const initial = await page.evaluate(() => {
-      const iframe = document.querySelector("#direct-player");
+    const readPlaybackState = () => page.evaluate(() => {
+      const player = document.querySelector("#movie_player");
+      const video = player?.querySelector("video") || document.querySelector("video");
+      const errorSelectors = [
+        ".ytp-error",
+        ".ytp-error-content-wrap",
+        ".ytp-error-content",
+        ".ytp-error-content-wrap-reason",
+        "#error-screen"
+      ];
+      const errorText = [];
+      for (const selector of errorSelectors) {
+        for (const element of document.querySelectorAll(selector)) {
+          const text = (element.innerText || element.textContent || "").trim();
+          if (text && !errorText.includes(text)) errorText.push(text.slice(0, 300));
+        }
+      }
+      let bufferedEnd = null;
+      if (video?.buffered?.length) {
+        try { bufferedEnd = video.buffered.end(video.buffered.length - 1); } catch {}
+      }
+      const playability = window.ytInitialPlayerResponse?.playabilityStatus || {};
       return {
-        iframeDocumentLoaded: window.__directIframeLoaded === true,
-        error: window.__directIframeError,
-        pageOrigin: window.location.origin,
-        pageUrl: window.location.href,
-        userAgent: navigator.userAgent,
-        iframeUrl: iframe?.src || null,
-        iframeTitle: iframe?.title || null
+        title: document.title || null,
+        url: location.href,
+        playerFound: !!player,
+        playerError: errorText.slice(0, 5),
+        playabilityStatus: playability.status || null,
+        playabilityReason: playability.reason || null,
+        video: video ? {
+          currentTime: Number.isFinite(video.currentTime) ? Number(video.currentTime.toFixed(2)) : null,
+          duration: Number.isFinite(video.duration) ? Number(video.duration.toFixed(2)) : null,
+          paused: video.paused,
+          ended: video.ended,
+          readyState: video.readyState,
+          networkState: video.networkState,
+          bufferedEnd: Number.isFinite(bufferedEnd) ? Number(bufferedEnd.toFixed(2)) : null,
+          mediaErrorCode: video.error?.code ?? null
+        } : null
       };
     });
-    console.log("[DIRECT IFRAME INITIAL]", JSON.stringify(initial));
-    if (!initial.iframeDocumentLoaded) {
-      throw new Error("The direct YouTube iframe document did not finish loading.");
-    }
+
+    const initial = await readPlaybackState();
+    console.log("[WATCH INITIAL]", JSON.stringify({
+      ...initial,
+      googlevideoRequests: diagnosticCounts.googlevideoRequests,
+      googlevideoResponses: diagnosticCounts.googlevideoResponses,
+      googlevideoFailures: diagnosticCounts.googlevideoFailures
+    }));
 
     const deadline = Date.now() + RUN_MINUTES * 60000;
     while (Date.now() < deadline && !page.isClosed()) {
       await sleep(10000);
-      const state = await page.evaluate(() => ({
-        iframeDocumentLoaded: window.__directIframeLoaded === true,
-        iframeError: window.__directIframeError
-      }));
-      const status = {
+      const state = await readPlaybackState();
+      console.log("[WATCH STATUS]", JSON.stringify({
         ...state,
         googlevideoRequests: diagnosticCounts.googlevideoRequests,
         googlevideoResponses: diagnosticCounts.googlevideoResponses,
         googlevideoFailures: diagnosticCounts.googlevideoFailures
-      };
-      console.log("[DIRECT IFRAME STATUS]", JSON.stringify(status));
-      if (state.state === "ended") break;
+      }));
+      if (state.video?.ended) break;
     }
     console.log("[GOOGLEVIDEO SUMMARY]", JSON.stringify(diagnosticCounts));
-    console.log("[DONE] Embedded-player diagnostic finished.");
+    console.log("[DONE] Direct watch-page diagnostic finished.");
   } catch (error) {
     console.error("[FATAL]", error.stack || error.message || String(error));
     process.exitCode = 1;
