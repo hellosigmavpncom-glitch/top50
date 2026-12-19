@@ -79,7 +79,7 @@ jobs:
           VALUE="$(jq -cn --arg run_id "$GITHUB_RUN_ID" --argjson updated_at "$(date +%s)" '{run_id:$run_id,updated_at:$updated_at,frames:0,active:true,phase:"npm-install"}')"
           gh api --method PATCH "repos/${GITHUB_REPOSITORY}/actions/variables/PRODUCTION_HEARTBEAT" -f value="$VALUE" >/dev/null
       - name: Install repository dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Mark preflight phase
         env:
           GH_TOKEN: ${{ secrets.PRODUCTION_VARIABLES_TOKEN }}
