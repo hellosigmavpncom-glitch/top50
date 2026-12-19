@@ -26,22 +26,35 @@ async function monitor(instance){
   let lastTime=-1,stalled=0,lastRetry=0;
   page.on('pageerror',error=>console.error(tag,'[PAGE]',error.message));
   page.on('console',message=>{if(message.type()==='error')console.error(tag,'[CONSOLE]',message.text())});
-  page.on('requestfailed',request=>console.error(tag,'[REQFAIL]',requestTarget(request.url()),request.failure()?.errorText||'failed'));
-  page.on('response',response=>{
-   if(response.status()<400)return;
-   const request=response.request(),url=response.url();
-   const kind=request.resourceType()==='media'||/googlevideo\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
-   const detail={status:response.status(),statusText:response.statusText(),kind,target:requestTarget(url)};
-   if(response.status()===403&&kind==='VIDEO_MEDIA'){
-    const headers=response.headers(),wanted=['content-type','content-length','server','via','age','x-request-id','request-id','x-goog-request-id','x-guploader-uploadid','x-google-gfe-request-trace','x-cache','cf-ray'];
-    detail.responseHeaders=Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\s+/g,' ').slice(0,300)]));
+  const checkedDnsHosts=new Set();
+  page.on('requestfailed',request=>{
+   const url=request.url(),failure=request.failure()?.errorText||'failed';
+   let hostname='';
+   try{hostname=new URL(url).hostname}catch{}
+   if(!/googlevideo\\.com$/i.test(hostname))return;
+   console.error(tag,'[MEDIA REQFAIL]',requestTarget(url),failure);
+   if(failure.includes('ERR_NAME_NOT_RESOLVED')&&!checkedDnsHosts.has(hostname)){
+    checkedDnsHosts.add(hostname);
+    require('node:dns').promises.lookup(hostname,{all:true,verbatim:true}).then(addresses=>{
+     console.log(tag,'[DNS RESULT]',JSON.stringify({hostname,resolver:'runner-default',addresses}));
+    }).catch(error=>{
+     console.error(tag,'[DNS RESULT]',JSON.stringify({hostname,resolver:'runner-default',code:error.code||'',message:error.message}));
+    });
    }
+  });
+  page.on('response',response=>{
+   if(response.status()!==403)return;
+   const request=response.request(),url=response.url();
+   const kind=request.resourceType()==='media'||/googlevideo\\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
+   if(kind!=='VIDEO_MEDIA')return;
+   const headers=response.headers(),wanted=['content-type','content-length','server','via','age','x-request-id','request-id','x-goog-request-id','x-guploader-uploadid','x-google-gfe-request-trace','x-cache','cf-ray'];
+   const detail={status:response.status(),target:requestTarget(url),responseHeaders:Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\\s+/g,' ').slice(0,300)]))};
    response.text().then(body=>{
-    detail.bodyExcerpt=String(body||'').replace(/https?:\/\/[^\s"'<>]+/gi,'[URL]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[IP]').replace(/(?:token|signature|sig|key|authorization)(\s*[:=]\s*)[^\s&,;]+/gi,'$1[REDACTED]').replace(/\s+/g,' ').trim().slice(0,500);
-    console.error(tag,'[HTTP DETAIL]',JSON.stringify(detail));
+    detail.bodyExcerpt=String(body||'').replace(/https?:\\/\\/[^\\s"'<>]+/gi,'[URL]').replace(/\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b/g,'[IP]').replace(/(?:token|signature|sig|key|authorization)(\\s*[:=]\\s*)[^\\s&,;]+/gi,'$1[REDACTED]').replace(/\\s+/g,' ').trim().slice(0,500);
+    console.error(tag,'[MEDIA 403]',JSON.stringify(detail));
    }).catch(error=>{
     detail.bodyExcerpt='[unavailable: '+String(error.message||error).slice(0,120)+']';
-    console.error(tag,'[HTTP DETAIL]',JSON.stringify(detail));
+    console.error(tag,'[MEDIA 403]',JSON.stringify(detail));
    });
   });
   console.log(tag,'[OPEN]',URL);
