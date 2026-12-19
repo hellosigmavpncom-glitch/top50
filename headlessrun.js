@@ -4,7 +4,7 @@ const puppeteer=require('puppeteer');
 const VIDEO_ID=process.env.YOUTUBE_VIDEO_ID||'eqRWmO4OjWo';
 const VIDEO_URL=process.env.YOUTUBE_URL||`https://www.youtube.com/live/${VIDEO_ID}`;
 const RUN_MINUTES=Math.max(1,Math.min(55,Number(process.env.RUN_MINUTES)||10));
-const INSTANCE_COUNT=3;
+const INSTANCE_COUNT=1;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const getRunnerPublicIp=async()=>{try{const response=await fetch('https://api.ipify.org?format=json',{signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error(`IP lookup HTTP ${response.status}`);const data=await response.json();return data.ip||''}catch(error){console.error('[EGRESS IP ERROR]',error.message);return ''}};
 const getChromiumPublicIp=async browser=>{let page;try{page=await browser.newPage();await page.goto('https://api.ipify.org?format=json',{waitUntil:'domcontentloaded',timeout:15000});const data=await page.evaluate(()=>{try{return JSON.parse(document.body?.innerText||'{}')}catch{return {raw:(document.body?.innerText||'').slice(0,200)}}});return data.ip||''}catch(error){console.error('[CHROMIUM EGRESS IP ERROR]',error.message);return ''}finally{if(page)await page.close().catch(()=>{})}};
