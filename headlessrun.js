@@ -31,6 +31,54 @@ async function main() {
     page.setDefaultTimeout(45000);
     page.on("pageerror", error => console.error("[PAGE ERROR]", error.message));
 
+    const isYouTubeDiagnosticRequest = url =>
+      /youtube\.com\/(embed\/|iframe_api|youtubei\/v1\/player)/i.test(url) ||
+      /youtube-nocookie\.com\/embed\//i.test(url);
+
+    page.on("request", request => {
+      const url = request.url();
+      if (!isYouTubeDiagnosticRequest(url)) return;
+      const headers = request.headers();
+      console.log("[YT REQUEST]", JSON.stringify({
+        method: request.method(),
+        resourceType: request.resourceType(),
+        url,
+        referer: headers.referer || null,
+        origin: headers.origin || null
+      }));
+    });
+
+    page.on("response", response => {
+      const url = response.url();
+      if (!isYouTubeDiagnosticRequest(url)) return;
+      const headers = response.headers();
+      const selectedHeaders = {};
+      for (const name of ["content-type", "content-length", "server", "via", "age", "x-youtube-request-id", "x-guploader-uploadid"]) {
+        if (headers[name] !== undefined) selectedHeaders[name] = headers[name];
+      }
+      for (const [name, value] of Object.entries(headers)) {
+        if (/(request|trace|error|correlation).*(id|key)|^(x-)?(request|trace|error|correlation)[-_]?(id|key)$/i.test(name)) {
+          selectedHeaders[name] = value;
+        }
+      }
+      console.log("[YT RESPONSE]", JSON.stringify({
+        status: response.status(),
+        url,
+        headers: selectedHeaders
+      }));
+    });
+
+    page.on("requestfailed", request => {
+      const url = request.url();
+      if (!isYouTubeDiagnosticRequest(url)) return;
+      console.log("[YT REQUEST FAILED]", JSON.stringify({
+        method: request.method(),
+        resourceType: request.resourceType(),
+        url,
+        error: request.failure()?.errorText || null
+      }));
+    });
+
     const token = process.env.STREAM_CONTROL_TOKEN;
     if (!token) throw new Error("STREAM_CONTROL_TOKEN is missing; cannot open the protected Render page as the embed host.");
     await page.authenticate({ username: "headlessrun", password: token });
@@ -85,11 +133,19 @@ async function main() {
     }, VIDEO_ID);
 
     await page.waitForFunction(() => window.__ytReady === true || window.__ytError !== null, { timeout: 60000 }).catch(() => {});
-    const initial = await page.evaluate(() => ({
-      ready: window.__ytReady,
-      error: window.__ytError,
-      playerExists: !!window.__ytPlayer
-    }));
+    const initial = await page.evaluate(() => {
+      const iframe = document.querySelector("#player iframe");
+      return {
+        ready: window.__ytReady,
+        error: window.__ytError,
+        playerExists: !!window.__ytPlayer,
+        pageOrigin: window.location.origin,
+        pageUrl: window.location.href,
+        userAgent: navigator.userAgent,
+        iframeUrl: iframe?.src || null,
+        iframeTitle: iframe?.title || null
+      };
+    });
     console.log("[EMBED INITIAL]", JSON.stringify(initial));
     if (!initial.ready) throw new Error("The official embedded player did not become ready.");
 
