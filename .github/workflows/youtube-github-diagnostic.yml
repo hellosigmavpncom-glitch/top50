@@ -1,0 +1,130 @@
+name: YouTube GitHub Diagnostic
+run-name: YouTube GitHub Diagnostic - ${{ github.actor }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      youtube_video_id:
+        description: "YouTube video or livestream ID"
+        required: true
+        default: "eqRWmO4OjWo"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  youtube-diagnostic:
+    name: Test normal YouTube watch page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install Puppeteer and Chromium
+        run: npm install --no-save --package-lock=false puppeteer
+
+      - name: Open normal YouTube watch page
+        env:
+          YOUTUBE_VIDEO_ID: ${{ inputs.youtube_video_id }}
+        run: |
+          node <<'NODE'
+          const puppeteer = require('puppeteer');
+
+          (async () => {
+            const videoId = process.env.YOUTUBE_VIDEO_ID;
+            if (!/^[A-Za-z0-9_-]{11}$/.test(videoId || '')) {
+              throw new Error('Invalid YouTube video ID.');
+            }
+
+            const url = `https://www.youtube.com/watch?v=${videoId}`;
+            const browser = await puppeteer.launch({
+              headless: true,
+              args: ['--no-sandbox', '--disable-setuid-sandbox']
+            });
+
+            try {
+              const page = await browser.newPage();
+              page.setDefaultNavigationTimeout(60000);
+
+              page.on('response', async response => {
+                const responseUrl = response.url();
+                if (responseUrl.includes('/watch?v=') ||
+                    responseUrl.includes('/sorry/')) {
+                  console.log('[PAGE RESPONSE]', JSON.stringify({
+                    status: response.status(),
+                    url: responseUrl.slice(0, 500)
+                  }));
+                }
+
+                if (responseUrl.includes('/youtubei/v1/player')) {
+                  try {
+                    const body = await response.json();
+                    console.log('[PLAYER RESULT]', JSON.stringify({
+                      playabilityStatus: body.playabilityStatus?.status || null,
+                      reason: body.playabilityStatus?.reason || null,
+                      hasStreamingData: Boolean(body.streamingData)
+                    }));
+                  } catch {}
+                }
+              });
+
+              page.on('requestfailed', request => {
+                if (/youtube\.com|googlevideo\.com/.test(request.url())) {
+                  console.log('[REQUEST FAILED]', JSON.stringify({
+                    url: request.url().slice(0, 300),
+                    error: request.failure()?.errorText || 'unknown'
+                  }));
+                }
+              });
+
+              console.log('[TEST]', JSON.stringify({ url }));
+              await page.goto(url, { waitUntil: 'domcontentloaded' });
+
+              await new Promise(resolve => setTimeout(resolve, 20000));
+
+              const initial = await page.evaluate(() => {
+                const video = document.querySelector('video');
+                return {
+                  title: document.title,
+                  url: location.href,
+                  playerFound: Boolean(document.querySelector('#movie_player')),
+                  videoFound: Boolean(video),
+                  paused: video?.paused ?? null,
+                  currentTime: video?.currentTime ?? null,
+                  duration: Number.isFinite(video?.duration) ? video.duration : null,
+                  readyState: video?.readyState ?? null,
+                  errorCode: video?.error?.code ?? null
+                };
+              });
+              console.log('[INITIAL RESULT]', JSON.stringify(initial));
+
+              await new Promise(resolve => setTimeout(resolve, 30000));
+
+              const later = await page.evaluate(() => {
+                const video = document.querySelector('video');
+                return {
+                  url: location.href,
+                  paused: video?.paused ?? null,
+                  currentTime: video?.currentTime ?? null,
+                  readyState: video?.readyState ?? null,
+                  errorCode: video?.error?.code ?? null
+                };
+              });
+              console.log('[30 SECOND RESULT]', JSON.stringify(later));
+              console.log('[PLAYBACK ADVANCED]', Boolean(
+                typeof initial.currentTime === 'number' &&
+                typeof later.currentTime === 'number' &&
+                later.currentTime > initial.currentTime
+              ));
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => {
+            console.error('[TEST FAILED]', error.stack || error.message);
+            process.exitCode = 1;
+          });
+          NODE
