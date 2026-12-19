@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Embed Diagnostic</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0b1020;color:#eef2ff}
+body{max-width:900px;margin:40px auto;padding:0 18px}
+h1{font-size:1.6rem;margin-bottom:8px}
+p{color:#b8c4df;line-height:1.5}
+.player{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;margin:22px 0}
+#player{width:100%;height:100%}
+#status{padding:12px 14px;background:#151f38;border-radius:8px;overflow-wrap:anywhere}
+#log{padding:12px 14px;background:#080d19;border:1px solid #263451;border-radius:8px;min-height:90px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h1>YouTube embedded-player test</h1>
+<p>This page uses YouTube's official IFrame Player API. The player will not start automatically. Press its play button manually if playback is available.</p>
+<div class="player"><div id="player"></div></div>
+<p id="status" role="status">Loading the YouTube player API…</p>
+<h2>Diagnostic log</h2>
+<pre id="log">Waiting for player events…</pre>
+<script>
+const videoId = "eqRWmO4OjWo";
+const statusEl = document.getElementById("status");
+const logEl = document.getElementById("log");
+function report(message, details) {
+  const line = new Date().toISOString() + " " + message + (details === undefined ? "" : " " + JSON.stringify(details));
+  logEl.textContent = line + "\n" + (logEl.textContent === "Waiting for player events…" ? "" : logEl.textContent);
+}
+function onYouTubeIframeAPIReady() {
+  report("IFrame API ready", {origin: window.location.origin, videoId});
+  window.youtubeTestPlayer = new YT.Player("player", {
+    width: "100%",
+    height: "100%",
+    videoId,
+    playerVars: {playsinline: 1, enablejsapi: 1, origin: window.location.origin},
+    events: {
+      onReady(event) {
+        statusEl.textContent = "Player ready. Press the play button in the video to test playback.";
+        report("Player ready", {videoId: event.target.getVideoData().video_id || videoId});
+      },
+      onStateChange(event) {
+        const names = { "-1": "unstarted", "0": "ended", "1": "playing", "2": "paused", "3": "buffering", "5": "cued" };
+        report("Player state changed", {state: names[event.data] || event.data});
+      },
+      onError(event) {
+        const meanings = {
+          2: "Invalid video ID or parameter",
+          5: "HTML5 player playback error",
+          100: "Video unavailable or removed",
+          101: "Owner does not allow embedded playback",
+          150: "Owner does not allow embedded playback",
+          153: "Missing Referer or equivalent client identification"
+        };
+        statusEl.textContent = "YouTube player reported error " + event.data + ".";
+        report("Player error", {code: event.data, meaning: meanings[event.data] || "See YouTube IFrame Player API documentation"});
+      },
+      onAutoplayBlocked() {
+        report("Autoplay blocked (this test does not request autoplay)");
+      }
+    }
+  });
+}
+window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+const apiScript = document.createElement("script");
+apiScript.src = "https://www.youtube.com/iframe_api";
+apiScript.onerror = () => {
+  statusEl.textContent = "Could not load the YouTube IFrame Player API.";
+  report("IFrame API script failed to load");
+};
+document.head.appendChild(apiScript);
+</script>
+</body>
+</html>
