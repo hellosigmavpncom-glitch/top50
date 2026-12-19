@@ -139,11 +139,22 @@ jobs:
                     .map(el => (el.innerText || el.textContent || '').trim().slice(0, 300))
                     .filter(Boolean)
                 ).slice(0, 5);
+                const streamingData = response?.streamingData || {};
+                const formats = Array.isArray(streamingData.formats) ? streamingData.formats : [];
+                const adaptiveFormats = Array.isArray(streamingData.adaptiveFormats) ? streamingData.adaptiveFormats : [];
+                const initialVideoId = response?.videoDetails?.videoId || null;
                 return {
                   ytInitialPlayerResponseExists: Boolean(response),
+                  requestedVideoId: expectedVideoId,
+                  initialVideoId,
+                  initialVideoIdMatchesRequest: initialVideoId === expectedVideoId,
                   playabilityStatus: response?.playabilityStatus?.status || null,
                   playabilityReason: response?.playabilityStatus?.reason || null,
                   hasStreamingData: Boolean(response?.streamingData),
+                  formatCount: formats.length,
+                  adaptiveFormatCount: adaptiveFormats.length,
+                  hasDashManifest: Boolean(streamingData.dashManifestUrl),
+                  hasHlsManifest: Boolean(streamingData.hlsManifestUrl),
                   videoSourceAssigned: Boolean(video?.currentSrc || video?.src),
                   videoCurrentSrcPresent: Boolean(video?.currentSrc),
                   videoReadyState: video?.readyState ?? null,
