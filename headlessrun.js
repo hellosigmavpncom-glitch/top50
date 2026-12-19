@@ -30,8 +30,8 @@ async function monitor(instance,runnerPublicIp){
   const checkedDnsHosts=new Set(),loggedMediaRequests=new Set();
   page.on('request',request=>{
    const url=request.url();let mediaUrl;try{mediaUrl=new URL(url)}catch{return}
-   if(!/googlevideo\.com$/i.test(mediaUrl.hostname))return;
-   const signedUrlIp=mediaUrl.searchParams.get('ip')||'';
+   if(!/googlevideo\.com/i.test(url)&&!/videoplayback/i.test(mediaUrl.pathname))return;
+   const signedUrlIp=mediaUrl.searchParams.get('ip')||request.url().match(/[?&]ip=([^&]+)/i)?.[1]||'';
    const key=[mediaUrl.hostname,mediaUrl.pathname,signedUrlIp,request.resourceType(),request.method()].join('|');
    if(loggedMediaRequests.has(key))return;
    loggedMediaRequests.add(key);
@@ -58,7 +58,7 @@ async function monitor(instance,runnerPublicIp){
    const kind=request.resourceType()==='media'||/googlevideo\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
    if(kind!=='VIDEO_MEDIA')return;
    const headers=response.headers(),wanted=['content-type','content-length','server','via','age','x-request-id','request-id','x-goog-request-id','x-guploader-uploadid','x-google-gfe-request-trace','x-cache','cf-ray'];
-   let mediaUrl;try{mediaUrl=new URL(url)}catch{}const signedUrlIp=mediaUrl?.searchParams.get('ip')||'';const detail={status:response.status(),target:requestTarget(url),ipComparison:{runnerEgressIp:runnerPublicIp||'UNAVAILABLE',mediaUrlIp:signedUrlIp||'MISSING',matches:runnerPublicIp&&signedUrlIp?runnerPublicIp===signedUrlIp:null},responseHeaders:Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\s+/g,' ').slice(0,300)]))};
+   let mediaUrl;try{mediaUrl=new URL(url)}catch{}const signedUrlIp=mediaUrl?.searchParams.get('ip')||url.match(/[?&]ip=([^&]+)/i)?.[1]||'';const detail={status:response.status(),target:requestTarget(url),ipComparison:{runnerEgressIp:runnerPublicIp||'UNAVAILABLE',mediaUrlIp:signedUrlIp||'MISSING',matches:runnerPublicIp&&signedUrlIp?runnerPublicIp===signedUrlIp:null},responseHeaders:Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\s+/g,' ').slice(0,300)]))};
    response.text().then(body=>{
     detail.bodyExcerpt=String(body||'').replace(/https?:\/\/[^\s"'<>]+/gi,'[URL]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[IP]').replace(/(?:token|signature|sig|key|authorization)(\s*[:=]\s*)[^\s&,;]+/gi,'$1[REDACTED]').replace(/\s+/g,' ').trim().slice(0,500);
     console.error(tag,'[MEDIA 403]',JSON.stringify(detail));
