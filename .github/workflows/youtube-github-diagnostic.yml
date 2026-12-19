@@ -44,6 +44,7 @@ jobs:
 
             const url = `https://www.youtube.com/watch?v=${videoId}`;
             const googleVideoHosts = new Set();
+            const failedGoogleVideoHosts = new Set();
             const browser = await puppeteer.launch({
               headless: true,
               args: ['--no-sandbox', '--disable-setuid-sandbox']
@@ -94,6 +95,7 @@ jobs:
               page.on('requestfailed', request => {
                 const requestUrl = new URL(request.url());
                 if (requestUrl.hostname === 'googlevideo.com' || requestUrl.hostname.endsWith('.googlevideo.com')) {
+                  failedGoogleVideoHosts.add(requestUrl.hostname);
                   console.log('[GOOGLEVIDEO REQUEST FAILED]', JSON.stringify({
                     hostname: requestUrl.hostname,
                     method: request.method(),
@@ -177,6 +179,31 @@ jobs:
               console.log('[DNS DIAGNOSTIC]', JSON.stringify({ requestCount: googleVideoHosts.size, hosts: dnsResults }));
             } else {
               console.log('[DNS DIAGNOSTIC]', JSON.stringify({ requestCount: 0, result: 'No outgoing googlevideo.com requests were observed' }));
+            }
+
+            for (const hostname of failedGoogleVideoHosts) {
+              let getentResult;
+              try {
+                getentResult = execFileSync('getent', ['hosts', hostname], {
+                  encoding: 'utf8',
+                  stdio: ['ignore', 'pipe', 'ignore']
+                }).trim() || 'NO_RESULT';
+              } catch (error) {
+                getentResult = (error.stdout || '').toString().trim() || 'NO_RESULT';
+              }
+
+              let nodeLookupResult;
+              try {
+                nodeLookupResult = await dns.lookup(hostname, { all: true });
+              } catch (error) {
+                nodeLookupResult = { error: error.code || error.message };
+              }
+
+              console.log('[FAILED REQUEST DNS]', JSON.stringify({
+                hostname,
+                getent: getentResult,
+                dnsLookup: nodeLookupResult
+              }));
             }
           })().catch(error => {
             console.error('[TEST FAILED]', error.stack || error.message);
