@@ -1,3 +1,5 @@
+const path=require('node:path');
+process.env.PUPPETEER_CACHE_DIR=path.join(__dirname,'puppeteer-cache');
 const puppeteer=require('puppeteer');
 const VIDEO_ID=process.env.YOUTUBE_VIDEO_ID||'eqRWmO4OjWo';
 const VIDEO_URL=process.env.YOUTUBE_URL||`https://www.youtube.com/live/${VIDEO_ID}`;
