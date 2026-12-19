@@ -1,6 +1,6 @@
 const puppeteer=require('puppeteer');
 const VIDEO_ID=process.env.YOUTUBE_VIDEO_ID||'eqRWmO4OjWo';
-const URL=process.env.YOUTUBE_URL||`https://www.youtube.com/live/${VIDEO_ID}`;
+const VIDEO_URL=process.env.YOUTUBE_URL||`https://www.youtube.com/live/${VIDEO_ID}`;
 const RUN_MINUTES=Math.max(1,Math.min(55,Number(process.env.RUN_MINUTES)||10));
 const INSTANCE_COUNT=3;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -76,8 +76,8 @@ async function monitor(instance,runnerPublicIp){
     console.error(tag,'[MEDIA 403]',JSON.stringify(detail));
    });
   });
-  console.log(tag,'[OPEN]',URL);
-  await page.goto(URL,{waitUntil:'domcontentloaded',timeout:60000});
+  console.log(tag,'[OPEN]',VIDEO_URL);
+  await page.goto(VIDEO_URL,{waitUntil:'domcontentloaded',timeout:60000});
   await page.waitForSelector('video',{timeout:60000});
   const start=Date.now();
   console.log(tag,'[READY] Video element found; checking media state.');
