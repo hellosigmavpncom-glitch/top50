@@ -54,7 +54,7 @@ async function main() {
           width: "960",
           height: "540",
           videoId,
-          playerVars: { autoplay: 0, controls: 1, playsinline: 1, rel: 0, enablejsapi: 1 },
+          playerVars: { autoplay: 1, mute: 1, controls: 1, playsinline: 1, rel: 0, enablejsapi: 1 },
           events: {
             onReady(event) {
               window.__ytReady = true;
