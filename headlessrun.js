@@ -62,7 +62,9 @@ async function monitor(instance,runnerPublicIp){
    }
   });
   page.on('response',response=>{
-   if(response.status()!==403)return;
+   const request=response.request(),url=response.url(),status=response.status(),type=request.resourceType();
+    if(status>=400&&['document','script','xhr','fetch'].includes(type)&&loggedBadResponseCount<40){loggedBadResponseCount++;console.error(tag,'[PAGE RESOURCE HTTP ERROR]',JSON.stringify({number:loggedBadResponseCount,status,resourceType:type,method:request.method(),target:requestTarget(url)}))}
+    if(status!==403)return;
    const request=response.request(),url=response.url();
    const kind=request.resourceType()==='media'||/googlevideo\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
    if(kind!=='VIDEO_MEDIA')return;
