@@ -33,6 +33,8 @@ jobs:
         run: |
           node <<'NODE'
           const puppeteer = require('puppeteer');
+          const dns = require('node:dns').promises;
+          const { execFileSync } = require('node:child_process');
 
           (async () => {
             const videoId = process.env.YOUTUBE_VIDEO_ID;
@@ -41,6 +43,7 @@ jobs:
             }
 
             const url = `https://www.youtube.com/watch?v=${videoId}`;
+            let failedGoogleVideoHost = null;
             const browser = await puppeteer.launch({
               headless: true,
               args: ['--no-sandbox', '--disable-setuid-sandbox']
@@ -73,9 +76,14 @@ jobs:
               });
 
               page.on('requestfailed', request => {
-                if (/youtube\.com|googlevideo\.com/.test(request.url())) {
+                const requestUrl = new URL(request.url());
+                if (requestUrl.hostname.endsWith('.googlevideo.com')) {
+                  failedGoogleVideoHost = requestUrl.hostname;
+                }
+
+                if (/youtube\.com|googlevideo\.com/.test(requestUrl.hostname)) {
                   console.log('[REQUEST FAILED]', JSON.stringify({
-                    url: request.url().slice(0, 300),
+                    hostname: requestUrl.hostname,
                     error: request.failure()?.errorText || 'unknown'
                   }));
                 }
@@ -122,6 +130,37 @@ jobs:
               ));
             } finally {
               await browser.close();
+            }
+
+            if (failedGoogleVideoHost) {
+              let getentResult;
+              try {
+                getentResult = execFileSync('getent', ['hosts', failedGoogleVideoHost], {
+                  encoding: 'utf8',
+                  stdio: ['ignore', 'pipe', 'ignore']
+                }).trim() || 'NO_RESULT';
+              } catch (error) {
+                getentResult = (error.stdout || '').toString().trim() || 'NO_RESULT';
+              }
+
+              let nodeLookupResult;
+              try {
+                const addresses = await dns.lookup(failedGoogleVideoHost, { all: true });
+                nodeLookupResult = addresses;
+              } catch (error) {
+                nodeLookupResult = { error: error.code || error.message };
+              }
+
+              console.log('[DNS DIAGNOSTIC]', JSON.stringify({
+                hostname: failedGoogleVideoHost,
+                getent: getentResult,
+                dnsLookup: nodeLookupResult
+              }));
+            } else {
+              console.log('[DNS DIAGNOSTIC]', JSON.stringify({
+                hostname: null,
+                result: 'No failed googlevideo hostname was captured'
+              }));
             }
           })().catch(error => {
             console.error('[TEST FAILED]', error.stack || error.message);
