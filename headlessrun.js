@@ -27,9 +27,10 @@ async function main() {
       ]
     });
 
+    console.log("[BROWSER]", JSON.stringify({ version: await browser.version() }));
     const page = await browser.newPage();
     page.setDefaultTimeout(45000);
-    page.on("pageerror", error => console.error("[PAGE ERROR]", error.message));
+    page.on("pageerror", error => console.error("[PAGE ERROR]", safeText(error.stack || error.message, 1200)));
 
     const diagnosticCounts = { googlevideoRequests: 0, googlevideoResponses: 0, googlevideoFailures: 0, googlevideoStatuses: {} };
     let googlevideoRequestLogs = 0;
@@ -52,6 +53,123 @@ async function main() {
       } catch {
         return { url: rawUrl, host: "", isGoogleVideo: false };
       }
+    };
+
+    const safeText = (value, max = 500) => {
+      if (typeof value !== "string") return null;
+      return value.replace(/[\\r\\n\\t]+/g, " ").slice(0, max);
+    };
+
+    const summarizePlayerRequest = request => {
+      try {
+        const body = JSON.parse(request.postData() || "{}");
+        const context = body.context || {};
+        const client = context.client || {};
+        const playback = body.playbackContext?.contentPlaybackContext || {};
+        return {
+          videoId: body.videoId || null,
+          client: {
+            clientName: client.clientName || null,
+            clientVersion: client.clientVersion || null,
+            clientScreen: client.clientScreen || null,
+            platform: client.platform || null,
+            osName: client.osName || null,
+            osVersion: client.osVersion || null,
+            browserName: client.browserName || null,
+            browserVersion: client.browserVersion || null,
+            hl: client.hl || null,
+            gl: client.gl || null
+          },
+          playbackContext: {
+            signatureTimestampPresent: Number.isFinite(playback.signatureTimestamp),
+            refererPresent: !!playback.referer
+          },
+          requestFlags: {
+            contentCheckOk: body.contentCheckOk ?? null,
+            racyCheckOk: body.racyCheckOk ?? null,
+            playbackContextPresent: !!body.playbackContext
+          }
+        };
+      } catch (error) {
+        return { parseError: safeText(error.message, 200), bodyPresent: !!request.postData() };
+      }
+    };
+
+    const summarizePlayerResponse = data => {
+      const status = data.playabilityStatus || {};
+      const video = data.videoDetails || {};
+      const streaming = data.streamingData || {};
+      const formats = [...(streaming.formats || []), ...(streaming.adaptiveFormats || [])];
+      const errorScreen = status.errorScreen || {};
+      const rendererTexts = [];
+      const collectTexts = (value, depth = 0) => {
+        if (depth > 6 || value == null || rendererTexts.length >= 12) return;
+        if (typeof value === "string") return;
+        if (Array.isArray(value)) {
+          for (const item of value) collectTexts(item, depth + 1);
+          return;
+        }
+        if (typeof value !== "object") return;
+        if (value.simpleText) rendererTexts.push(safeText(value.simpleText, 250));
+        if (Array.isArray(value.runs)) {
+          for (const run of value.runs) if (run?.text) rendererTexts.push(safeText(run.text, 250));
+        }
+        for (const [key, child] of Object.entries(value)) {
+          if (key === "playabilityStatus" || key === "videoDetails") continue;
+          collectTexts(child, depth + 1);
+        }
+      };
+      collectTexts(errorScreen);
+      const reasons = [
+        status.reason,
+        ...(status.messages || []),
+        ...rendererTexts
+      ].filter(Boolean).map(value => safeText(value, 250));
+      const mimeTypes = [...new Set(formats.map(format => format.mimeType).filter(Boolean).map(value => safeText(value, 120)))];
+      return {
+        playabilityStatus: {
+          status: status.status || null,
+          reason: safeText(status.reason, 500),
+          messages: (status.messages || []).slice(0, 8).map(value => safeText(value, 250)),
+          playableInEmbed: status.playableInEmbed ?? null,
+          contextParamsPresent: !!status.contextParams,
+          errorScreenText: [...new Set(reasons)].slice(0, 12)
+        },
+        videoDetails: {
+          videoId: video.videoId || null,
+          title: safeText(video.title, 250),
+          lengthSeconds: video.lengthSeconds || null,
+          isLiveContent: video.isLiveContent ?? null,
+          isPrivate: video.isPrivate ?? null,
+          isUnlisted: video.isUnlisted ?? null
+        },
+        streamingData: {
+          present: !!data.streamingData,
+          expiresInSeconds: streaming.expiresInSeconds || null,
+          formatCount: (streaming.formats || []).length,
+          adaptiveFormatCount: (streaming.adaptiveFormats || []).length,
+          mimeTypes,
+          sampleFormats: formats.slice(0, 8).map(format => ({
+            itag: format.itag ?? null,
+            mimeType: safeText(format.mimeType, 120),
+            bitrate: format.bitrate ?? null,
+            width: format.width ?? null,
+            height: format.height ?? null,
+            audioQuality: format.audioQuality || null,
+            hasUrl: !!format.url,
+            hasCipher: !!(format.signatureCipher || format.cipher)
+          }))
+        },
+        captions: {
+          tracklistPresent: !!data.captions?.playerCaptionsTracklistRenderer,
+          trackCount: data.captions?.playerCaptionsTracklistRenderer?.captionTracks?.length || 0
+        },
+        responseSections: {
+          playerConfigPresent: !!data.playerConfig,
+          microformatPresent: !!data.microformat,
+          playabilityStatusKeys: Object.keys(status)
+        }
+      };
     };
 
     const isYouTubeDiagnosticRequest = rawUrl => {
@@ -81,7 +199,10 @@ async function main() {
         resourceType: request.resourceType(),
         url: details.url,
         referer: headers.referer || null,
-        origin: headers.origin || null
+        origin: headers.origin || null,
+        ...(new URL(request.url()).pathname.startsWith("/youtubei/v1/player")
+          ? { playerRequest: summarizePlayerRequest(request) }
+          : {})
       };
 
       if (details.isGoogleVideo) {
@@ -95,7 +216,7 @@ async function main() {
       }
     });
 
-    page.on("response", response => {
+    page.on("response", async response => {
       const details = getDiagnosticUrl(response.url());
       if (!isYouTubeDiagnosticRequest(response.url()) && !details.isGoogleVideo) return;
       const headers = response.headers();
@@ -119,7 +240,33 @@ async function main() {
         }
       } else {
         console.log("[YT RESPONSE]", JSON.stringify(record));
+        if (new URL(response.url()).pathname.startsWith("/youtubei/v1/player")) {
+          try {
+            const body = await response.json();
+            console.log("[YT PLAYER API BODY]", JSON.stringify({
+              status: response.status(),
+              summary: summarizePlayerResponse(body)
+            }));
+          } catch (error) {
+            console.log("[YT PLAYER API BODY]", JSON.stringify({
+              status: response.status(),
+              parseError: safeText(error.message, 300),
+              contentType: headers["content-type"] || null
+            }));
+          }
+        }
       }
+    });
+
+    let browserConsoleLogs = 0;
+    page.on("console", message => {
+      if (!["error", "warning"].includes(message.type()) || browserConsoleLogs >= 30) return;
+      browserConsoleLogs++;
+      console.log("[BROWSER CONSOLE]", JSON.stringify({
+        type: message.type(),
+        text: safeText(message.text(), 600),
+        location: message.location()?.url ? getDiagnosticUrl(message.location().url).url : null
+      }));
     });
 
     page.on("requestfailed", request => {
