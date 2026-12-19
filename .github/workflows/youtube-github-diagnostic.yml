@@ -1,6 +1,6 @@
+
 name: YouTube GitHub Diagnostic
 run-name: YouTube GitHub Diagnostic - ${{ github.actor }}
-
 on:
   workflow_dispatch:
     inputs:
@@ -9,243 +9,98 @@ on:
         required: true
         default: "eqRWmO4OjWo"
         type: string
-
 permissions:
   contents: read
-
 jobs:
   youtube-diagnostic:
-    name: Test normal YouTube watch page
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-
-      - name: Install Puppeteer and Chromium
-        run: npm install --no-save --package-lock=false puppeteer
-
-      - name: Open normal YouTube watch page
-        env:
+      - uses: actions/setup-node@v7
+        with: { node-version: "24" }
+      - run: npm install --no-save --package-lock=false puppeteer
+      - env:
           YOUTUBE_VIDEO_ID: ${{ inputs.youtube_video_id }}
         run: |
           node <<'NODE'
           const puppeteer = require('puppeteer');
           const dns = require('node:dns').promises;
           const { execFileSync } = require('node:child_process');
-
+          const sleep = ms => new Promise(r => setTimeout(r, ms));
+          const isGv = h => h === 'googlevideo.com' || h.endsWith('.googlevideo.com');
+          const isYt = h => h === 'youtube.com' || h.endsWith('.youtube.com');
+          const log = (t, d) => console.log(t, JSON.stringify(d));
+          const checkDns = async host => {
+            let getent = 'NO_RESULT';
+            try { getent = execFileSync('getent', ['hosts', host], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'NO_RESULT'; }
+            catch (e) { getent = (e.stdout || '').toString().trim() || 'NO_RESULT'; }
+            let dnsLookup;
+            try { dnsLookup = await dns.lookup(host, { all: true }); }
+            catch (e) { dnsLookup = { error: e.code || e.message }; }
+            return { hostname: host, getent, dnsLookup };
+          };
           (async () => {
             const videoId = process.env.YOUTUBE_VIDEO_ID;
-            if (!/^[A-Za-z0-9_-]{11}$/.test(videoId || '')) {
-              throw new Error('Invalid YouTube video ID.');
-            }
-
-            const url = `https://www.youtube.com/watch?v=${videoId}`;
-            const googleVideoHosts = new Set();
-            const failedGoogleVideoHosts = new Set();
-            const browser = await puppeteer.launch({
-              headless: true,
-              args: ['--no-sandbox', '--disable-setuid-sandbox']
-            });
-
+            if (!/^[A-Za-z0-9_-]{11}$/.test(videoId || '')) throw new Error('Invalid YouTube video ID.');
+            const url = `https://m.youtube.com/watch?v=${videoId}`;
+            const androidUa = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+            const mobileHeaders = {
+              'Accept-Language': 'en-US,en;q=0.9',
+              'Save-Data': 'on',
+              'sec-ch-ua': '"Chromium";v="130", "Not?A_Brand";v="99"',
+              'sec-ch-ua-mobile': '?1',
+              'sec-ch-ua-platform': '"Android"',
+              'sec-ch-ua-platform-version': '"14.0.0"',
+              'sec-ch-ua-model': '"Pixel 8"',
+              'sec-ch-ua-full-version-list': '"Chromium";v="130.0.0.0", "Not?A_Brand";v="99.0.0.0"'
+            };
+            const mobilePageOpts = { viewport: { width: 390, height: 844, isMobile: true }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+            const gvHosts = new Set(), failedGvHosts = new Set();
+            const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
             try {
-              const page = await browser.newPage({
-                viewport: { width: 390, height: 844, isMobile: true },
-                deviceScaleFactor: 2,
-                isMobile: true,
-                hasTouch: true
-              });
+              const page = await browser.newPage(mobilePageOpts);
               page.setDefaultNavigationTimeout(60000);
-              await page.setExtraHTTPHeaders({
-                'Accept-Language': 'en-US,en;q=0.9',
-                'Save-Data': 'on'
+              await page.setUserAgent(androidUa);
+              await page.setExtraHTTPHeaders(mobileHeaders);
+              log('[MOBILE PROFILE]', { ...mobilePageOpts, userAgent: androidUa });
+              page.on('request', req => {
+                const u = new URL(req.url());
+                if (u.pathname === '/youtubei/v1/player') log('[PLAYER REQUEST]', { hostname: u.hostname, method: req.method(), resourceType: req.resourceType() });
+                if (isGv(u.hostname)) gvHosts.add(u.hostname);
               });
-              console.log('[MOBILE REQUEST HEADERS]', JSON.stringify({
-                'Accept-Language': 'en-US,en;q=0.9',
-                'Save-Data': 'on'
-              }));
-
-              console.log('[MOBILE VIEWPORT]', JSON.stringify({
-                viewport: { width: 390, height: 844 },
-                deviceScaleFactor: 2,
-                isMobile: true,
-                hasTouch: true,
-                userAgentMode: 'unchanged default Chromium user agent'
-              }));
-
-              page.on('response', async response => {
-                const responseUrl = response.url();
-                const responseHostname = new URL(responseUrl).hostname;
-                if (responseHostname === 'googlevideo.com' || responseHostname.endsWith('.googlevideo.com')) {
-                  console.log('[GOOGLEVIDEO RESPONSE]', JSON.stringify({
-                    hostname: responseHostname,
-                    status: response.status(),
-                    resourceType: response.request().resourceType(),
-                    pathname: new URL(responseUrl).pathname,
-                    contentType: response.headers()['content-type'] || null
-                  }));
-                }
-                if (responseUrl.includes('/watch?v=') ||
-                    responseUrl.includes('/sorry/')) {
-                  console.log('[PAGE RESPONSE]', JSON.stringify({
-                    status: response.status(),
-                    url: responseUrl.slice(0, 500)
-                  }));
-                }
-
-                if (new URL(responseUrl).pathname === '/youtubei/v1/player') {
-                  const status = response.status();
+              page.on('response', async res => {
+                const resUrl = res.url(), u = new URL(resUrl);
+                if (isGv(u.hostname)) log('[GOOGLEVIDEO RESPONSE]', { hostname: u.hostname, status: res.status(), resourceType: res.request().resourceType(), pathname: u.pathname, contentType: res.headers()['content-type'] || null });
+                if (resUrl.includes('/watch?v=') || resUrl.includes('/sorry/')) log('[PAGE RESPONSE]', { status: res.status(), url: resUrl.slice(0, 500) });
+                if (u.pathname === '/youtubei/v1/player') {
                   try {
-                    const body = await response.json();
-                    console.log('[PLAYER RESULT]', JSON.stringify({
-                      pathname: new URL(responseUrl).pathname,
-                      status,
-                      playabilityStatus: body.playabilityStatus?.status || null,
-                      reason: body.playabilityStatus?.reason || null,
-                      hasStreamingData: Boolean(body.streamingData)
-                    }));
-                  } catch (error) {
-                    console.log('[PLAYER PARSE ERROR]', JSON.stringify({
-                      status,
-                      error: error.message
-                    }));
-                  }
+                    const body = await res.json();
+                    log('[PLAYER RESULT]', { pathname: u.pathname, status: res.status(), playabilityStatus: body.playabilityStatus?.status || null, reason: body.playabilityStatus?.reason || null, hasStreamingData: Boolean(body.streamingData) });
+                  } catch (e) { log('[PLAYER PARSE ERROR]', { status: res.status(), error: e.message }); }
                 }
               });
-
-              page.on('request', request => {
-                const requestUrl = new URL(request.url());
-                if (requestUrl.pathname === '/youtubei/v1/player') {
-                  console.log('[PLAYER REQUEST]', JSON.stringify({
-                    hostname: requestUrl.hostname,
-                    method: request.method(),
-                    resourceType: request.resourceType()
-                  }));
-                }
-
-                const hostname = requestUrl.hostname;
-                if (hostname === 'googlevideo.com' || hostname.endsWith('.googlevideo.com')) {
-                  googleVideoHosts.add(hostname);
-                }
+              page.on('requestfailed', req => {
+                const u = new URL(req.url()), error = req.failure()?.errorText || 'unknown';
+                if (isGv(u.hostname)) { failedGvHosts.add(u.hostname); log('[GOOGLEVIDEO REQUEST FAILED]', { hostname: u.hostname, method: req.method(), resourceType: req.resourceType(), error }); }
+                else if (isYt(u.hostname)) log('[REQUEST FAILED]', { hostname: u.hostname, error });
               });
-
-              page.on('requestfailed', request => {
-                const requestUrl = new URL(request.url());
-                if (requestUrl.hostname === 'googlevideo.com' || requestUrl.hostname.endsWith('.googlevideo.com')) {
-                  failedGoogleVideoHosts.add(requestUrl.hostname);
-                  console.log('[GOOGLEVIDEO REQUEST FAILED]', JSON.stringify({
-                    hostname: requestUrl.hostname,
-                    method: request.method(),
-                    resourceType: request.resourceType(),
-                    error: request.failure()?.errorText || 'unknown'
-                  }));
-                } else if (requestUrl.hostname === 'youtube.com' || requestUrl.hostname.endsWith('.youtube.com')) {
-                  console.log('[REQUEST FAILED]', JSON.stringify({
-                    hostname: requestUrl.hostname,
-                    error: request.failure()?.errorText || 'unknown'
-                  }));
-                }
-              });
-
-              console.log('[TEST]', JSON.stringify({ url }));
+              log('[TEST]', { url });
               await page.goto(url, { waitUntil: 'domcontentloaded' });
-
-              await new Promise(resolve => setTimeout(resolve, 20000));
-
-              const initial = await page.evaluate(() => {
-                const video = document.querySelector('video');
-                return {
-                  title: document.title,
-                  url: location.href,
-                  playerFound: Boolean(document.querySelector('#movie_player')),
-                  videoFound: Boolean(video),
-                  paused: video?.paused ?? null,
-                  currentTime: video?.currentTime ?? null,
-                  duration: Number.isFinite(video?.duration) ? video.duration : null,
-                  readyState: video?.readyState ?? null,
-                  errorCode: video?.error?.code ?? null
-                };
-              });
-              console.log('[INITIAL RESULT]', JSON.stringify(initial));
-
-              await new Promise(resolve => setTimeout(resolve, 30000));
-
-              const later = await page.evaluate(() => {
-                const video = document.querySelector('video');
-                return {
-                  url: location.href,
-                  paused: video?.paused ?? null,
-                  currentTime: video?.currentTime ?? null,
-                  readyState: video?.readyState ?? null,
-                  errorCode: video?.error?.code ?? null
-                };
-              });
-              console.log('[30 SECOND RESULT]', JSON.stringify(later));
-              console.log('[PLAYBACK ADVANCED]', Boolean(
-                typeof initial.currentTime === 'number' &&
-                typeof later.currentTime === 'number' &&
-                later.currentTime > initial.currentTime
-              ));
-            } finally {
-              await browser.close();
-            }
-
-            if (googleVideoHosts.size) {
-              const dnsResults = [];
-              for (const hostname of googleVideoHosts) {
-                let getentResult;
-                try {
-                  getentResult = execFileSync('getent', ['hosts', hostname], {
-                    encoding: 'utf8',
-                    stdio: ['ignore', 'pipe', 'ignore']
-                  }).trim() || 'NO_RESULT';
-                } catch (error) {
-                  getentResult = (error.stdout || '').toString().trim() || 'NO_RESULT';
-                }
-
-                let nodeLookupResult;
-                try {
-                  nodeLookupResult = await dns.lookup(hostname, { all: true });
-                } catch (error) {
-                  nodeLookupResult = { error: error.code || error.message };
-                }
-
-                dnsResults.push({ hostname, getent: getentResult, dnsLookup: nodeLookupResult });
-              }
-
-              console.log('[DNS DIAGNOSTIC]', JSON.stringify({ requestCount: googleVideoHosts.size, hosts: dnsResults }));
-            } else {
-              console.log('[DNS DIAGNOSTIC]', JSON.stringify({ requestCount: 0, result: 'No outgoing googlevideo.com requests were observed' }));
-            }
-
-            for (const hostname of failedGoogleVideoHosts) {
-              let getentResult;
-              try {
-                getentResult = execFileSync('getent', ['hosts', hostname], {
-                  encoding: 'utf8',
-                  stdio: ['ignore', 'pipe', 'ignore']
-                }).trim() || 'NO_RESULT';
-              } catch (error) {
-                getentResult = (error.stdout || '').toString().trim() || 'NO_RESULT';
-              }
-
-              let nodeLookupResult;
-              try {
-                nodeLookupResult = await dns.lookup(hostname, { all: true });
-              } catch (error) {
-                nodeLookupResult = { error: error.code || error.message };
-              }
-
-              console.log('[FAILED REQUEST DNS]', JSON.stringify({
-                hostname,
-                getent: getentResult,
-                dnsLookup: nodeLookupResult
-              }));
-            }
-          })().catch(error => {
-            console.error('[TEST FAILED]', error.stack || error.message);
-            process.exitCode = 1;
-          });
+              await sleep(20000);
+              const readState = full => page.evaluate(withTitle => {
+                const v = document.querySelector('video');
+                const base = { url: location.href, paused: v?.paused ?? null, currentTime: v?.currentTime ?? null, readyState: v?.readyState ?? null, errorCode: v?.error?.code ?? null };
+                return withTitle ? { title: document.title, ...base, playerFound: Boolean(document.querySelector('#movie_player')), videoFound: Boolean(v), duration: Number.isFinite(v?.duration) ? v.duration : null } : base;
+              }, full);
+              const initial = await readState(true);
+              log('[INITIAL RESULT]', initial);
+              await sleep(30000);
+              const later = await readState(false);
+              log('[30 SECOND RESULT]', later);
+              log('[PLAYBACK ADVANCED]', Boolean(typeof initial.currentTime === 'number' && typeof later.currentTime === 'number' && later.currentTime > initial.currentTime));
+            } finally { await browser.close(); }
+            if (gvHosts.size) log('[DNS DIAGNOSTIC]', { requestCount: gvHosts.size, hosts: await Promise.all([...gvHosts].map(checkDns)) });
+            else log('[DNS DIAGNOSTIC]', { requestCount: 0, result: 'No outgoing googlevideo.com requests were observed' });
+            for (const host of failedGvHosts) log('[FAILED REQUEST DNS]', await checkDns(host));
+          })().catch(e => { console.error('[TEST FAILED]', e.stack || e.message); process.exitCode = 1; });
           NODE
