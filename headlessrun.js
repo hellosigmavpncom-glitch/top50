@@ -35,7 +35,7 @@ async function monitor(instance,runnerPublicIp){
    requestEventCount++;
    const url=request.url();let mediaUrl,parseError='';try{mediaUrl=new URL(url)}catch(error){mediaUrl=null;parseError=error.message||String(error)}
    if(requestEventCount<=8)console.log(tag,'[REQUEST EVENT SAMPLE]',JSON.stringify({number:requestEventCount,method:request.method(),resourceType:request.resourceType(),rawUrl:url,host:mediaUrl?.hostname||'UNPARSEABLE',path:mediaUrl?.pathname||'UNPARSEABLE',parseError:parseError||null}));
-   if(!loggedFirstGoogleVideoRequest&&/googlevideo\\.com/i.test(String(url))){loggedFirstGoogleVideoRequest=true;console.log(tag,'[FIRST GOOGLEVIDEO REQUEST]',JSON.stringify({rawUrl:url,parsed:!!mediaUrl,parseError:parseError||null,host:mediaUrl?.hostname||'UNPARSEABLE',path:mediaUrl?.pathname||'UNPARSEABLE'}))}
+   if(!loggedFirstGoogleVideoRequest&&/googlevideo\.com/i.test(String(url))){loggedFirstGoogleVideoRequest=true;console.log(tag,'[FIRST GOOGLEVIDEO REQUEST]',JSON.stringify({rawUrl:url,parsed:!!mediaUrl,parseError:parseError||null,host:mediaUrl?.hostname||'UNPARSEABLE',path:mediaUrl?.pathname||'UNPARSEABLE'}))}
    if(!mediaUrl)return;
    const isGoogleVideo=/googlevideo\.com/i.test(mediaUrl.hostname),isVideoPlayback=/videoplayback/i.test(mediaUrl.pathname),passesFilter=isGoogleVideo||isVideoPlayback;
    if(isGoogleVideo)console.log(tag,'[MEDIA FILTER]',JSON.stringify({host:mediaUrl.hostname,path:mediaUrl.pathname,isGoogleVideo,isVideoPlayback,passesFilter}));
