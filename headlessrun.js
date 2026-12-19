@@ -31,29 +31,62 @@ async function main() {
     page.setDefaultTimeout(45000);
     page.on("pageerror", error => console.error("[PAGE ERROR]", error.message));
 
+    const diagnosticCounts = { googlevideoRequests: 0, googlevideoResponses: 0, googlevideoFailures: 0, googlevideoStatuses: {} };
+    let googlevideoRequestLogs = 0;
+    let googlevideoResponseLogs = 0;
+    let googlevideoFailureLogs = 0;
+
+    const getDiagnosticUrl = rawUrl => {
+      try {
+        const parsed = new URL(rawUrl);
+        const host = parsed.hostname.toLowerCase();
+        const isGoogleVideo = host.endsWith(".googlevideo.com");
+        if (isGoogleVideo) {
+          for (const key of [...parsed.searchParams.keys()]) {
+            if (/^(ip|sig|lsig|spc|n|cpn|pot|lsparams|sparams|expire|ei|mt)$/i.test(key)) {
+              parsed.searchParams.set(key, "[redacted]");
+            }
+          }
+        }
+        return { url: parsed.toString(), host, isGoogleVideo };
+      } catch {
+        return { url: rawUrl, host: "", isGoogleVideo: false };
+      }
+    };
+
     const isYouTubeDiagnosticRequest = url =>
-      /youtube\.com\/(embed\/|iframe_api|youtubei\/v1\/player)/i.test(url) ||
-      /youtube-nocookie\.com\/embed\//i.test(url);
+      /youtube\\.com\\/(embed\\/|iframe_api|youtubei\\/v1\\/player)/i.test(url) ||
+      /youtube-nocookie\\.com\\/embed\\//i.test(url);
 
     page.on("request", request => {
-      const url = request.url();
-      if (!isYouTubeDiagnosticRequest(url)) return;
+      const details = getDiagnosticUrl(request.url());
+      if (!isYouTubeDiagnosticRequest(request.url()) && !details.isGoogleVideo) return;
       const headers = request.headers();
-      console.log("[YT REQUEST]", JSON.stringify({
+      const record = {
         method: request.method(),
         resourceType: request.resourceType(),
-        url,
+        url: details.url,
         referer: headers.referer || null,
         origin: headers.origin || null
-      }));
+      };
+
+      if (details.isGoogleVideo) {
+        diagnosticCounts.googlevideoRequests++;
+        if (googlevideoRequestLogs < 20) {
+          googlevideoRequestLogs++;
+          console.log("[GOOGLEVIDEO REQUEST]", JSON.stringify(record));
+        }
+      } else {
+        console.log("[YT REQUEST]", JSON.stringify(record));
+      }
     });
 
     page.on("response", response => {
-      const url = response.url();
-      if (!isYouTubeDiagnosticRequest(url)) return;
+      const details = getDiagnosticUrl(response.url());
+      if (!isYouTubeDiagnosticRequest(response.url()) && !details.isGoogleVideo) return;
       const headers = response.headers();
       const selectedHeaders = {};
-      for (const name of ["content-type", "content-length", "server", "via", "age", "x-youtube-request-id", "x-guploader-uploadid"]) {
+      for (const name of ["content-type", "content-length", "content-range", "accept-ranges", "server", "via", "age", "x-youtube-request-id", "x-guploader-uploadid"]) {
         if (headers[name] !== undefined) selectedHeaders[name] = headers[name];
       }
       for (const [name, value] of Object.entries(headers)) {
@@ -61,22 +94,38 @@ async function main() {
           selectedHeaders[name] = value;
         }
       }
-      console.log("[YT RESPONSE]", JSON.stringify({
-        status: response.status(),
-        url,
-        headers: selectedHeaders
-      }));
+      const record = { status: response.status(), url: details.url, headers: selectedHeaders };
+      if (details.isGoogleVideo) {
+        diagnosticCounts.googlevideoResponses++;
+        const status = String(response.status());
+        diagnosticCounts.googlevideoStatuses[status] = (diagnosticCounts.googlevideoStatuses[status] || 0) + 1;
+        if (googlevideoResponseLogs < 20) {
+          googlevideoResponseLogs++;
+          console.log("[GOOGLEVIDEO RESPONSE]", JSON.stringify(record));
+        }
+      } else {
+        console.log("[YT RESPONSE]", JSON.stringify(record));
+      }
     });
 
     page.on("requestfailed", request => {
-      const url = request.url();
-      if (!isYouTubeDiagnosticRequest(url)) return;
-      console.log("[YT REQUEST FAILED]", JSON.stringify({
+      const details = getDiagnosticUrl(request.url());
+      if (!isYouTubeDiagnosticRequest(request.url()) && !details.isGoogleVideo) return;
+      const record = {
         method: request.method(),
         resourceType: request.resourceType(),
-        url,
+        url: details.url,
         error: request.failure()?.errorText || null
-      }));
+      };
+      if (details.isGoogleVideo) {
+        diagnosticCounts.googlevideoFailures++;
+        if (googlevideoFailureLogs < 20) {
+          googlevideoFailureLogs++;
+          console.log("[GOOGLEVIDEO REQUEST FAILED]", JSON.stringify(record));
+        }
+      } else {
+        console.log("[YT REQUEST FAILED]", JSON.stringify(record));
+      }
     });
 
     const token = process.env.STREAM_CONTROL_TOKEN;
@@ -169,6 +218,7 @@ async function main() {
       console.log("[EMBED STATUS]", JSON.stringify(state));
       if (state.state === "ended") break;
     }
+    console.log("[GOOGLEVIDEO SUMMARY]", JSON.stringify(diagnosticCounts));
     console.log("[DONE] Embedded-player diagnostic finished.");
   } catch (error) {
     console.error("[FATAL]", error.stack || error.message || String(error));
