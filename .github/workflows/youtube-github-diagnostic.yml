@@ -74,22 +74,37 @@ jobs:
                   }));
                 }
 
-                if (responseUrl.includes('/youtubei/v1/player')) {
+                if (new URL(responseUrl).pathname === '/youtubei/v1/player') {
+                  const status = response.status();
                   try {
                     const body = await response.json();
                     console.log('[PLAYER RESULT]', JSON.stringify({
                       pathname: new URL(responseUrl).pathname,
-                      status: response.status(),
+                      status,
                       playabilityStatus: body.playabilityStatus?.status || null,
                       reason: body.playabilityStatus?.reason || null,
                       hasStreamingData: Boolean(body.streamingData)
                     }));
-                  } catch {}
+                  } catch (error) {
+                    console.log('[PLAYER PARSE ERROR]', JSON.stringify({
+                      status,
+                      error: error.message
+                    }));
+                  }
                 }
               });
 
               page.on('request', request => {
-                const hostname = new URL(request.url()).hostname;
+                const requestUrl = new URL(request.url());
+                if (requestUrl.pathname === '/youtubei/v1/player') {
+                  console.log('[PLAYER REQUEST]', JSON.stringify({
+                    hostname: requestUrl.hostname,
+                    method: request.method(),
+                    resourceType: request.resourceType()
+                  }));
+                }
+
+                const hostname = requestUrl.hostname;
                 if (hostname === 'googlevideo.com' || hostname.endsWith('.googlevideo.com')) {
                   googleVideoHosts.add(hostname);
                 }
