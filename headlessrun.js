@@ -27,7 +27,7 @@ async function monitor(instance,runnerPublicIp){
   const chromiumPublicIp=await getChromiumPublicIp(browser);
   console.log(tag,'[CHROMIUM EGRESS IP]',JSON.stringify({address:chromiumPublicIp||'UNAVAILABLE',nodeEgressIp:runnerPublicIp||'UNAVAILABLE',matchesNode:chromiumPublicIp&&runnerPublicIp?chromiumPublicIp===runnerPublicIp:null}));
   const page=await browser.newPage();
-  let lastTime=-1,stalled=0,lastRetry=0,requestEventCount=0,loggedFirstGoogleVideoRequest=false;
+  let lastTime=-1,stalled=0,lastRetry=0,requestEventCount=0,loggedFirstGoogleVideoRequest=false,loggedFailedRequestCount=0,loggedBadResponseCount=0;
   page.on('pageerror',error=>console.error(tag,'[PAGE]',error.message));
   page.on('console',message=>{if(message.type()==='error')console.error(tag,'[CONSOLE]',message.text())});
   const checkedDnsHosts=new Set(),loggedMediaRequests=new Set();
@@ -48,6 +48,7 @@ async function monitor(instance,runnerPublicIp){
   });
   page.on('requestfailed',request=>{
    const url=request.url(),failure=request.failure()?.errorText||'failed';
+   if(loggedFailedRequestCount<40){loggedFailedRequestCount++;console.error(tag,'[REQUEST FAILED]',JSON.stringify({number:loggedFailedRequestCount,resourceType:request.resourceType(),method:request.method(),target:requestTarget(url),failure}))}
    let hostname='';
    try{hostname=new URL(url).hostname}catch{}
    if(!/googlevideo\.com$/i.test(hostname))return;
@@ -65,7 +66,6 @@ async function monitor(instance,runnerPublicIp){
    const request=response.request(),url=response.url(),status=response.status(),type=request.resourceType();
     if(status>=400&&['document','script','xhr','fetch'].includes(type)&&loggedBadResponseCount<40){loggedBadResponseCount++;console.error(tag,'[PAGE RESOURCE HTTP ERROR]',JSON.stringify({number:loggedBadResponseCount,status,resourceType:type,method:request.method(),target:requestTarget(url)}))}
     if(status!==403)return;
-   const request=response.request(),url=response.url();
    const kind=request.resourceType()==='media'||/googlevideo\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
    if(kind!=='VIDEO_MEDIA')return;
    const headers=response.headers(),wanted=['content-type','content-length','server','via','age','x-request-id','request-id','x-goog-request-id','x-guploader-uploadid','x-google-gfe-request-trace','x-cache','cf-ray'];
@@ -79,7 +79,8 @@ async function monitor(instance,runnerPublicIp){
    });
   });
   console.log(tag,'[OPEN]',VIDEO_URL);
-  await page.goto(VIDEO_URL,{waitUntil:'domcontentloaded',timeout:60000});
+  const navigationResponse=await page.goto(VIDEO_URL,{waitUntil:'domcontentloaded',timeout:60000});
+  console.log(tag,'[NAVIGATION RESPONSE]',JSON.stringify({status:navigationResponse?.status()??null,url:navigationResponse?.url()||VIDEO_URL}));
   await page.waitForSelector('video',{timeout:60000});
   const start=Date.now();
   console.log(tag,'[READY] Video element found; checking media state.');
