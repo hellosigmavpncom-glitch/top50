@@ -118,7 +118,7 @@ async function monitor(instance,runnerPublicIp){
        }catch{return null}
       }).filter(Boolean);
       const errorScreen=playability.errorScreen||{};
-      const errorRenderer=errorScreen.playerErrorMessageRenderer||errorScreen.ypc trailerRenderer||errorScreen;
+      const errorRenderer=errorScreen.playerErrorMessageRenderer||errorScreen;
       const heading=textOf(errorRenderer.reason)||textOf(errorRenderer.title)||String(playability.reason||'');
       const subheading=textOf(errorRenderer.subreason)||textOf(errorRenderer.message)||'';
       const buttonLabel=textOf(errorRenderer.proceedButton?.buttonRenderer?.text)||textOf(errorRenderer.proceedButton?.text)||'';
