@@ -58,6 +58,14 @@ jobs:
                 hasTouch: true
               });
               page.setDefaultNavigationTimeout(60000);
+              await page.setExtraHTTPHeaders({
+                'Accept-Language': 'en-US,en;q=0.9',
+                'Save-Data': 'on'
+              });
+              console.log('[MOBILE REQUEST HEADERS]', JSON.stringify({
+                'Accept-Language': 'en-US,en;q=0.9',
+                'Save-Data': 'on'
+              }));
 
               console.log('[MOBILE VIEWPORT]', JSON.stringify({
                 viewport: { width: 390, height: 844 },
