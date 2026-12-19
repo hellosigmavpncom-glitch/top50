@@ -27,7 +27,16 @@ async function monitor(instance,runnerPublicIp){
   let lastTime=-1,stalled=0,lastRetry=0;
   page.on('pageerror',error=>console.error(tag,'[PAGE]',error.message));
   page.on('console',message=>{if(message.type()==='error')console.error(tag,'[CONSOLE]',message.text())});
-  const checkedDnsHosts=new Set();
+  const checkedDnsHosts=new Set(),loggedMediaRequests=new Set();
+  page.on('request',request=>{
+   const url=request.url();let mediaUrl;try{mediaUrl=new URL(url)}catch{return}
+   if(!/googlevideo\.com$/i.test(mediaUrl.hostname))return;
+   const signedUrlIp=mediaUrl.searchParams.get('ip')||'';
+   const key=[mediaUrl.hostname,mediaUrl.pathname,signedUrlIp,request.resourceType(),request.method()].join('|');
+   if(loggedMediaRequests.has(key))return;
+   loggedMediaRequests.add(key);
+   console.log(tag,'[MEDIA REQUEST]',JSON.stringify({host:mediaUrl.hostname,path:mediaUrl.pathname,resourceType:request.resourceType(),method:request.method(),mediaUrlIp:signedUrlIp||'MISSING',runnerEgressIp:runnerPublicIp||'UNAVAILABLE',ipMatches:runnerPublicIp&&signedUrlIp?runnerPublicIp===signedUrlIp:null}));
+  });
   page.on('requestfailed',request=>{
    const url=request.url(),failure=request.failure()?.errorText||'failed';
    let hostname='';
