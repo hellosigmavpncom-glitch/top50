@@ -5,14 +5,12 @@ const puppeteer = require("puppeteer");
 const VIDEO_ID = process.env.YOUTUBE_VIDEO_ID || "eqRWmO4OjWo";
 const RUN_MINUTES = Math.max(1, Math.min(55, Number(process.env.HEADLESSRUN_MINUTES) || 10));
 const BASE_URL = process.env.RENDER_EXTERNAL_URL || "https://zhong-vs-fede.onrender.com";
-const RUN_MODE = process.env.HEADLESSRUN_MODE === "direct-iframe" ? "direct-iframe" : "iframe-api";
-const EMBED_PAGE_URL = BASE_URL.replace(/\/+$/, "") + (RUN_MODE === "direct-iframe" ? "/headlessrun-direct-test" : "/headlessrun-test");
+const EMBED_PAGE_URL = BASE_URL.replace(/\/+$/, "") + "/headlessrun-direct-test";
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function main() {
   let browser;
   console.log("[START] Launching one Chromium browser with the official YouTube embedded player.");
-  console.log("[TEST MODE]", RUN_MODE);
   console.log("[CONFIG]", JSON.stringify({ videoId: VIDEO_ID, runMinutes: RUN_MINUTES, embedPage: EMBED_PAGE_URL, embedOrigin: new URL(EMBED_PAGE_URL).origin }));
 
   try {
@@ -318,74 +316,41 @@ async function main() {
     console.log("[HOST PAGE]", JSON.stringify({ status: response?.status() ?? null, url: page.url() }));
     if (!response?.ok()) throw new Error("Could not open the authenticated YouTube embed test page.");
 
-    let initial;
-    if (RUN_MODE === "direct-iframe") {
-      await page.waitForFunction(() => window.__directIframeLoaded === true || window.__directIframeError !== null, { timeout: 60000 }).catch(() => {});
-      initial = await page.evaluate(() => {
-        const iframe = document.querySelector("#direct-player");
-        return {
-          ready: window.__directIframeLoaded === true,
-          error: window.__directIframeError,
-          mode: "direct-iframe",
-          pageOrigin: window.location.origin,
-          pageUrl: window.location.href,
-          userAgent: navigator.userAgent,
-          iframeUrl: iframe?.src || null,
-          iframeTitle: iframe?.title || null
-        };
-      });
-      console.log("[DIRECT IFRAME INITIAL]", JSON.stringify(initial));
-      if (!initial.ready) throw new Error("The direct YouTube iframe did not finish loading.");
-    } else {
-      await page.waitForFunction(() => window.__ytReady === true || window.__ytError !== null, { timeout: 60000 }).catch(() => {});
-      initial = await page.evaluate(() => {
-        const iframe = document.querySelector("#player iframe");
-        return {
-          ready: window.__ytReady,
-          error: window.__ytError,
-          playerExists: !!window.__ytPlayer,
-          pageOrigin: window.location.origin,
-          pageUrl: window.location.href,
-          userAgent: navigator.userAgent,
-          iframeUrl: iframe?.src || null,
-          iframeTitle: iframe?.title || null
-        };
-      });
-      console.log("[EMBED INITIAL]", JSON.stringify(initial));
-      if (!initial.ready) throw new Error("The official embedded player did not become ready.");
+    await page.waitForFunction(
+      () => window.__directIframeLoaded === true || window.__directIframeError !== null,
+      { timeout: 60000 }
+    ).catch(() => {});
+    const initial = await page.evaluate(() => {
+      const iframe = document.querySelector("#direct-player");
+      return {
+        iframeDocumentLoaded: window.__directIframeLoaded === true,
+        error: window.__directIframeError,
+        pageOrigin: window.location.origin,
+        pageUrl: window.location.href,
+        userAgent: navigator.userAgent,
+        iframeUrl: iframe?.src || null,
+        iframeTitle: iframe?.title || null
+      };
+    });
+    console.log("[DIRECT IFRAME INITIAL]", JSON.stringify(initial));
+    if (!initial.iframeDocumentLoaded) {
+      throw new Error("The direct YouTube iframe document did not finish loading.");
     }
 
     const deadline = Date.now() + RUN_MINUTES * 60000;
     while (Date.now() < deadline && !page.isClosed()) {
       await sleep(10000);
-      const state = RUN_MODE === "direct-iframe"
-        ? await page.evaluate(() => ({
-            available: true,
-            mode: "direct-iframe",
-            iframeLoaded: window.__directIframeLoaded === true,
-            iframeError: window.__directIframeError
-          }))
-        : await page.evaluate(() => {
-            const player = window.__ytPlayer;
-            if (!player || typeof player.getPlayerState !== "function") return { available: false };
-            const code = player.getPlayerState();
-            const names = { "-1": "unstarted", 0: "ended", 1: "playing", 2: "paused", 3: "buffering", 5: "cued" };
-            return {
-              available: true,
-              state: names[code] || "unknown",
-              stateCode: code,
-              currentTime: Number(player.getCurrentTime()) || 0,
-              duration: Number(player.getDuration()) || 0,
-              videoId: player.getVideoData()?.video_id || null
-            };
-          });
+      const state = await page.evaluate(() => ({
+        iframeDocumentLoaded: window.__directIframeLoaded === true,
+        iframeError: window.__directIframeError
+      }));
       const status = {
         ...state,
         googlevideoRequests: diagnosticCounts.googlevideoRequests,
         googlevideoResponses: diagnosticCounts.googlevideoResponses,
         googlevideoFailures: diagnosticCounts.googlevideoFailures
       };
-      console.log(RUN_MODE === "direct-iframe" ? "[DIRECT IFRAME STATUS]" : "[EMBED STATUS]", JSON.stringify(status));
+      console.log("[DIRECT IFRAME STATUS]", JSON.stringify(status));
       if (state.state === "ended") break;
     }
     console.log("[GOOGLEVIDEO SUMMARY]", JSON.stringify(diagnosticCounts));
