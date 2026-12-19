@@ -55,6 +55,15 @@ jobs:
 
               page.on('response', async response => {
                 const responseUrl = response.url();
+                const responseHostname = new URL(responseUrl).hostname;
+                if (responseHostname === 'googlevideo.com' || responseHostname.endsWith('.googlevideo.com')) {
+                  console.log('[GOOGLEVIDEO RESPONSE]', JSON.stringify({
+                    hostname: responseHostname,
+                    status: response.status(),
+                    method: response.request().method(),
+                    resourceType: response.request().resourceType()
+                  }));
+                }
                 if (responseUrl.includes('/watch?v=') ||
                     responseUrl.includes('/sorry/')) {
                   console.log('[PAGE RESPONSE]', JSON.stringify({
@@ -84,7 +93,14 @@ jobs:
 
               page.on('requestfailed', request => {
                 const requestUrl = new URL(request.url());
-                if (/youtube\.com|googlevideo\.com/.test(requestUrl.hostname)) {
+                if (requestUrl.hostname === 'googlevideo.com' || requestUrl.hostname.endsWith('.googlevideo.com')) {
+                  console.log('[GOOGLEVIDEO REQUEST FAILED]', JSON.stringify({
+                    hostname: requestUrl.hostname,
+                    method: request.method(),
+                    resourceType: request.resourceType(),
+                    error: request.failure()?.errorText || 'unknown'
+                  }));
+                } else if (requestUrl.hostname === 'youtube.com' || requestUrl.hostname.endsWith('.youtube.com')) {
                   console.log('[REQUEST FAILED]', JSON.stringify({
                     hostname: requestUrl.hostname,
                     error: request.failure()?.errorText || 'unknown'
