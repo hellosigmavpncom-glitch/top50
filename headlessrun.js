@@ -4,6 +4,7 @@ const URL=process.env.YOUTUBE_URL||`https://www.youtube.com/live/${VIDEO_ID}`;
 const RUN_MINUTES=Math.max(1,Math.min(55,Number(process.env.RUN_MINUTES)||10));
 const INSTANCE_COUNT=3;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const getRunnerPublicIp=async()=>{try{const response=await fetch('https://api.ipify.org?format=json',{signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error(`IP lookup HTTP ${response.status}`);const data=await response.json();return data.ip||''}catch(error){console.error('[EGRESS IP ERROR]',error.message);return ''}};
 const requestTarget=value=>{try{const u=new URL(value);return `${u.protocol}//${u.host}${u.pathname}`}catch{return String(value||'').slice(0,180)||'UNPARSEABLE_URL'}};
 async function requestPlayback(page){
  return page.evaluate(()=>{
@@ -17,7 +18,7 @@ async function requestPlayback(page){
   }catch(error){return {requested:false,error:error.message}}
  });
 }
-async function monitor(instance){
+async function monitor(instance,runnerPublicIp){
  const tag=`[BROWSER ${instance}]`;
  let browser;
  try{
@@ -48,7 +49,7 @@ async function monitor(instance){
    const kind=request.resourceType()==='media'||/googlevideo\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
    if(kind!=='VIDEO_MEDIA')return;
    const headers=response.headers(),wanted=['content-type','content-length','server','via','age','x-request-id','request-id','x-goog-request-id','x-guploader-uploadid','x-google-gfe-request-trace','x-cache','cf-ray'];
-   const detail={status:response.status(),target:requestTarget(url),responseHeaders:Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\s+/g,' ').slice(0,300)]))};
+   let mediaUrl;try{mediaUrl=new URL(url)}catch{}const signedUrlIp=mediaUrl?.searchParams.get('ip')||'';const detail={status:response.status(),target:requestTarget(url),ipComparison:{runnerEgressIp:runnerPublicIp||'UNAVAILABLE',mediaUrlIp:signedUrlIp||'MISSING',matches:runnerPublicIp&&signedUrlIp?runnerPublicIp===signedUrlIp:null},responseHeaders:Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\s+/g,' ').slice(0,300)]))};
    response.text().then(body=>{
     detail.bodyExcerpt=String(body||'').replace(/https?:\/\/[^\s"'<>]+/gi,'[URL]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[IP]').replace(/(?:token|signature|sig|key|authorization)(\s*[:=]\s*)[^\s&,;]+/gi,'$1[REDACTED]').replace(/\s+/g,' ').trim().slice(0,500);
     console.error(tag,'[MEDIA 403]',JSON.stringify(detail));
@@ -107,7 +108,9 @@ async function monitor(instance){
 }
 async function main(){
  console.log(`[START] Launching ${INSTANCE_COUNT} independent browser instances for ${RUN_MINUTES} minute(s).`);
- const results=await Promise.allSettled(Array.from({length:INSTANCE_COUNT},(_,index)=>monitor(index+1)));
+ const runnerPublicIp=await getRunnerPublicIp();
+ console.log('[EGRESS IP]',JSON.stringify({address:runnerPublicIp||'UNAVAILABLE'}));
+ const results=await Promise.allSettled(Array.from({length:INSTANCE_COUNT},(_,index)=>monitor(index+1,runnerPublicIp)));
  const failures=results.filter(result=>result.status==='rejected');
  console.log(`[SUMMARY] completed=${results.length-failures.length} failed=${failures.length}`);
  if(failures.length)process.exitCode=1;
