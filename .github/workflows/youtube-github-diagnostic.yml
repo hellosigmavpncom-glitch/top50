@@ -78,6 +78,8 @@ jobs:
                   try {
                     const body = await response.json();
                     console.log('[PLAYER RESULT]', JSON.stringify({
+                      pathname: new URL(responseUrl).pathname,
+                      status: response.status(),
                       playabilityStatus: body.playabilityStatus?.status || null,
                       reason: body.playabilityStatus?.reason || null,
                       hasStreamingData: Boolean(body.streamingData)
