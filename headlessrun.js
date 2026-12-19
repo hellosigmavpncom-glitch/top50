@@ -31,7 +31,7 @@ async function monitor(instance){
    const url=request.url(),failure=request.failure()?.errorText||'failed';
    let hostname='';
    try{hostname=new URL(url).hostname}catch{}
-   if(!/googlevideo\\.com$/i.test(hostname))return;
+   if(!/googlevideo\.com$/i.test(hostname))return;
    console.error(tag,'[MEDIA REQFAIL]',requestTarget(url),failure);
    if(failure.includes('ERR_NAME_NOT_RESOLVED')&&!checkedDnsHosts.has(hostname)){
     checkedDnsHosts.add(hostname);
@@ -45,12 +45,12 @@ async function monitor(instance){
   page.on('response',response=>{
    if(response.status()!==403)return;
    const request=response.request(),url=response.url();
-   const kind=request.resourceType()==='media'||/googlevideo\\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
+   const kind=request.resourceType()==='media'||/googlevideo\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
    if(kind!=='VIDEO_MEDIA')return;
    const headers=response.headers(),wanted=['content-type','content-length','server','via','age','x-request-id','request-id','x-goog-request-id','x-guploader-uploadid','x-google-gfe-request-trace','x-cache','cf-ray'];
-   const detail={status:response.status(),target:requestTarget(url),responseHeaders:Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\\s+/g,' ').slice(0,300)]))};
+   const detail={status:response.status(),target:requestTarget(url),responseHeaders:Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\s+/g,' ').slice(0,300)]))};
    response.text().then(body=>{
-    detail.bodyExcerpt=String(body||'').replace(/https?:\\/\\/[^\\s"'<>]+/gi,'[URL]').replace(/\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b/g,'[IP]').replace(/(?:token|signature|sig|key|authorization)(\\s*[:=]\\s*)[^\\s&,;]+/gi,'$1[REDACTED]').replace(/\\s+/g,' ').trim().slice(0,500);
+    detail.bodyExcerpt=String(body||'').replace(/https?:\/\/[^\s"'<>]+/gi,'[URL]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[IP]').replace(/(?:token|signature|sig|key|authorization)(\s*[:=]\s*)[^\s&,;]+/gi,'$1[REDACTED]').replace(/\s+/g,' ').trim().slice(0,500);
     console.error(tag,'[MEDIA 403]',JSON.stringify(detail));
    }).catch(error=>{
     detail.bodyExcerpt='[unavailable: '+String(error.message||error).slice(0,120)+']';
