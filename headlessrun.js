@@ -5,12 +5,13 @@ const puppeteer = require("puppeteer");
 const VIDEO_ID = process.env.YOUTUBE_VIDEO_ID || "eqRWmO4OjWo";
 const RUN_MINUTES = Math.max(1, Math.min(55, Number(process.env.HEADLESSRUN_MINUTES) || 10));
 const BASE_URL = process.env.RENDER_EXTERNAL_URL || "https://zhong-vs-fede.onrender.com";
+const EMBED_PAGE_URL = BASE_URL.replace(/\/+$/, "") + "/headlessrun-test";
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function main() {
   let browser;
   console.log("[START] Launching one Chromium browser with the official YouTube embedded player.");
-  console.log("[CONFIG]", JSON.stringify({ videoId: VIDEO_ID, runMinutes: RUN_MINUTES, embedOrigin: BASE_URL }));
+  console.log("[CONFIG]", JSON.stringify({ videoId: VIDEO_ID, runMinutes: RUN_MINUTES, embedPage: EMBED_PAGE_URL, embedOrigin: new URL(EMBED_PAGE_URL).origin }));
 
   try {
     browser = await puppeteer.launch({
@@ -194,6 +195,20 @@ async function main() {
       const details = getDiagnosticUrl(request.url());
       if (!isYouTubeDiagnosticRequest(request.url()) && !details.isGoogleVideo) return;
       const headers = request.headers();
+      const parsedRequestUrl = new URL(request.url());
+      if (parsedRequestUrl.hostname.toLowerCase() === "www.youtube.com" && parsedRequestUrl.pathname.startsWith("/embed/")) {
+        let refererOrigin = null;
+        try {
+          refererOrigin = headers.referer ? new URL(headers.referer).origin : null;
+        } catch {}
+        const expectedOrigin = new URL(EMBED_PAGE_URL).origin;
+        console.log("[YT IFRAME REFERER]", JSON.stringify({
+          present: !!headers.referer,
+          origin: refererOrigin,
+          expectedOrigin,
+          matchesExpectedOrigin: refererOrigin === expectedOrigin
+        }));
+      }
       const record = {
         method: request.method(),
         resourceType: request.resourceType(),
@@ -293,54 +308,13 @@ async function main() {
     if (!token) throw new Error("STREAM_CONTROL_TOKEN is missing; cannot open the protected Render page as the embed host.");
     await page.authenticate({ username: "headlessrun", password: token });
 
-    const response = await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
-    console.log("[HOST PAGE]", JSON.stringify({ status: response?.status() ?? null, url: page.url() }));
-    if (!response?.ok()) throw new Error("Could not open the authenticated Render host page.");
-
     await page.exposeFunction("__headlessLog", data => {
       console.log("[YOUTUBE EMBED]", JSON.stringify(data));
     });
 
-    await page.evaluate(videoId => {
-      document.title = "YouTube Embed Playback Diagnostic";
-      document.body.innerHTML = '<main style="font:16px Arial,sans-serif;background:#101522;color:white;min-height:100vh;padding:24px"><h2>YouTube embedded-player diagnostic</h2><p>Use the player controls to start playback. This diagnostic does not automatically generate views or watch time.</p><div id="player" style="width:min(100%,960px);aspect-ratio:16/9;background:#000"></div><p id="status">Loading YouTube player…</p></main>';
-      window.__ytReady = false;
-      window.__ytError = null;
-      window.__ytPlayer = null;
-      window.onYouTubeIframeAPIReady = () => {
-        window.__ytPlayer = new YT.Player("player", {
-          width: "960",
-          height: "540",
-          videoId,
-          playerVars: { autoplay: 1, mute: 1, controls: 1, playsinline: 1, rel: 0, enablejsapi: 1 },
-          events: {
-            onReady(event) {
-              window.__ytReady = true;
-              document.getElementById("status").textContent = "Embedded player ready. Press Play in the player to test playback.";
-              window.__headlessLog({ event: "ready", videoId: event.target.getVideoData()?.video_id || videoId, title: event.target.getVideoData()?.title || null });
-            },
-            onStateChange(event) {
-              const names = { "-1": "unstarted", 0: "ended", 1: "playing", 2: "paused", 3: "buffering", 5: "cued" };
-              const state = names[event.data] || "unknown";
-              document.getElementById("status").textContent = "Player state: " + state;
-              window.__headlessLog({ event: "state", state, code: event.data });
-            },
-            onError(event) {
-              window.__ytError = event.data;
-              document.getElementById("status").textContent = "YouTube player error: " + event.data;
-              window.__headlessLog({ event: "error", code: event.data });
-            }
-          }
-        });
-      };
-      const script = document.createElement("script");
-      script.src = "https://www.youtube.com/iframe_api";
-      script.onerror = () => {
-        window.__ytError = "iframe_api_load_failed";
-        window.__headlessLog({ event: "api_load_error" });
-      };
-      document.head.appendChild(script);
-    }, VIDEO_ID);
+    const response = await page.goto(EMBED_PAGE_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
+    console.log("[HOST PAGE]", JSON.stringify({ status: response?.status() ?? null, url: page.url() }));
+    if (!response?.ok()) throw new Error("Could not open the authenticated YouTube embed test page.");
 
     await page.waitForFunction(() => window.__ytReady === true || window.__ytError !== null, { timeout: 60000 }).catch(() => {});
     const initial = await page.evaluate(() => {
