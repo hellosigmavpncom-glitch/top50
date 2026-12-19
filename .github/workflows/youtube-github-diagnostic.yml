@@ -100,6 +100,8 @@ jobs:
               captureInitYoutubeRequests = false;
               log('[YOUTUBE INIT SUMMARY]', { requestCount: initYoutubeRequestCount, result: initYoutubeRequestCount ? 'YouTube initialization requests observed' : 'No YouTube initialization requests observed' });
               const playerInitState = await page.evaluate(() => {
+                const response = window.ytInitialPlayerResponse;
+                const video = document.querySelector('video');
                 const player = document.querySelector('#movie_player');
                 const readPlayerValue = name => {
                   try {
@@ -120,7 +122,13 @@ jobs:
                     .filter(Boolean)
                 ).slice(0, 5);
                 return {
-                  ytInitialPlayerResponseExists: Boolean(window.ytInitialPlayerResponse),
+                  ytInitialPlayerResponseExists: Boolean(response),
+                  playabilityStatus: response?.playabilityStatus?.status || null,
+                  playabilityReason: response?.playabilityStatus?.reason || null,
+                  hasStreamingData: Boolean(response?.streamingData),
+                  videoSourceAssigned: Boolean(video?.currentSrc || video?.src),
+                  videoCurrentSrcPresent: Boolean(video?.currentSrc),
+                  videoReadyState: video?.readyState ?? null,
                   ytplayerConfigExists: Boolean(window.ytplayer?.config),
                   playerElementFound: Boolean(player),
                   playerState: readPlayerValue('getPlayerState'),
