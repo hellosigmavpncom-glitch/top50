@@ -32,6 +32,10 @@ async function monitor(instance){
    const request=response.request(),url=response.url();
    const kind=request.resourceType()==='media'||/googlevideo\.com/i.test(url)||/videoplayback/i.test(url)?'VIDEO_MEDIA':'OTHER_RESOURCE';
    const detail={status:response.status(),statusText:response.statusText(),kind,target:requestTarget(url)};
+   if(response.status()===403&&kind==='VIDEO_MEDIA'){
+    const headers=response.headers(),wanted=['content-type','content-length','server','via','age','x-request-id','request-id','x-goog-request-id','x-guploader-uploadid','x-google-gfe-request-trace','x-cache','cf-ray'];
+    detail.responseHeaders=Object.fromEntries(wanted.filter(name=>headers[name]).map(name=>[name,String(headers[name]).replace(/\s+/g,' ').slice(0,300)]));
+   }
    response.text().then(body=>{
     detail.bodyExcerpt=String(body||'').replace(/https?:\/\/[^\s"'<>]+/gi,'[URL]').replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'[IP]').replace(/(?:token|signature|sig|key|authorization)(\s*[:=]\s*)[^\s&,;]+/gi,'$1[REDACTED]').replace(/\s+/g,' ').trim().slice(0,500);
     console.error(tag,'[HTTP DETAIL]',JSON.stringify(detail));
