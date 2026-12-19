@@ -34,7 +34,7 @@ async function monitor(instance){
   const start=Date.now();
   console.log(tag,'[READY] Video element found; checking media state.');
   const diagnostic=await page.evaluate(()=>{
-   const clean=value=>String(value||'').replace(/\\s+/g,' ').trim().slice(0,1000);
+   const clean=value=>String(value||'').replace(/\s+/g,' ').trim().slice(0,1000);
    const selectors=['#error-screen','.ytp-error','.ytp-error-content-wrap','ytd-player-error-message-renderer','yt-playability-error-supported-renderers','#message'];
    const playerMessages=selectors.map(selector=>({selector,text:clean(document.querySelector(selector)?.innerText)})).filter(item=>item.text);
    const v=document.querySelector('video');
