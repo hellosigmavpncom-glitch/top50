@@ -27,14 +27,19 @@ async function monitor(instance,runnerPublicIp){
   const chromiumPublicIp=await getChromiumPublicIp(browser);
   console.log(tag,'[CHROMIUM EGRESS IP]',JSON.stringify({address:chromiumPublicIp||'UNAVAILABLE',nodeEgressIp:runnerPublicIp||'UNAVAILABLE',matchesNode:chromiumPublicIp&&runnerPublicIp?chromiumPublicIp===runnerPublicIp:null}));
   const page=await browser.newPage();
-  let lastTime=-1,stalled=0,lastRetry=0;
+  let lastTime=-1,stalled=0,lastRetry=0,requestEventCount=0;
   page.on('pageerror',error=>console.error(tag,'[PAGE]',error.message));
   page.on('console',message=>{if(message.type()==='error')console.error(tag,'[CONSOLE]',message.text())});
   const checkedDnsHosts=new Set(),loggedMediaRequests=new Set();
   page.on('request',request=>{
-   const url=request.url();let mediaUrl;try{mediaUrl=new URL(url)}catch{return}
-   if(!/googlevideo\.com/i.test(url)&&!/videoplayback/i.test(mediaUrl.pathname))return;
-   const signedUrlIp=mediaUrl.searchParams.get('ip')||request.url().match(/[?&]ip=([^&]+)/i)?.[1]||'';
+   requestEventCount++;
+   const url=request.url();let mediaUrl;try{mediaUrl=new URL(url)}catch{mediaUrl=null}
+   if(requestEventCount<=8)console.log(tag,'[REQUEST EVENT SAMPLE]',JSON.stringify({number:requestEventCount,method:request.method(),resourceType:request.resourceType(),host:mediaUrl?.hostname||'UNPARSEABLE',path:mediaUrl?.pathname||'UNPARSEABLE'}));
+   if(!mediaUrl)return;
+   const isGoogleVideo=/googlevideo\.com/i.test(mediaUrl.hostname),isVideoPlayback=/videoplayback/i.test(mediaUrl.pathname),passesFilter=isGoogleVideo||isVideoPlayback;
+   if(isGoogleVideo)console.log(tag,'[MEDIA FILTER]',JSON.stringify({host:mediaUrl.hostname,path:mediaUrl.pathname,isGoogleVideo,isVideoPlayback,passesFilter}));
+   if(!passesFilter)return;
+   const signedUrlIp=mediaUrl.searchParams.get('ip')||url.match(/[?&]ip=([^&]+)/i)?.[1]||'';
    const key=[mediaUrl.hostname,mediaUrl.pathname,signedUrlIp,request.resourceType(),request.method()].join('|');
    if(loggedMediaRequests.has(key))return;
    loggedMediaRequests.add(key);
