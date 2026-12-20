@@ -34,8 +34,11 @@ setsid node server.js >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
 cleanup(){
   local original_status=$? cleanup_failed=0
-  trap - EXIT
+  trap - EXIT INT TERM
   set +e
+  if (( original_status != 0 )) && grep -Eiq 'Broken pipe|IO error|Connection reset|Connection timed out|Error submitting a packet|Error muxing a packet' "$LOG_FILE" 2>/dev/null; then
+    echo "::error::RTMPS transport failure detected in the publisher log; cleanup will finish before the recovery watchdog starts a replacement."
+  fi
   if process_group_alive "$SERVER_PID"; then
     echo "[PRODUCTION $HANDOFF_RUNNER] Requesting graceful stream stop."
     curl --fail --silent --show-error --max-time 60 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop" >/dev/null 2>&1
@@ -70,6 +73,7 @@ cleanup(){
   exit "$original_status"
 }
 trap cleanup EXIT
+install_shutdown_signal_traps
 ready=0
 for _ in $(seq 1 60); do
   process_group_alive "$SERVER_PID" || { echo "::error::Dashboard server exited."; tail -n 80 "$LOG_FILE"; exit 1; }
