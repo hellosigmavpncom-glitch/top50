@@ -3,6 +3,13 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "1-59/5 * * * *"
+  workflow_run:
+    workflows:
+      - YouTube Production Stream Rotation
+    types:
+      - completed
+    branches:
+      - main
 permissions:
   contents: read
   actions: write
@@ -155,7 +162,7 @@ jobs:
           echo "::error::Unable to queue or verify the next production rotation after 4 attempts."
           exit 1
   production-recovery:
-    if: ${{ github.event_name == 'schedule' }}
+    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out')) }}
     concurrency:
       group: youtube-production-watchdog
       cancel-in-progress: false
