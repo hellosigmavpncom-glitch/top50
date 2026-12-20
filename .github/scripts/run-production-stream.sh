@@ -36,7 +36,7 @@ cleanup(){
   local original_status=$? cleanup_failed=0 shutdown_signal="$SHUTDOWN_SIGNAL"
   trap - EXIT INT TERM
   set +e
-  if (( original_status != 0 )) && grep -Eiq 'Broken pipe|IO error|Connection reset|Connection timed out|Error submitting a packet|Error muxing a packet' "$LOG_FILE" 2>/dev/null; then
+  if (( original_status != 0 )) && [[ -z "$shutdown_signal" ]] && grep -Eiq 'Broken pipe|IO error|Connection reset|Connection timed out|Error submitting a packet|Error muxing a packet' "$LOG_FILE" 2>/dev/null; then
     echo "::error::RTMPS transport failure detected in the publisher log; cleanup will finish before the recovery watchdog starts a replacement."
   fi
   if [[ -n "$SERVER_PID" ]] && process_group_alive "$SERVER_PID"; then
