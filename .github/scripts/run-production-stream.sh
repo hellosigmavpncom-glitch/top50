@@ -29,39 +29,48 @@ write_heartbeat(){
 }
 echo "[PRODUCTION $HANDOFF_RUNNER] Publishing startup heartbeat before launching the dashboard."
 write_heartbeat 0 true starting
-echo "[PRODUCTION $HANDOFF_RUNNER] Starting dashboard in an owned process group."
-setsid node server.js >"$LOG_FILE" 2>&1 &
-SERVER_PID=$!
+SERVER_PID=""
+SHUTDOWN_SIGNAL=""
+previous_frames=0
 cleanup(){
-  local original_status=$? cleanup_failed=0
+  local original_status=$? cleanup_failed=0 shutdown_signal="$SHUTDOWN_SIGNAL"
   trap - EXIT INT TERM
   set +e
   if (( original_status != 0 )) && grep -Eiq 'Broken pipe|IO error|Connection reset|Connection timed out|Error submitting a packet|Error muxing a packet' "$LOG_FILE" 2>/dev/null; then
     echo "::error::RTMPS transport failure detected in the publisher log; cleanup will finish before the recovery watchdog starts a replacement."
   fi
-  if process_group_alive "$SERVER_PID"; then
-    echo "[PRODUCTION $HANDOFF_RUNNER] Requesting graceful stream stop."
-    curl --fail --silent --show-error --max-time 60 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop" >/dev/null 2>&1
-    stop_http_status=$?
-    if (( stop_http_status != 0 )); then echo "[PRODUCTION $HANDOFF_RUNNER] Graceful stop endpoint did not confirm; process-group shutdown will enforce termination."; fi
-    if ! stop_process_group "$SERVER_PID" 20; then cleanup_failed=1; fi
+  if [[ -n "$SERVER_PID" ]] && process_group_alive "$SERVER_PID"; then
+    if [[ -n "$shutdown_signal" ]]; then
+      echo "[PRODUCTION $HANDOFF_RUNNER] Cancellation signal $shutdown_signal received; terminating the publisher process group immediately."
+      if ! stop_process_group "$SERVER_PID" 2 2; then cleanup_failed=1; fi
+    else
+      echo "[PRODUCTION $HANDOFF_RUNNER] Requesting graceful stream stop."
+      curl --fail --silent --show-error --max-time 60 --user "actions:$STREAM_CONTROL_TOKEN" -X POST "$BASE_URL/api/stream/stop" >/dev/null 2>&1
+      stop_http_status=$?
+      if (( stop_http_status != 0 )); then echo "[PRODUCTION $HANDOFF_RUNNER] Graceful stop endpoint did not confirm; process-group shutdown will enforce termination."; fi
+      if ! stop_process_group "$SERVER_PID" 20 10; then cleanup_failed=1; fi
+    fi
   fi
   group_alive=false
-  process_group_alive "$SERVER_PID" && group_alive=true
-  if [[ "$group_alive" == false ]]; then
+  if [[ -n "$SERVER_PID" ]]; then process_group_alive "$SERVER_PID" && group_alive=true; fi
+  if [[ -n "$SERVER_PID" && "$group_alive" == false ]]; then
     wait "$SERVER_PID" 2>/dev/null
     server_wait_status=$?
     if (( server_wait_status > 128 )); then echo "[PRODUCTION $HANDOFF_RUNNER] Dashboard exited after signal (status $server_wait_status)."; fi
   fi
   server_exited=true
-  kill -0 "$SERVER_PID" 2>/dev/null && server_exited=false
+  if [[ -n "$SERVER_PID" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then server_exited=false; fi
   confirmed="$(node .github/scripts/production-resilience.js cleanup "$server_exited" "$group_alive" 2>/dev/null)"
   if [[ "$confirmed" != "true" ]]; then
     echo "::error::Cleanup could not confirm that the dashboard and every child process, including FFmpeg, exited."
     cleanup_failed=1
   fi
   if (( cleanup_failed == 0 )); then
-    if ! write_heartbeat "${previous_frames:-0}" false stopped; then cleanup_failed=1; fi
+    if [[ -n "$shutdown_signal" ]]; then
+      echo "[PRODUCTION $HANDOFF_RUNNER] Publisher process group is gone; preserving the cancellation outcome for the watchdog."
+    elif ! write_heartbeat "${previous_frames:-0}" false stopped; then
+      cleanup_failed=1
+    fi
   fi
   if (( cleanup_failed != 0 )); then
     echo "::error::Publisher cleanup was not fully confirmed; leaving the heartbeat active for watchdog investigation."
@@ -69,11 +78,14 @@ cleanup(){
     tail -n 100 "$LOG_FILE" || true
     exit 1
   fi
-  echo "[PRODUCTION $HANDOFF_RUNNER] Process group is gone; inactive heartbeat confirmed."
+  echo "[PRODUCTION $HANDOFF_RUNNER] Process group is gone; shutdown verification completed."
   exit "$original_status"
 }
 trap cleanup EXIT
 install_shutdown_signal_traps
+echo "[PRODUCTION $HANDOFF_RUNNER] Starting dashboard in an owned process group."
+setsid node server.js >"$LOG_FILE" 2>&1 &
+SERVER_PID=$!
 ready=0
 for _ in $(seq 1 60); do
   process_group_alive "$SERVER_PID" || { echo "::error::Dashboard server exited."; tail -n 80 "$LOG_FILE"; exit 1; }
