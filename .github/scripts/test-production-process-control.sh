@@ -18,4 +18,17 @@ if ps -eo pgid=,comm=,stat= | awk -v pgid="$pgid" '$1==pgid && $2=="ffmpeg" && $
 ! process_group_alive "$pgid" || { echo "A child process survived process-group shutdown."; exit 1; }
 node .github/scripts/production-resilience.js cleanup true false | grep -qx true
 node .github/scripts/production-resilience.js cleanup true true | grep -qx false
+signal_marker="$(mktemp)"
+trap 'rm -f "$signal_marker"' EXIT
+setsid bash -c 'source "$1"; trap '\''printf cleanup > "$2"'\'' EXIT; install_shutdown_signal_traps; sleep 30' _ "$PWD/.github/scripts/production-process-control.sh" "$signal_marker" &
+signal_pid=$!
+sleep 0.2
+kill -TERM -- "-$signal_pid"
+signal_status=0
+set +e
+wait "$signal_pid"
+signal_status=$?
+set -e
+[[ "$signal_status" == 143 ]] || { echo "SIGTERM did not produce the expected shutdown status (got $signal_status)."; exit 1; }
+[[ -s "$signal_marker" ]] || { echo "SIGTERM bypassed the EXIT cleanup handler."; exit 1; }
 echo "Process-control test passed: FFmpeg child terminated and surviving child prevents stopped confirmation."
