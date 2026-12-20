@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 process_group_alive(){ local pgid="$1"; ps -eo pgid=,stat= | awk -v pgid="$pgid" '$1==pgid && $2 !~ /^Z/ { found=1 } END { exit !found }'; }
-install_shutdown_signal_traps(){ trap 'exit 130' INT; trap 'exit 143' TERM; }
+install_shutdown_signal_traps(){ trap 'SHUTDOWN_SIGNAL=INT; exit 130' INT; trap 'SHUTDOWN_SIGNAL=TERM; exit 143' TERM; }
 stop_process_group(){
   local pgid="$1" grace="${2:-20}" kill_grace="${3:-10}"
   if ! process_group_alive "$pgid"; then return 0; fi
