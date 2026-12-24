@@ -53,12 +53,14 @@ const desc1 = renderer.match(/add\("descriptionLine1",\s*(\d+),\s*(\d+),\s*(\d+)
 const desc4 = renderer.match(/add\("descriptionLine4",\s*(\d+),\s*(\d+),\s*(\d+)/);
 assert.ok(handle && desc1 && desc4, "Profile handle and description must exist.");
 assert.equal(+handle[3],22,"Keep the full-size handle.");
-assert.equal(+desc1[3],21,"Keep the full-size description.");
+assert.equal(+desc1[3],22,"Keep the full-size description matching the handle.");
 inside("Profile handle",+handle[1],+handle[2],310,22,profile);
 inside("Profile description",+desc4[1],+desc4[2],310,21,profile);
 assert.ok(+desc1[2] - +handle[2] >= 35,"Description must have a distinct area below the handle.");
-assert.ok(+desc4[2] - +desc1[2] >= 65,"Description lines must keep comfortable spacing.");
-assert.ok(renderer.includes("drawbox=x=28:y=350:w=322:h=2"),"Keep the horizontal handle/description separator.");
+assert.ok(+desc4[2] - +desc1[2] === 78,"Description lines must use consistent 26px spacing.");
+assert.equal(+desc4[3],22,"All Fede description lines must use the same full-size font.");
+assert.ok(!renderer.includes("drawbox=x=15:y=75:w=350:h=390:color=0x9b4bff@0.72:t=1"),"Remove the decorative Fede profile border.");
+assert.ok(!renderer.includes("drawbox=x=28:y=350:w=322:h=2"),"Keep the Fede profile clean without a blue divider.");
 assert.ok(renderer.includes("file:mineAvatar,x:25,y:480,size:100"),"Keep the My Channel avatar large.");
 const mineAvatarBottom = 480 + 100;
 const mineMetricLabel = renderer.match(/add\("channelSubscribersLabel",95,(\d+),/);
