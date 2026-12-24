@@ -11,8 +11,8 @@ const {createFieldPlans,createAbsoluteUpdatePlans,appendFieldGraphsDirect,applyU
 const rendererSource=fs.readFileSync(path.join(__dirname,"../../ffmpeg-native/renderer.js"),"utf8");
 const layoutStart=rendererSource.indexOf("const ODOMETER_LAYOUT=["),layoutEnd=rendererSource.indexOf("const LIVE_ODOMETER_LAYOUT=",layoutStart);
 assert.ok(layoutStart>=0&&layoutEnd>layoutStart,"Could not locate the production odometer layout in renderer.js.");
-const ODOMETER_FIELDS=[...rendererSource.slice(layoutStart,layoutEnd).matchAll(/\{key:"([^"]+)",x:(\d+),y:(\d+),size:(\d+),color:"([^"]+)",width:(\d+),align:"(left|center)"\}/g)].map(match=>({key:match[1],x:Number(match[2]),y:Number(match[3]),size:Number(match[4]),color:match[5],width:Number(match[6]),align:match[7]}));
-const MAIN_ODOMETER_MATCH=rendererSource.match(/const LIVE_ODOMETER_LAYOUT=\[\{key:"lucanSubscribers",x:(\d+),y:(\d+),size:(\d+),color:"([^"]+)",width:(\d+),align:"(left|center)"\}/);
+const ODOMETER_FIELDS=[...rendererSource.slice(layoutStart,layoutEnd).matchAll(/\{key:"([^"]+)",x:(\d+),y:(\d+),size:(\d+),color:"([^"]+)",width:(\d+),align:"(left|center|right)"\}/g)].map(match=>({key:match[1],x:Number(match[2]),y:Number(match[3]),size:Number(match[4]),color:match[5],width:Number(match[6]),align:match[7]}));
+const MAIN_ODOMETER_MATCH=rendererSource.match(/const LIVE_ODOMETER_LAYOUT=\[\{key:"lucanSubscribers",x:(\d+),y:(\d+),size:(\d+),color:"([^"]+)",width:(\d+),align:"(left|center|right)"\}/);
 assert.ok(MAIN_ODOMETER_MATCH,"Could not locate the main subscriber odometer field.");
 const LIVE_ODOMETER_LAYOUT=[{key:"lucanSubscribers",x:Number(MAIN_ODOMETER_MATCH[1]),y:Number(MAIN_ODOMETER_MATCH[2]),size:Number(MAIN_ODOMETER_MATCH[3]),color:MAIN_ODOMETER_MATCH[4],width:Number(MAIN_ODOMETER_MATCH[5]),align:MAIN_ODOMETER_MATCH[6]},...ODOMETER_FIELDS];
 const FPS=10,W=1280,H=720,FRAME_BYTES=W*H*4,FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
