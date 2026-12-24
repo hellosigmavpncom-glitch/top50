@@ -8,7 +8,7 @@ assert.ok(source.includes('mineAvatar,x:25,y:443,size:100')&&source.includes('av
 assert.ok(source.includes('add("sourceTitle",400,447,22'),"Data Sources title must sit inside the expanded panel.");
 assert.ok(source.includes('add(k,x,478,19,"#f5f7ff",180,true,"center")'),"Provider headings must use four 180px columns.");
 assert.ok(source.includes('add(k,405,y,19,"#a9bcff",125,true)'),"Metric labels must use the new source-panel label column.");
-const keys=[["sourceEstSubscribers","sourceApiSubscribers","freeEstSubscribers","freeApiSubscribers"],["sourceEstViews","sourceApiViews","freeEstViews","freeApiViews"],["sourceEstLikes","sourceApiLikes","freeEstLikes","freeApiLikes"],["sourceEstComments","sourceApiComments","freeEstComments","freeApiComments"],["sourceEstVideos","sourceApiVideos","freeEstVideos","freeApiVideos"]];
+const keys=[["sourceEstSubscribers","sourceApiSubscribers","mixEstSubscribers","mixApiSubscribers"],["sourceEstViews","sourceApiViews","mixEstViews","mixApiViews"],["sourceEstLikes","sourceApiLikes","mixEstLikes","mixApiLikes"],["sourceEstComments","sourceApiComments","mixEstComments","mixApiComments"],["sourceEstVideos","sourceApiVideos","mixEstVideos","mixApiVideos"]];
 const xs=[540,720,900,1080],ys=[510,537,564,591,618],start=source.indexOf("const ODOMETER_LAYOUT=["),end=source.indexOf("const LIVE_ODOMETER_LAYOUT=",start),layout=source.slice(start,end);
 assert.ok(start>=0&&end>start,"Could not locate ODOMETER_LAYOUT.");
 for(let r=0;r<5;r++)for(let c=0;c<4;c++){const key=keys[r][c],color=c%2===0?"#25e5c0":"#e9eaff";assert.match(layout,new RegExp('\\{key:"'+key+'",x:'+xs[c]+',y:'+ys[r]+',size:23,color:"'+color+'",width:180,align:"center"\\}'),"Static source layout mismatch for "+key+".");}
