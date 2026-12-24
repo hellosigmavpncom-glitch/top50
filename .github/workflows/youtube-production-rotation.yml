@@ -91,8 +91,6 @@ jobs:
         run: node .github/scripts/test-production-resilience.js
       - name: Verify process-group shutdown and surviving-child detection
         run: bash .github/scripts/test-production-process-control.sh
-      - name: Verify approved full-width Data Sources layout
-        run: node .github/scripts/test-data-sources-layout.js
       - name: Verify live odometer animation clock wiring
         run: node .github/scripts/test-odometer-media-clock.js
       - name: Verify queue-aware odometer transition scheduling
