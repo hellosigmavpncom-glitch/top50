@@ -79,7 +79,20 @@ assert.ok(server.includes("mixerno:l.mixerno"), "Renderer snapshots must expose 
 
 const profileHandle = renderer.match(/add\("profileHandle",\s*(\d+),\s*(\d+),\s*(\d+)/);
 const description = renderer.match(/add\("descriptionLine1",\s*(\d+),\s*(\d+),\s*(\d+)/);
-assert.ok(profileHandle && description && Number(description[2]) - Number(profileHandle[2]) >= 35,
-  "Channel description must have visible breathing room below the handle.");
+const descriptionLast = renderer.match(/add\("descriptionLine4",\s*(\d+),\s*(\d+),\s*(\d+)/);
+const channelTitle = renderer.match(/add\("channelTitle",\s*(\d+),\s*(\d+),\s*(\d+)/);
+assert.ok(profileHandle && description && descriptionLast && channelTitle,
+  "Handle, description block, and My Channel section must all be rendered.");
+assert.equal(Number(profileHandle[3]), 22, "Profile handle must retain its full 22px size.");
+assert.equal(Number(description[3]), 21, "Channel description must retain its full 21px size.");
+assert.ok(Number(description[2]) - Number(profileHandle[2]) >= 55,
+  "Description must occupy a distinct vertical area below the handle.");
+assert.ok(Number(descriptionLast[2]) - Number(description[2]) >= 65,
+  "Description lines must retain comfortable full-size line spacing.");
+assert.ok(Number(channelTitle[2]) - Number(descriptionLast[2]) >= 40,
+  "My Channel must start below the description block with a clear section gap.");
+assert.ok(renderer.includes("drawbox=x=28:y=350:w=322:h=2") &&
+  renderer.includes("drawbox=x=28:y=478:w=322:h=2"),
+  "Profile handle, description, and My Channel sections must have visible separators.");
 
 console.log("[DATA SOURCES LAYOUT] PASS: panel containment, goal banner, four-provider grid, source fields, and provider fallback rules verified.");
