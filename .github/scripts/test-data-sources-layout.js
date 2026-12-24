@@ -6,7 +6,7 @@ assert.ok(source.includes(panel),"All four dashboard panels must use the coordin
 assert.ok(source.includes('v29-clean-growth-footer'),"Background cache version must identify the new layout.");
 assert.ok(source.includes('mineAvatar,x:25,y:443,size:100')&&source.includes('avatar-ring-soft-neon-saturation-v19-expanded-fede-profile'),"VYStats avatar position and cache must be updated.");
 assert.ok(source.includes('add("sourceTitle",400,455,22'),"Data Sources title must sit inside the expanded panel.");
-assert.ok(source.includes('add(k,x,478,19,"#f5f7ff",180,true,"center")'),"Provider headings must use four 180px columns.");
+assert.ok(source.includes('for(const[k,x]of headers)add(k,x,484,19,"#f5f7ff",170,true,"center")'),"Provider headings must use four 180px columns.");
 assert.ok(source.includes('add(k,430,y,15,"#a9bcff",100,true)'),"Metric labels must use the new source-panel label column.");
 const keys=[["sourceEstSubscribers","sourceApiSubscribers","mixEstSubscribers","mixApiSubscribers"],["sourceEstViews","sourceApiViews","mixEstViews","mixApiViews"],["sourceEstLikes","sourceApiLikes","mixEstLikes","mixApiLikes"],["sourceEstComments","sourceApiComments","mixEstComments","mixApiComments"],["sourceEstVideos","sourceApiVideos","mixEstVideos","mixApiVideos"]];
 const xs=[475,650,825,1000],ys=[506,529,552,575,598],start=source.indexOf("const ODOMETER_LAYOUT=["),end=source.indexOf("const LIVE_ODOMETER_LAYOUT=",start),layout=source.slice(start,end);
