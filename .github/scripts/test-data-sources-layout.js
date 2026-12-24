@@ -19,6 +19,8 @@ const sourcePanel = { x: 380, y: 438, width: 885, height: 212 };
 const title = renderer.match(/add\("sourceTitle",\s*(\d+),\s*(\d+),\s*(\d+)/);
 assert.ok(title, "Data Sources title must exist.");
 assertInside("Data Sources title", Number(title[1]), Number(title[2]), 240, Number(title[3]), sourcePanel);
+assert.ok(Number(title[1]) >= sourcePanel.x && Number(title[2]) >= sourcePanel.y,
+  "Data Sources title must remain inside the current expanded panel bounds.");
 
 const goalBand = renderer.match(/drawbox=x=(\d+):y=(\d+):w=(\d+):h=(\d+):color=0x39c5ff@0\.16:t=fill/);
 assert.ok(goalBand, "Mixerno Goal must have a highlighted banner.");
@@ -30,6 +32,8 @@ const goalValue = renderer.match(/add\("mixGoal",\s*(\d+),\s*(\d+),\s*(\d+),[^,]
 assert.ok(goalLabel && goalValue, "Mixerno Goal label and value must both be rendered.");
 assertInside("Mixerno Goal label", +goalLabel[1], +goalLabel[2], 260, +goalLabel[3], sourcePanel);
 assertInside("Mixerno Goal value", +goalValue[1], +goalValue[2], +goalValue[4], +goalValue[3], sourcePanel);
+assert.ok(+goalValue[3] >= 30 && +goalValue[4] >= 500,
+  "Mixerno Goal number must be prominent and have sufficient horizontal room.");
 
 const requiredFields = [
   "sourceEstSubscribers", "sourceApiSubscribers", "mixEstSubscribers", "mixApiSubscribers",
@@ -72,5 +76,10 @@ for (const field of ["goal", "subscribers", "apisubscribers", "views", "apiviews
 }
 assert.ok(server.includes("j.isStale===true"), "Stale Mixerno payloads must be rejected.");
 assert.ok(server.includes("mixerno:l.mixerno"), "Renderer snapshots must expose Mixerno data.");
+
+const profileHandle = renderer.match(/add\("profileHandle",\s*(\d+),\s*(\d+),\s*(\d+)/);
+const description = renderer.match(/add\("descriptionLine1",\s*(\d+),\s*(\d+),\s*(\d+)/);
+assert.ok(profileHandle && description && Number(description[2]) - Number(profileHandle[2]) >= 35,
+  "Channel description must have visible breathing room below the handle.");
 
 console.log("[DATA SOURCES LAYOUT] PASS: panel containment, goal banner, four-provider grid, source fields, and provider fallback rules verified.");
