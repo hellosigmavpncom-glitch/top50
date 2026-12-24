@@ -4,7 +4,7 @@ const source=fs.readFileSync(path.join(__dirname,"../../ffmpeg-native/renderer.j
 const panel='drawbox=x=15:y=82:w=350:h=284:color=0x9b4bff@0.72:t=1,drawbox=x=16:y=83:w=348:h=282:color=0x050a1c@0.82:t=fill,drawbox=x=380:y=82:w=875:h=348:color=0x39c5ff@0.72:t=1,drawbox=x=381:y=83:w=873:h=346:color=0x050a1c@0.82:t=fill,drawbox=x=15:y=438:w=350:h=212:color=0x9b4bff@0.72:t=1,drawbox=x=16:y=439:w=348:h=210:color=0x050a1c@0.82:t=fill,drawbox=x=380:y=438:w=885:h=212:color=0x39c5ff@0.72:t=1,drawbox=x=381:y=439:w=883:h=210:color=0x050a1c@0.82:t=fill';
 assert.ok(source.includes(panel),"All four dashboard panels must use the coordinated expanded geometry.");
 assert.ok(source.includes('v29-clean-growth-footer'),"Background cache version must identify the new layout.");
-assert.ok(source.includes('mineAvatar,x:25,y:443,size:100')&&source.includes('avatar-ring-soft-neon-saturation-v16-expanded-vystats-card'),"VYStats avatar position and cache must be updated.");
+assert.ok(source.includes('mineAvatar,x:25,y:443,size:100')&&source.includes('avatar-ring-soft-neon-saturation-v17-profile-description-card'),"VYStats avatar position and cache must be updated.");
 assert.ok(source.includes('add("sourceTitle",400,447,22'),"Data Sources title must sit inside the expanded panel.");
 assert.ok(source.includes('add(k,x,478,19,"#f5f7ff",180,true,"center")'),"Provider headings must use four 180px columns.");
 assert.ok(source.includes('add(k,405,y,19,"#a9bcff",125,true)'),"Metric labels must use the new source-panel label column.");
