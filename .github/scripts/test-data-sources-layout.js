@@ -11,7 +11,7 @@ function inside(label,x,y,w,h,p) {
 const profile = {x:15,y:75,width:350,height:390};
 const myChannel = {x:15,y:475,width:350,height:190};
 const sources = {x:380,y:475,width:885,height:190};
-assert.ok(renderer.includes('BG_VERSION="v34-balanced-dashboard-grid"'));
+assert.ok(renderer.includes('BG_VERSION="v35-footer-timestamp-22px"'));
 assert.ok(renderer.includes("drawbox=x=15:y=75:w=350:h=390"));
 assert.ok(renderer.includes("drawbox=x=15:y=475:w=350:h=190"));
 assert.ok(renderer.includes("drawbox=x=380:y=475:w=885:h=190"));
