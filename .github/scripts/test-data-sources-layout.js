@@ -9,13 +9,13 @@ function inside(label,x,y,w,h,p) {
     label + " must fit inside its panel.");
 }
 const profile = {x:15,y:75,width:350,height:390};
-const myChannel = {x:15,y:475,width:350,height:180};
-const sources = {x:380,y:475,width:885,height:180};
-assert.ok(renderer.includes('BG_VERSION="v33-balanced-dashboard-grid"'));
+const myChannel = {x:15,y:475,width:350,height:190};
+const sources = {x:380,y:475,width:885,height:190};
+assert.ok(renderer.includes('BG_VERSION="v34-balanced-dashboard-grid"'));
 assert.ok(renderer.includes("drawbox=x=15:y=75:w=350:h=390"));
-assert.ok(renderer.includes("drawbox=x=15:y=475:w=350:h=180"));
-assert.ok(renderer.includes("drawbox=x=380:y=475:w=885:h=180"));
-assert.ok(renderer.includes("drawbox=x=9:y=660:w=1262:h=55"));
+assert.ok(renderer.includes("drawbox=x=15:y=475:w=350:h=190"));
+assert.ok(renderer.includes("drawbox=x=380:y=475:w=885:h=190"));
+assert.ok(renderer.includes("drawbox=x=9:y=670:w=1262:h=45"));
 const title = renderer.match(/add\("sourceTitle",\s*(\d+),\s*(\d+),\s*(\d+)/);
 assert.ok(title, "Data Sources title must exist.");
 inside("Data Sources title",+title[1],+title[2],180,+title[3],sources);
@@ -60,9 +60,12 @@ assert.ok(+desc1[2] - +handle[2] >= 35,"Description must have a distinct area be
 assert.ok(+desc4[2] - +desc1[2] >= 65,"Description lines must keep comfortable spacing.");
 assert.ok(renderer.includes("drawbox=x=28:y=350:w=322:h=2"),"Keep the horizontal handle/description separator.");
 assert.ok(renderer.includes("file:mineAvatar,x:25,y:480,size:100"),"Keep the My Channel avatar large.");
+const mineAvatarBottom = 480 + 100;
+const mineMetricLabel = renderer.match(/add\("channelSubscribersLabel",95,(\d+),/);
+assert.ok(mineMetricLabel && +mineMetricLabel[1] >= mineAvatarBottom,"My Channel metric row must start below the avatar.");
 assert.ok(renderer.includes("add(\"channelTitle\",140,488"),"My Channel must have its own clear heading.");
 for (const x of [195,405,620,835,1050]) {
-  assert.ok(!renderer.includes("drawbox=x="+x+":y=660:w=1"),"Footer must not use vertical divider lines.");
+  assert.ok(!renderer.includes("drawbox=x="+x+":y=670:w=1"),"Footer must not use vertical divider lines.");
 }
 assert.ok(server.includes("function extractYoutubeDescription(") &&
   server.includes("descriptionEnglish=description") &&
