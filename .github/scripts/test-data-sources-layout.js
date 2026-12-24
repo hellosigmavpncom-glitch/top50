@@ -11,12 +11,12 @@ function inside(label,x,y,w,h,p) {
 const profile = {x:15,y:75,width:350,height:390};
 const myChannel = {x:15,y:475,width:350,height:190};
 const sources = {x:380,y:475,width:885,height:190};
-const footer = {x:10,y:655,width:1260,height:60};
+const footer = {x:10,y:660,width:1260,height:60};
 assert.ok(renderer.includes('BG_VERSION="v37-restored-badges-expanded-footer-sources"'));
 assert.ok(renderer.includes("drawbox=x=15:y=75:w=350:h=390"));
 assert.ok(renderer.includes("drawbox=x=15:y=475:w=350:h=190"));
 assert.ok(renderer.includes("drawbox=x=380:y=475:w=885:h=190"));
-assert.ok(renderer.includes("drawbox=x=10:y=655:w=1260:h=60"),"The growth footer must be taller and begin higher.");
+assert.ok(renderer.includes("drawbox=x=10:y=660:w=1260:h=60"),"The growth footer must be taller and begin higher.");
 const title = renderer.match(/add\("sourceTitle",\s*(\d+),\s*(\d+),\s*(\d+)/);
 assert.ok(title, "Data Sources title must exist.");
 inside("Data Sources title",+title[1],+title[2],180,+title[3],sources);
@@ -71,10 +71,10 @@ assert.ok(renderer.includes('add("sourceTitle",400,482,22'),"Data Sources title 
 for (const key of ["updated","growth","perMinute","perHour","perDay"]) {
   const m=renderer.match(new RegExp('\\{key:"'+key+'",x:(\\d+),y:(\\d+),size:(\\d+)'));
   assert.ok(m,key+" must remain a live footer odometer.");
-  assert.ok(+m[2]>=655 && +m[2]<=679,key+" must fit inside the expanded footer.");
+  assert.ok(+m[2]>=660 && +m[2]<=681,key+" must fit inside the expanded footer.");
 }
-assert.ok(renderer.includes('add("growthLabel",205,658,14') && renderer.includes('add("updatedLabel",15,658,14'),"Footer labels must be enlarged and aligned.");
-assert.ok(renderer.includes('add("connected",1100,672,17'),"Footer connection status must remain visible.");
+assert.ok(renderer.includes('add("growthLabel",205,662,14') && renderer.includes('add("updatedLabel",15,662,14'),"Footer labels must be enlarged and aligned.");
+assert.ok(renderer.includes('add("connected",1100,675,17'),"Footer connection status must remain visible.");
 const mineAvatarBottom = 480 + 100;
 const mineMetricLabel = renderer.match(/add\("channelSubscribersLabel",95,(\d+),/);
 assert.ok(mineMetricLabel && +mineMetricLabel[1] >= mineAvatarBottom,"My Channel metric row must start below the avatar.");
