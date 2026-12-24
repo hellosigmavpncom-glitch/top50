@@ -30,4 +30,10 @@ assert.ok(source.includes('add("profileName",35,320,16')&&source.includes('add("
 assert.ok(source.includes('s=104x104:r=1,format=rgba,geq=')&&source.includes('s=180x104:r=1,format=rgba[emojiAccentBase]')&&source.includes('[emojiFacePlaced][emojiFlame]overlay=94:0:format=auto[liveEmojiAccent]')&&source.includes('overlay="+x+":190:format=auto[liveEmojiComposite]')&&source.includes('field.cropX+first.x-186'),"The full-height surprised face and static flame must remain together before the main subscriber count.");
 const longest="33,098,671,590",estimatedWidth=11*23*0.58+3*23*0.30;
 assert.ok(longest.length===14&&estimatedWidth<180,"The longest known view value must fit the 180px source columns at 23px.");
+const server=fs.readFileSync(path.join(__dirname,"../../server.js"),"utf8");
+assert.ok(server.includes('https://mixerno.space/api/youtube-channel-counter/user/'),"Mixerno must be queried by the configured channel ID.");
+assert.ok(server.includes('if(!st&&!mx){try{fw=await get("https://www.freewebtools.com/api/youtube/channel?user="'),"FreeWebTools must only be queried after both primary providers fail.");
+assert.ok(server.includes('mixernoCount(mx,"subscribers")')&&server.includes('mixernoCount(mx,"apisubscribers")')&&server.includes('mixernoCount(mx,"views")')&&server.includes('mixernoCount(mx,"apiviews")')&&server.includes('mixernoCount(mx,"videos")'),"Mixerno subscriber, API subscriber, view, API view, and video counts must be parsed.");
+assert.ok(server.includes('j.isStale===true'),"Stale Mixerno payloads must be rejected.");
+assert.ok(server.includes('mixerno:l.mixerno'),"Renderer snapshots must expose Mixerno data.");
 console.log("[DATA SOURCES LAYOUT] PASS: expanded panels, larger source values, all 20 static/live positions, expanded VYStats card, main progress reflow, and enlarged footer typography verified.");
