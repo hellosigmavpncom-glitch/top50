@@ -77,6 +77,7 @@ cleanup(){
     echo "::error::Publisher cleanup was not fully confirmed; leaving the heartbeat active for watchdog investigation."
     write_heartbeat "${previous_frames:-0}" true cleanup-failed >/dev/null 2>&1 || true
     tail -n 100 "$LOG_FILE" || true
+    if [[ -n "$LOG_TAIL_PID" ]]; then kill "$LOG_TAIL_PID" 2>/dev/null || true; wait "$LOG_TAIL_PID" 2>/dev/null || true; LOG_TAIL_PID=""; fi
     exit 1
   fi
   if [[ -n "$LOG_TAIL_PID" ]]; then kill "$LOG_TAIL_PID" 2>/dev/null || true; wait "$LOG_TAIL_PID" 2>/dev/null || true; LOG_TAIL_PID=""; fi
