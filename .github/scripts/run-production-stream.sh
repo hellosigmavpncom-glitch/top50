@@ -13,6 +13,7 @@ command -v setsid >/dev/null || { echo "::error::setsid is required for process-
 source .github/scripts/production-process-control.sh
 BASE_URL="http://127.0.0.1:$PORT"
 LOG_FILE="$RUNNER_TEMP/dashboard-production-$HANDOFF_RUNNER.log"
+LOG_TAIL_PID=""
 HEARTBEAT_ENDPOINT="repos/${GITHUB_REPOSITORY}/actions/variables/PRODUCTION_HEARTBEAT"
 HEARTBEAT_COLLECTION="repos/${GITHUB_REPOSITORY}/actions/variables"
 write_heartbeat(){
@@ -78,12 +79,17 @@ cleanup(){
     tail -n 100 "$LOG_FILE" || true
     exit 1
   fi
+  if [[ -n "$LOG_TAIL_PID" ]]; then kill "$LOG_TAIL_PID" 2>/dev/null || true; wait "$LOG_TAIL_PID" 2>/dev/null || true; LOG_TAIL_PID=""; fi
   echo "[PRODUCTION $HANDOFF_RUNNER] Process group is gone; shutdown verification completed."
   exit "$original_status"
 }
 trap cleanup EXIT
 install_shutdown_signal_traps
 echo "[PRODUCTION $HANDOFF_RUNNER] Starting dashboard in an owned process group."
+: > "$LOG_FILE"
+# Stream server output directly into this existing GitHub Actions job log.
+tail -n +1 -F "$LOG_FILE" &
+LOG_TAIL_PID=$!
 setsid node server.js >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
 ready=0
